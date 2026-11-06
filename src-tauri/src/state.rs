@@ -12,7 +12,10 @@ impl AppState {
     /// Guard over the notes folder plus the project folder, if set.
     /// Build only after `ensure_data_dirs` has run (missing roots are dropped).
     pub fn guard(&self) -> Result<PathGuard, PathError> {
-        let s = self.settings.lock().map_err(|_| PathError::Io("settings lock poisoned".into()))?;
+        let s = self
+            .settings
+            .lock()
+            .map_err(|_| PathError::Io("settings lock poisoned".into()))?;
         let mut roots = vec![notes_dir()];
         roots.extend(s.project_dir.clone());
         Ok(PathGuard::new(roots))

@@ -2,7 +2,13 @@
 use std::{fs, path::Path};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
-const ALLOWED: &[&str] = &["'self'", "'unsafe-inline'", "data:", "ipc:", "http://ipc.localhost"];
+const ALLOWED: &[&str] = &[
+    "'self'",
+    "'unsafe-inline'",
+    "data:",
+    "ipc:",
+    "http://ipc.localhost",
+];
 const HTTP_CRATES: &[&str] = &["reqwest", "hyper", "ureq", "isahc", "surf", "attohttpc"];
 
 fn read(rel: &str) -> String {
@@ -12,7 +18,9 @@ fn read(rel: &str) -> String {
 #[test]
 fn csp_has_no_remote_sources() {
     let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();
-    let csp = conf["app"]["security"]["csp"].as_str().expect("app.security.csp must be a string");
+    let csp = conf["app"]["security"]["csp"]
+        .as_str()
+        .expect("app.security.csp must be a string");
     let mut default_src = None;
     for directive in csp.split(';').map(str::trim).filter(|d| !d.is_empty()) {
         let mut parts = directive.split_whitespace();
@@ -21,7 +29,10 @@ fn csp_has_no_remote_sources() {
         for s in &sources {
             assert!(ALLOWED.contains(s), "{name}: disallowed source {s}");
             if *s == "'unsafe-inline'" {
-                assert_eq!(name, "style-src", "'unsafe-inline' only allowed in style-src");
+                assert_eq!(
+                    name, "style-src",
+                    "'unsafe-inline' only allowed in style-src"
+                );
             }
             if *s == "data:" {
                 assert_eq!(name, "img-src", "data: only allowed in img-src");
@@ -42,10 +53,15 @@ fn capabilities_grant_no_network() {
         if path.extension().is_none_or(|e| e != "json") {
             continue;
         }
-        let cap: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let cap: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         for p in cap["permissions"].as_array().unwrap() {
             let name = p.as_str().or_else(|| p["identifier"].as_str()).unwrap();
-            assert!(!name.starts_with("http:"), "{}: network permission {name}", path.display());
+            assert!(
+                !name.starts_with("http:"),
+                "{}: network permission {name}",
+                path.display()
+            );
         }
     }
 }
@@ -56,18 +72,40 @@ fn capabilities_grant_no_network() {
 fn macos_build_has_no_http_crates() {
     for target in ["aarch64-apple-darwin", "x86_64-apple-darwin"] {
         let out = std::process::Command::new(env!("CARGO"))
-            .args(["metadata", "--format-version", "1", "--locked", "--filter-platform", target])
+            .args([
+                "metadata",
+                "--format-version",
+                "1",
+                "--locked",
+                "--filter-platform",
+                target,
+            ])
             .current_dir(ROOT)
             .output()
             .unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         let meta: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         let name_of = |id: &str| {
-            meta["packages"].as_array().unwrap().iter().find(|p| p["id"] == id).unwrap()["name"].as_str().unwrap().to_string()
+            meta["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["id"] == id)
+                .unwrap()["name"]
+                .as_str()
+                .unwrap()
+                .to_string()
         };
         for node in meta["resolve"]["nodes"].as_array().unwrap() {
             let name = name_of(node["id"].as_str().unwrap());
-            assert!(!HTTP_CRATES.contains(&name.as_str()), "{target}: build depends on {name}");
+            assert!(
+                !HTTP_CRATES.contains(&name.as_str()),
+                "{target}: build depends on {name}"
+            );
         }
     }
 }
@@ -85,6 +123,9 @@ fn capture_window_capability_is_minimal() {
         .collect();
     assert_eq!(perms, vec!["core:default"]);
     for forbidden in ["fs:", "shell:", "dialog:", "http:", "terminal"] {
-        assert!(!perms.iter().any(|p| p.contains(forbidden)), "capture window gains {forbidden}");
+        assert!(
+            !perms.iter().any(|p| p.contains(forbidden)),
+            "capture window gains {forbidden}"
+        );
     }
 }

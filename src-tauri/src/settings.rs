@@ -65,7 +65,10 @@ mod tests {
     fn load_drops_missing_project_dir() {
         let t = tempfile::tempdir().unwrap();
         let f = t.path().join("settings.json");
-        let s = Settings { project_dir: Some(t.path().join("gone")), ..Settings::default() };
+        let s = Settings {
+            project_dir: Some(t.path().join("gone")),
+            ..Settings::default()
+        };
         save_settings(&f, &s).unwrap();
         assert_eq!(load_settings(&f).project_dir, None);
     }

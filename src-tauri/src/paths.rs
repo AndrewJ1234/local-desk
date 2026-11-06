@@ -56,7 +56,10 @@ impl PathGuard {
                         return Err(PathError::OutsideAllowed);
                     }
                     // No file name (`..`, root, empty) means an unresolvable remainder.
-                    let name = base.file_name().ok_or(PathError::OutsideAllowed)?.to_owned();
+                    let name = base
+                        .file_name()
+                        .ok_or(PathError::OutsideAllowed)?
+                        .to_owned();
                     rest.push(name);
                     base.pop();
                 }
@@ -124,13 +127,23 @@ mod tests {
         let (t, g) = guard();
         let f = t.path().join("notes/new.md");
         let got = g.check(&f).unwrap();
-        assert_eq!(got, t.path().join("notes").canonicalize().unwrap().join("new.md"));
+        assert_eq!(
+            got,
+            t.path()
+                .join("notes")
+                .canonicalize()
+                .unwrap()
+                .join("new.md")
+        );
     }
 
     #[test]
     fn check_rejects_outside_root() {
         let (t, g) = guard();
-        assert!(matches!(g.check(&t.path().join("other.md")), Err(PathError::OutsideAllowed)));
+        assert!(matches!(
+            g.check(&t.path().join("other.md")),
+            Err(PathError::OutsideAllowed)
+        ));
     }
 
     #[test]
@@ -153,7 +166,10 @@ mod tests {
         let outside = t.path().join("outside");
         fs::create_dir_all(&outside).unwrap();
         symlink(&outside, t.path().join("notes/link")).unwrap();
-        assert!(matches!(g.check(&t.path().join("notes/link/x.md")), Err(PathError::OutsideAllowed)));
+        assert!(matches!(
+            g.check(&t.path().join("notes/link/x.md")),
+            Err(PathError::OutsideAllowed)
+        ));
     }
 
     struct Layout {
@@ -181,7 +197,11 @@ mod tests {
     #[test]
     fn project_dir_rejects_root_slash() {
         let l = layout();
-        assert!(forbidden(validate_project_dir(Path::new("/"), &l.home, &l.data)));
+        assert!(forbidden(validate_project_dir(
+            Path::new("/"),
+            &l.home,
+            &l.data
+        )));
     }
 
     #[test]
@@ -199,13 +219,21 @@ mod tests {
     #[test]
     fn project_dir_rejects_inside_data_dir() {
         let l = layout();
-        assert!(forbidden(validate_project_dir(&l.data.join("notes"), &l.home, &l.data)));
+        assert!(forbidden(validate_project_dir(
+            &l.data.join("notes"),
+            &l.home,
+            &l.data
+        )));
     }
 
     #[test]
     fn project_dir_rejects_parent_of_data_dir() {
         let l = layout();
-        assert!(forbidden(validate_project_dir(&l.home.join("projects"), &l.home, &l.data)));
+        assert!(forbidden(validate_project_dir(
+            &l.home.join("projects"),
+            &l.home,
+            &l.data
+        )));
     }
 
     #[test]
