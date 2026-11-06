@@ -25,3 +25,12 @@ export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
 export const createNote = (name: string) => invoke<string>("create_note", { name });
+
+export interface Capture {
+  time: string;
+  text: string;
+  line: number;
+}
+export const capture = (text: string) => invoke<Capture | null>("capture", { text });
+export const todayCaptures = () => invoke<Capture[]>("today_captures");
+export const todayPath = () => invoke<string>("today_path");

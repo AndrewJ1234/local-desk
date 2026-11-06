@@ -1,3 +1,4 @@
+pub mod daily;
 pub mod notes;
 pub mod paths;
 pub mod settings;
@@ -27,6 +28,9 @@ pub fn run() {
             notes::read_text,
             notes::write_text,
             notes::create_note,
+            daily::capture,
+            daily::today_captures,
+            daily::today_path,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
