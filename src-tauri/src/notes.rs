@@ -106,6 +106,10 @@ pub fn write_atomic(path: &Path, content: &str) -> Result<(), PathError> {
             .write(true)
             .create_new(true)
             .open(&tmp)?;
+        // Keep the original's mode (e.g. a script's execute bit) across the rename.
+        if let Ok(md) = fs::metadata(path) {
+            f.set_permissions(md.permissions())?;
+        }
         f.write_all(content.as_bytes())?;
         f.sync_all()?;
         fs::rename(&tmp, path)
@@ -285,6 +289,19 @@ mod tests {
         fs::set_permissions(&n, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(r.is_err());
         assert_eq!(fs::read_to_string(&f).unwrap(), "two");
+    }
+
+    #[test]
+    fn write_keeps_existing_file_mode() {
+        let (_t, n, g) = setup();
+        let f = n.join("run.sh");
+        fs::write(&f, "#!/bin/sh\n").unwrap();
+        fs::set_permissions(&f, fs::Permissions::from_mode(0o755)).unwrap();
+        write_text_in(&g, &f, "#!/bin/sh\necho hi\n").unwrap();
+        assert_eq!(
+            fs::metadata(&f).unwrap().permissions().mode() & 0o777,
+            0o755
+        );
     }
 
     #[test]
