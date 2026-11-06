@@ -52,6 +52,11 @@ export function sidebarDrag(width: number): { close: boolean; width: number } {
   return { close: width < SIDEBAR_CLOSE_BELOW, width: clampWidth(width) };
 }
 
+/** Width shown while dragging: follows the pointer all the way to hidden (0). */
+export function sidebarLiveWidth(width: number): number {
+  return Math.min(SIDEBAR_MAX, Math.max(0, Math.round(width)));
+}
+
 export function saveSidebarWidth(width: number): void {
   storage().setItem("sidebarWidth", String(clampWidth(width)));
 }

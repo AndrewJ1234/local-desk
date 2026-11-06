@@ -12,6 +12,7 @@ import {
   saveSidebar,
   saveSidebarWidth,
   sidebarDrag,
+  sidebarLiveWidth,
 } from "./layoutStore";
 import { registerWorkspaceApi, splitPane } from "./panes";
 import { registerShellActions } from "./actions";
@@ -112,7 +113,7 @@ export function Shell() {
     let width = sidebarWidth;
     const onMove = (ev: PointerEvent) => {
       width = ev.clientX - left;
-      setSidebarWidth(sidebarDrag(width).width);
+      setSidebarWidth(sidebarLiveWidth(width));
     };
     const onUp = () => {
       handle.removeEventListener("pointermove", onMove);
@@ -124,6 +125,7 @@ export function Shell() {
         setSidebarWidth(sidebarWidth); // reopen at the width it had before this drag
         setSidebarOpen(activeRef.current, () => false);
       } else {
+        setSidebarWidth(result.width); // a release between 100 and 160 snaps to 160
         saveSidebarWidth(result.width);
       }
     };

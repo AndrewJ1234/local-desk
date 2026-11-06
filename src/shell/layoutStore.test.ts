@@ -9,6 +9,7 @@ import {
   saveSidebar,
   saveSidebarWidth,
   sidebarDrag,
+  sidebarLiveWidth,
 } from "./layoutStore";
 import type { SerializedDockview } from "dockview-react";
 
@@ -76,5 +77,13 @@ describe("sidebar width", () => {
     expect(sidebarDrag(120)).toEqual({ close: false, width: 160 });
     expect(sidebarDrag(900)).toEqual({ close: false, width: 600 });
     expect(sidebarDrag(99)).toEqual({ close: true, width: 160 });
+  });
+});
+
+describe("sidebar live drag", () => {
+  it("follows the pointer down to 0 and up to 600", () => {
+    expect(sidebarLiveWidth(40)).toBe(40);
+    expect(sidebarLiveWidth(-25)).toBe(0);
+    expect(sidebarLiveWidth(900)).toBe(600);
   });
 });

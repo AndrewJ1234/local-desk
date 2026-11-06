@@ -71,6 +71,7 @@ button:hover { border-color: var(--accent); }
 .sidebar {
   position: relative;
   flex: 0 0 auto;
+  overflow: hidden;
   background: var(--panel);
   border-right: 1px solid var(--border);
 }
@@ -81,7 +82,7 @@ button:hover { border-color: var(--accent); }
 .sidebar-resizer {
   position: absolute;
   top: 0;
-  right: -3px;
+  right: 0;
   width: 6px;
   height: 100%;
   cursor: col-resize;
