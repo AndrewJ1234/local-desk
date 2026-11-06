@@ -71,21 +71,14 @@ fn shell() -> String {
     std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into())
 }
 
-fn open(
-    program: &str,
-    args: &[&str],
-    cwd: &Path,
-    cols: u16,
-    rows: u16,
-) -> Result<
-    (
-        Box<dyn MasterPty + Send>,
-        Box<dyn Read + Send>,
-        Box<dyn Write + Send>,
-        Box<dyn ChildKiller + Send + Sync>,
-    ),
-    String,
-> {
+type Pty = (
+    Box<dyn MasterPty + Send>,
+    Box<dyn Read + Send>,
+    Box<dyn Write + Send>,
+    Box<dyn ChildKiller + Send + Sync>,
+);
+
+fn open(program: &str, args: &[&str], cwd: &Path, cols: u16, rows: u16) -> Result<Pty, String> {
     let pair = native_pty_system()
         .openpty(PtySize {
             rows,
