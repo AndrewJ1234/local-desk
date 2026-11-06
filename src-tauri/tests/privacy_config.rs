@@ -113,6 +113,9 @@ fn macos_build_has_no_http_crates() {
 /// Exact grants per window. Changing a capability means changing this list in review.
 const MAIN_PERMS: &[&str] = &[
     "core:default",
+    "dialog:allow-open",
+    "dialog:allow-message",
+    "dialog:allow-ask",
     "allow-get-settings",
     "allow-set-project-dir",
     "allow-list-dir",
@@ -183,6 +186,7 @@ fn capture_window_capability_is_minimal() {
         "term-",
         "set-project-dir",
         "today-",
+        "dialog:",
     ] {
         assert!(
             !perms.iter().any(|p| p.contains(data_cmd)),
