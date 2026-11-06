@@ -99,15 +99,52 @@ fn open(program: &str, args: &[&str], cwd: &Path, cols: u16, rows: u16) -> Resul
     Ok((pair.master, reader, writer, killer))
 }
 
+/// Decodes `pending` as UTF-8, leaving an incomplete trailing character in it for the
+/// next read. Invalid bytes become U+FFFD.
+fn drain_utf8(pending: &mut Vec<u8>) -> String {
+    let mut out = String::new();
+    let mut rest: &[u8] = pending;
+    loop {
+        match std::str::from_utf8(rest) {
+            Ok(s) => {
+                out.push_str(s);
+                rest = &[];
+                break;
+            }
+            Err(e) => {
+                let (valid, after) = rest.split_at(e.valid_up_to());
+                out.push_str(std::str::from_utf8(valid).unwrap_or_default());
+                match e.error_len() {
+                    Some(n) => {
+                        out.push(char::REPLACEMENT_CHARACTER);
+                        rest = &after[n..];
+                    }
+                    None => {
+                        rest = after;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    let keep = pending.len() - rest.len();
+    pending.drain(..keep);
+    out
+}
+
 fn reader_thread(mut reader: Box<dyn Read + Send>, app: AppHandle, id: u32) {
     std::thread::spawn(move || {
         let mut buf = [0u8; 8192];
+        let mut pending = Vec::new();
         loop {
             match reader.read(&mut buf) {
                 Ok(0) | Err(_) => break,
                 Ok(n) => {
-                    let data = String::from_utf8_lossy(&buf[..n]).into_owned();
-                    let _ = app.emit("term://output", Output { id, data });
+                    pending.extend_from_slice(&buf[..n]);
+                    let data = drain_utf8(&mut pending);
+                    if !data.is_empty() {
+                        let _ = app.emit("term://output", Output { id, data });
+                    }
                 }
             }
         }
@@ -300,6 +337,33 @@ mod tests {
             resolve_start_dir(Some(&l.data), None, &l.home, &l.data),
             l.home
         );
+    }
+
+    /// Feeds `bytes` split at every position and checks the joined output.
+    fn split_everywhere(text: &str) {
+        let bytes = text.as_bytes();
+        for cut in 0..=bytes.len() {
+            let mut pending = bytes[..cut].to_vec();
+            let mut out = drain_utf8(&mut pending);
+            pending.extend_from_slice(&bytes[cut..]);
+            out.push_str(&drain_utf8(&mut pending));
+            assert_eq!(out, text, "split at {cut}");
+            assert!(pending.is_empty());
+        }
+    }
+
+    #[test]
+    fn utf8_split_across_reads_is_kept_whole() {
+        split_everywhere("café"); // 2-byte
+        split_everywhere("a€b"); // 3-byte
+        split_everywhere("x😀y"); // 4-byte
+    }
+
+    #[test]
+    fn utf8_invalid_bytes_become_replacement() {
+        let mut pending = vec![b'a', 0xff, b'b'];
+        assert_eq!(drain_utf8(&mut pending), "a\u{fffd}b");
+        assert!(pending.is_empty());
     }
 
     #[test]
