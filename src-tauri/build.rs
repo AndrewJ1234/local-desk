@@ -1,3 +1,29 @@
+// Listing the app commands makes Tauri require an explicit `allow-<command>` grant per
+// window (capabilities/*.json). Without this list every window could call every command.
+const COMMANDS: &[&str] = &[
+    "get_settings",
+    "set_project_dir",
+    "list_dir",
+    "list_notes",
+    "read_text",
+    "write_text",
+    "create_note",
+    "capture",
+    "today_captures",
+    "today_path",
+    "term_spawn",
+    "term_write",
+    "term_resize",
+    "term_kill",
+    "hide_capture",
+    "set_capture_shortcut",
+    "set_launch_at_login",
+];
+
 fn main() {
-    tauri_build::build()
+    tauri_build::try_build(
+        tauri_build::Attributes::new()
+            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+    )
+    .expect("failed to run tauri-build");
 }

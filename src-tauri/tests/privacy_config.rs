@@ -110,22 +110,104 @@ fn macos_build_has_no_http_crates() {
     }
 }
 
-#[test]
-fn capture_window_capability_is_minimal() {
-    let path = Path::new(ROOT).join("capabilities/capture.json");
-    let cap: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
-    assert_eq!(cap["windows"], serde_json::json!(["capture"]));
-    let perms: Vec<String> = cap["permissions"]
+/// Exact grants per window. Changing a capability means changing this list in review.
+const MAIN_PERMS: &[&str] = &[
+    "core:default",
+    "allow-get-settings",
+    "allow-set-project-dir",
+    "allow-list-dir",
+    "allow-list-notes",
+    "allow-read-text",
+    "allow-write-text",
+    "allow-create-note",
+    "allow-capture",
+    "allow-today-captures",
+    "allow-today-path",
+    "allow-term-spawn",
+    "allow-term-write",
+    "allow-term-resize",
+    "allow-term-kill",
+    "allow-set-capture-shortcut",
+];
+const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
+
+fn capability(file: &str) -> serde_json::Value {
+    serde_json::from_str(&read(&format!("capabilities/{file}"))).unwrap()
+}
+
+fn permissions(cap: &serde_json::Value) -> Vec<&str> {
+    cap["permissions"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|p| p.as_str().unwrap().to_string())
+        .map(|p| p.as_str().expect("permissions must be plain identifiers"))
+        .collect()
+}
+
+#[test]
+fn capability_files_are_exactly_main_and_capture() {
+    let mut files: Vec<String> = fs::read_dir(Path::new(ROOT).join("capabilities"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
         .collect();
-    assert_eq!(perms, vec!["core:default"]);
-    for forbidden in ["fs:", "shell:", "dialog:", "http:", "terminal"] {
+    files.sort();
+    assert_eq!(files, ["capture.json", "main.json"]);
+    let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();
+    assert!(
+        conf["app"]["security"]["capabilities"].is_null(),
+        "inline capabilities in tauri.conf.json bypass these checks"
+    );
+}
+
+#[test]
+fn main_window_capability_is_exact() {
+    let cap = capability("main.json");
+    assert_eq!(cap["windows"], serde_json::json!(["main"]));
+    assert!(cap["remote"].is_null(), "remote URLs must not get IPC");
+    assert_eq!(permissions(&cap), MAIN_PERMS);
+}
+
+#[test]
+fn capture_window_capability_is_minimal() {
+    let cap = capability("capture.json");
+    assert_eq!(cap["windows"], serde_json::json!(["capture"]));
+    assert!(cap["remote"].is_null(), "remote URLs must not get IPC");
+    let perms = permissions(&cap);
+    assert_eq!(perms, CAPTURE_PERMS);
+    for data_cmd in [
+        "read-text",
+        "write-text",
+        "list-dir",
+        "list-notes",
+        "create-note",
+        "term-",
+        "set-project-dir",
+        "today-",
+    ] {
         assert!(
-            !perms.iter().any(|p| p.contains(forbidden)),
-            "capture window gains {forbidden}"
+            !perms.iter().any(|p| p.contains(data_cmd)),
+            "capture window gains {data_cmd}"
+        );
+    }
+}
+
+/// Without the AppManifest command list in build.rs, Tauri lets every window call every
+/// app command and the capability files above stop meaning anything.
+#[test]
+fn every_registered_command_needs_a_permission() {
+    let build = read("build.rs");
+    assert!(build.contains("AppManifest::new().commands(COMMANDS)"));
+    let lib = read("src/lib.rs");
+    let handler = lib
+        .split("generate_handler![")
+        .nth(1)
+        .and_then(|s| s.split(']').next())
+        .expect("generate_handler! not found");
+    for cmd in handler.split(',').map(str::trim).filter(|c| !c.is_empty()) {
+        let name = cmd.rsplit("::").next().unwrap();
+        assert!(
+            build.contains(&format!("\"{name}\"")),
+            "{name} is registered but missing from build.rs COMMANDS"
         );
     }
 }
