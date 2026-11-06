@@ -172,6 +172,17 @@ mod tests {
         ));
     }
 
+    #[test]
+    fn check_rejects_sibling_with_root_as_prefix() {
+        let (t, g) = guard();
+        let sibling = t.path().join("notes2");
+        fs::create_dir_all(&sibling).unwrap();
+        let f = sibling.join("a.md");
+        fs::write(&f, "x").unwrap();
+        assert!(matches!(g.check(&f), Err(PathError::OutsideAllowed)));
+        assert!(matches!(g.check(&sibling), Err(PathError::OutsideAllowed)));
+    }
+
     struct Layout {
         _t: tempfile::TempDir,
         home: PathBuf,
@@ -250,6 +261,18 @@ mod tests {
         let l = layout();
         let p = l.home.join("code/app");
         assert_eq!(validate_project_dir(&p, &l.home, &l.data).unwrap(), p);
+    }
+
+    #[test]
+    fn project_dir_sibling_of_data_dir_is_not_treated_as_inside_it() {
+        let l = layout();
+        let sibling = l.home.join("projects/big-app-data2");
+        fs::create_dir_all(&sibling).unwrap();
+        // Component-wise comparison: `big-app-data2` is not inside `big-app-data`.
+        assert_eq!(
+            validate_project_dir(&sibling, &l.home, &l.data).unwrap(),
+            sibling.canonicalize().unwrap()
+        );
     }
 
     #[test]
