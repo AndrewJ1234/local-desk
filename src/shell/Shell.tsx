@@ -34,6 +34,7 @@ const COMPONENTS = { terminal: TerminalPane, editor: EditorPane };
 
 /** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
 function GuardedTab(props: IDockviewPanelHeaderProps) {
+  const marker = useRef<HTMLSpanElement>(null);
   const close = async () => {
     const ok = await confirmClose(isPanelDirty(props.api.id), async () => {
       const { ask } = await import("@tauri-apps/plugin-dialog");
@@ -47,7 +48,27 @@ function GuardedTab(props: IDockviewPanelHeaderProps) {
     });
     if (ok) props.api.close();
   };
-  return <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />;
+  // dockview closes a focused tab on Delete/Backspace from a bubble listener on the tab list,
+  // calling panel.api.close() directly. The focused element is the role="tab" element, an
+  // ancestor of our content, so a React handler inside it never sees the event. Listen on the
+  // tab element itself: it is reached before the tab list, and stopPropagation hides the key.
+  useEffect(() => {
+    const tab = marker.current?.closest<HTMLElement>('[role="tab"]');
+    if (!tab) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target !== tab || (e.key !== "Delete" && e.key !== "Backspace")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void close();
+    };
+    tab.addEventListener("keydown", onKey);
+    return () => tab.removeEventListener("keydown", onKey);
+  });
+  return (
+    <span ref={marker} style={{ display: "contents" }}>
+      <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />
+    </span>
+  );
 }
 
 function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
