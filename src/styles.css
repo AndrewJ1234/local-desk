@@ -413,3 +413,49 @@ body.resizing {
 }
 .capture-window .capture-input { flex: 1; min-height: 0; margin: 0; }
 .capture-window textarea { min-height: 0; }
+
+.icon-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 4px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+}
+.icon-btn {
+  display: flex;
+  padding: 6px;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  color: var(--muted);
+}
+.icon-btn:hover { color: var(--text); }
+.icon-btn.active {
+  background: var(--panel-2);
+  color: var(--accent);
+}
+
+.palette.search-panel {
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.search-panel [cmdk-root] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.search-panel [cmdk-list] { max-height: none; flex: 1; }
+.file-name { margin-right: 8px; }
+.file-dir { color: var(--muted); font-size: 11px; }
+.file-root {
+  float: right;
+  color: var(--muted);
+  font-size: 10px;
+  text-transform: uppercase;
+}

@@ -29,6 +29,10 @@ import { CodeSidebar } from "../sidebars/CodeSidebar";
 import { NotesSidebar } from "../sidebars/NotesSidebar";
 import { Today } from "../today/Today";
 import { Palette } from "../palette/Palette";
+import { FilePalette } from "../palette/FilePalette";
+import { SearchPanel } from "../search/SearchPanel";
+import { IconBar } from "./IconBar";
+import { iconBarClick, type SidebarPanel } from "./iconBarClick";
 
 const COMPONENTS = { terminal: TerminalPane, editor: EditorPane };
 
@@ -112,7 +116,8 @@ function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
     />;
 }
 
-function Sidebar({ ws }: { ws: WorkspaceId }) {
+function Sidebar({ ws, panel }: { ws: WorkspaceId; panel?: SidebarPanel }) {
+  if (panel === "search") return <SearchPanel />;
   switch (ws) {
     case "code":
       return <CodeSidebar />;
@@ -134,6 +139,11 @@ export function Shell() {
   );
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [fileOpen, setFileOpen] = useState(false);
+  const [panels, setPanels] = useState<Record<"code" | "notes", SidebarPanel>>({
+    code: "files",
+    notes: "files",
+  });
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -188,6 +198,7 @@ export function Shell() {
       switchWorkspace: switchTo,
       activeWorkspace: () => activeRef.current,
       toggleSidebar,
+      openFilePalette: () => setFileOpen(true),
       split: (direction) => {
         const ws = activeRef.current;
         if (ws === "code" || ws === "notes") splitPane(ws, direction);
@@ -211,6 +222,9 @@ export function Shell() {
       } else if (e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen(true);
+      } else if (e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        setFileOpen(true);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -219,15 +233,24 @@ export function Shell() {
   }, []);
 
   const showsSidebar = active !== "today" && sidebars[active];
+  const hasIconBar = active === "code" || active === "notes";
+  const panel = hasIconBar ? panels[active] : undefined;
+  const clickIcon = (clicked: SidebarPanel) => {
+    if (!hasIconBar) return;
+    const next = iconBarClick(clicked, panels[active], sidebars[active]);
+    setPanels((prev) => ({ ...prev, [active]: next.panel }));
+    setSidebarOpen(active, () => next.open);
+  };
 
   return (
     <div className="shell">
       <WorkspaceTabs active={active} onSelect={switchTo} />
       <div className="shell-main">
+        {hasIconBar && <IconBar active={sidebars[active] ? panels[active] : null} onClick={clickIcon} />}
         {showsSidebar && (
           <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
             <div className="sidebar-content">
-              <Sidebar ws={active} />
+              <Sidebar ws={active} panel={panel} />
             </div>
             <div
               className="sidebar-resizer"
@@ -258,9 +281,10 @@ export function Shell() {
         </div>
       </div>
       <footer className="statusbar">
-        ⌘K palette · ⌘B sidebar · ⌘⇧N capture · ⌘1–5 workspaces
+        ⌘K palette · ⌘P go to file · ⌘B sidebar · ⌘⇧N capture · ⌘1–5 workspaces
       </footer>
       <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <FilePalette open={fileOpen} onClose={() => setFileOpen(false)} />
     </div>
   );
 }

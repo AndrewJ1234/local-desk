@@ -5,6 +5,7 @@ export interface ShellActions {
   switchWorkspace(ws: WorkspaceId): void;
   activeWorkspace(): WorkspaceId;
   toggleSidebar(): void;
+  openFilePalette(): void;
   split(direction: "right" | "below"): void;
 }
 
@@ -12,6 +13,7 @@ export const shell: ShellActions = {
   switchWorkspace: () => {},
   activeWorkspace: () => "today",
   toggleSidebar: () => {},
+  openFilePalette: () => {},
   split: () => {},
 };
 

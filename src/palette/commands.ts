@@ -73,6 +73,7 @@ export const COMMANDS: Command[] = [
     label: "New note…",
     input: { placeholder: "New note name", submit: newNote },
   },
+  { id: "go-to-file", label: "Go to file…", run: () => shell.openFilePalette() },
   { id: "toggle-sidebar", label: "Toggle sidebar", run: () => shell.toggleSidebar() },
   { id: "open-today", label: "Open Today", run: () => shell.switchWorkspace("today") },
   {

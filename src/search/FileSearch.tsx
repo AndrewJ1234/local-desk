@@ -1,0 +1,61 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Command } from "cmdk";
+import { listen } from "@tauri-apps/api/event";
+import * as api from "../lib/api";
+import { rankFiles } from "./rankFiles";
+
+/** Search box + results over every project and notes file name. Rendered only while visible. */
+export function FileSearch(props: { onOpen: (hit: api.FileHit) => void }) {
+  const [hits, setHits] = useState<api.FileHit[]>([]);
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState("");
+
+  const load = useCallback(async () => {
+    try {
+      setHits(await api.listFiles());
+    } catch {
+      setHits([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const offs: Array<() => void> = [];
+    let disposed = false;
+    void listen("fs://changed", () => void load()).then((u) => (disposed ? u() : offs.push(u)));
+    window.addEventListener("big-app://project-changed", load);
+    return () => {
+      disposed = true;
+      offs.forEach((f) => f());
+      window.removeEventListener("big-app://project-changed", load);
+    };
+  }, [load]);
+
+  const results = useMemo(() => rankFiles(hits, query), [hits, query]);
+  // We rank ourselves (cmdk's own filter is off), so keep the highlight on the best match.
+  useEffect(() => setSelected(results[0]?.path ?? ""), [results]);
+
+  return (
+    <Command label="File search" shouldFilter={false} value={selected} onValueChange={setSelected}>
+      <Command.Input
+        autoFocus
+        placeholder="Search files by name…"
+        value={query}
+        onValueChange={setQuery}
+      />
+      <Command.List>
+        {query.trim() && results.length === 0 && <Command.Empty>No matching files</Command.Empty>}
+        {results.map((h) => {
+          const slash = h.rel.lastIndexOf("/");
+          return (
+            <Command.Item key={h.path} value={h.path} onSelect={() => props.onOpen(h)}>
+              <span className="file-name">{h.rel.slice(slash + 1)}</span>
+              <span className="file-dir">{slash >= 0 ? h.rel.slice(0, slash) : ""}</span>
+              <span className="file-root">{h.root === "notes" ? "note" : "project"}</span>
+            </Command.Item>
+          );
+        })}
+      </Command.List>
+    </Command>
+  );
+}

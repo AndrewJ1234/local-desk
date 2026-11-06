@@ -11,6 +11,11 @@ export interface Entry {
   is_dir: boolean;
   modified_ms: number;
 }
+export interface FileHit {
+  path: string;
+  rel: string;
+  root: "project" | "notes";
+}
 export interface NoteMeta {
   path: string;
   rel: string;
@@ -21,6 +26,7 @@ export const getSettings = () => invoke<Settings>("get_settings");
 export const setProjectDir = (path: string) => invoke<string>("set_project_dir", { path });
 export const listDir = (path: string) => invoke<Entry[]>("list_dir", { path });
 export const listNotes = () => invoke<NoteMeta[]>("list_notes");
+export const listFiles = () => invoke<FileHit[]>("list_files");
 export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
