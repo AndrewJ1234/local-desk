@@ -3,11 +3,9 @@ import { shell } from "../shell/actions";
 import { openProjectFolder } from "../shell/actions";
 import { openPane } from "../shell/panes";
 
-async function newNote(): Promise<void> {
-  const name = window.prompt("New note name");
-  if (!name?.trim()) return;
+async function newNote(name: string): Promise<void> {
   try {
-    const path = await api.createNote(name.trim());
+    const path = await api.createNote(name);
     shell.switchWorkspace("notes");
     openPane("notes", { kind: "editor", path });
   } catch (e) {
@@ -23,21 +21,27 @@ async function openFolder(): Promise<void> {
   }
 }
 
-async function changeCaptureShortcut(): Promise<void> {
-  const accel = window.prompt("Global capture shortcut", "CmdOrCtrl+Shift+N");
-  if (!accel?.trim()) return;
+async function changeCaptureShortcut(accel: string): Promise<void> {
   try {
-    await api.setCaptureShortcut(accel.trim());
+    await api.setCaptureShortcut(accel);
   } catch (e) {
     window.alert(String(e));
   }
 }
 
-export interface Command {
-  id: string;
-  label: string;
-  run: () => void | Promise<void>;
+/** A second palette step that asks for one line of text (WKWebView has no window.prompt). */
+export interface CommandInput {
+  placeholder: string;
+  /** Pre-fills the field. */
+  initial?: () => Promise<string>;
+  /** Called with the trimmed, non-empty value. */
+  submit: (value: string) => Promise<void>;
 }
+
+export type Command = { id: string; label: string } & (
+  | { run: () => void | Promise<void>; input?: undefined }
+  | { input: CommandInput; run?: undefined }
+);
 
 export const COMMANDS: Command[] = [
   {
@@ -64,8 +68,20 @@ export const COMMANDS: Command[] = [
     run: () => shell.switchWorkspace(id),
   })),
   { id: "open-folder", label: "Open folder…", run: openFolder },
-  { id: "new-note", label: "New note…", run: newNote },
+  {
+    id: "new-note",
+    label: "New note…",
+    input: { placeholder: "New note name", submit: newNote },
+  },
   { id: "toggle-sidebar", label: "Toggle sidebar", run: () => shell.toggleSidebar() },
   { id: "open-today", label: "Open Today", run: () => shell.switchWorkspace("today") },
-  { id: "capture-shortcut", label: "Change capture shortcut…", run: changeCaptureShortcut },
+  {
+    id: "capture-shortcut",
+    label: "Change capture shortcut…",
+    input: {
+      placeholder: "Global capture shortcut, e.g. CmdOrCtrl+Shift+N",
+      initial: async () => (await api.getSettings()).capture_shortcut,
+      submit: changeCaptureShortcut,
+    },
+  },
 ];
