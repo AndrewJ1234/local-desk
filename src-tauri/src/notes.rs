@@ -1,6 +1,6 @@
 //! Guarded file commands. Privacy-critical: every path goes through `PathGuard::check`.
 use crate::paths::{PathError, PathGuard, notes_dir, validate_project_dir, data_dir};
-use crate::settings::save_settings;
+use crate::settings::{Settings, save_settings};
 use crate::state::AppState;
 use serde::Serialize;
 use std::fs;
@@ -94,7 +94,9 @@ pub fn write_atomic(path: &Path, content: &str) -> Result<(), PathError> {
     let name = path.file_name().ok_or_else(|| PathError::Forbidden("no file name".into()))?;
     let tmp = path.with_file_name(format!(".{}.tmp", name.to_string_lossy()));
     let res = (|| -> std::io::Result<()> {
-        let mut f = fs::File::create(&tmp)?;
+        // A planted symlink at `tmp` must not be followed: remove the link, then create_new.
+        let _ = fs::remove_file(&tmp);
+        let mut f = fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
         f.write_all(content.as_bytes())?;
         f.sync_all()?;
         fs::rename(&tmp, path)
@@ -129,15 +131,27 @@ pub fn get_settings(state: State<AppState>) -> Result<crate::settings::Settings,
     Ok(state.settings.lock().map_err(|_| PathError::Io("settings lock poisoned".into()))?.clone())
 }
 
+/// Validates, saves, and only then updates the in-memory settings.
+pub fn set_project_dir_in(
+    settings: &mut Settings,
+    settings_file: &Path,
+    dir: &Path,
+    home: &Path,
+    data: &Path,
+) -> Result<PathBuf, PathError> {
+    let dir = validate_project_dir(dir, home, data)?;
+    let mut next = settings.clone();
+    next.project_dir = Some(dir.clone());
+    save_settings(settings_file, &next)?;
+    *settings = next;
+    Ok(dir)
+}
+
 #[tauri::command]
 pub fn set_project_dir(state: State<AppState>, path: String) -> Result<String, PathError> {
     let home = PathBuf::from(std::env::var_os("HOME").ok_or_else(|| PathError::Io("HOME is not set".into()))?);
-    let dir = validate_project_dir(Path::new(&path), &home, &data_dir())?;
     let mut s = state.settings.lock().map_err(|_| PathError::Io("settings lock poisoned".into()))?;
-    let mut next = s.clone();
-    next.project_dir = Some(dir.clone());
-    save_settings(&state.settings_file, &next)?;
-    *s = next;
+    let dir = set_project_dir_in(&mut s, &state.settings_file, Path::new(&path), &home, &data_dir())?;
     Ok(dir.to_string_lossy().into_owned())
 }
 
@@ -171,6 +185,7 @@ pub fn create_note(state: State<AppState>, name: String) -> Result<String, PathE
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::settings::load_settings;
     use std::os::unix::fs::PermissionsExt;
 
     fn setup() -> (tempfile::TempDir, PathBuf, PathGuard) {
@@ -228,6 +243,49 @@ mod tests {
         fs::set_permissions(&n, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(r.is_err());
         assert_eq!(fs::read_to_string(&f).unwrap(), "two");
+    }
+
+    #[test]
+    fn write_does_not_follow_planted_tmp_symlink() {
+        let (t, n, g) = setup();
+        let outside = t.path().join("outside.txt");
+        fs::write(&outside, "untouched").unwrap();
+        std::os::unix::fs::symlink(&outside, n.join(".a.md.tmp")).unwrap();
+        let f = n.join("a.md");
+        write_text_in(&g, &f, "new").unwrap();
+        assert_eq!(fs::read_to_string(&outside).unwrap(), "untouched");
+        assert_eq!(fs::read_to_string(&f).unwrap(), "new");
+        assert!(!f.symlink_metadata().unwrap().file_type().is_symlink());
+    }
+
+    #[test]
+    fn set_project_dir_saves_and_updates() {
+        let t = tempfile::tempdir().unwrap();
+        let home = t.path().join("home");
+        let data = home.join("big-app-data");
+        let proj = home.join("code/app");
+        fs::create_dir_all(&data).unwrap();
+        fs::create_dir_all(&proj).unwrap();
+        let file = t.path().join("cfg/settings.json");
+        let mut s = Settings::default();
+        let got = set_project_dir_in(&mut s, &file, &proj, &home, &data).unwrap();
+        assert_eq!(got, proj.canonicalize().unwrap());
+        assert_eq!(s.project_dir, Some(got.clone()));
+        assert_eq!(load_settings(&file).project_dir, Some(got));
+    }
+
+    #[test]
+    fn set_project_dir_rejection_changes_nothing() {
+        let t = tempfile::tempdir().unwrap();
+        let home = t.path().join("home");
+        let data = home.join("big-app-data");
+        fs::create_dir_all(&data).unwrap();
+        let file = t.path().join("cfg/settings.json");
+        let mut s = Settings::default();
+        let r = set_project_dir_in(&mut s, &file, &home, &home, &data);
+        assert!(matches!(r, Err(PathError::Forbidden(_))));
+        assert_eq!(s, Settings::default());
+        assert!(!file.exists());
     }
 
     #[test]
