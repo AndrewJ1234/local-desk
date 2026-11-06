@@ -1,0 +1,281 @@
+//! Guarded file commands. Privacy-critical: every path goes through `PathGuard::check`.
+use crate::paths::{PathError, PathGuard, notes_dir, validate_project_dir, data_dir};
+use crate::settings::save_settings;
+use crate::state::AppState;
+use serde::Serialize;
+use std::fs;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::time::UNIX_EPOCH;
+use tauri::State;
+
+const MAX_READ_BYTES: u64 = 5 * 1024 * 1024;
+const HIDDEN_DIRS: [&str; 3] = [".git", "node_modules", "target"];
+
+#[derive(Serialize, Debug)]
+pub struct Entry {
+    pub name: String,
+    pub path: String,
+    pub is_dir: bool,
+    pub modified_ms: u64,
+}
+
+#[derive(Serialize, Debug)]
+pub struct NoteMeta {
+    pub path: String,
+    pub rel: String,
+    pub modified_ms: u64,
+}
+
+fn modified_ms(m: &fs::Metadata) -> u64 {
+    m.modified()
+        .ok()
+        .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+pub fn list_dir_in(guard: &PathGuard, path: &Path) -> Result<Vec<Entry>, PathError> {
+    let dir = guard.check(path)?;
+    let mut out = Vec::new();
+    for e in fs::read_dir(&dir)? {
+        let e = e?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        let md = e.metadata()?; // does not follow symlinks
+        let is_dir = md.is_dir();
+        if is_dir && HIDDEN_DIRS.contains(&name.as_str()) {
+            continue;
+        }
+        out.push(Entry {
+            path: e.path().to_string_lossy().into_owned(),
+            name,
+            is_dir,
+            modified_ms: modified_ms(&md),
+        });
+    }
+    out.sort_by(|a, b| b.is_dir.cmp(&a.is_dir).then_with(|| a.name.cmp(&b.name)));
+    Ok(out)
+}
+
+pub fn list_notes_in(notes: &Path) -> Result<Vec<NoteMeta>, PathError> {
+    fn walk(root: &Path, dir: &Path, out: &mut Vec<NoteMeta>) -> Result<(), PathError> {
+        for e in fs::read_dir(dir)? {
+            let e = e?;
+            let md = e.metadata()?; // symlinks are neither dirs nor files here: skipped
+            let p = e.path();
+            if md.is_dir() {
+                walk(root, &p, out)?;
+            } else if md.is_file() && p.extension().is_some_and(|x| x == "md") {
+                let rel = p.strip_prefix(root).unwrap_or(&p);
+                out.push(NoteMeta {
+                    path: p.to_string_lossy().into_owned(),
+                    rel: rel.components().map(|c| c.as_os_str().to_string_lossy()).collect::<Vec<_>>().join("/"),
+                    modified_ms: modified_ms(&md),
+                });
+            }
+        }
+        Ok(())
+    }
+    let mut out = Vec::new();
+    walk(notes, notes, &mut out)?;
+    out.sort_by(|a, b| a.rel.cmp(&b.rel));
+    Ok(out)
+}
+
+pub fn read_text_in(guard: &PathGuard, path: &Path) -> Result<String, PathError> {
+    let p = guard.check(path)?;
+    if fs::metadata(&p)?.len() > MAX_READ_BYTES {
+        return Err(PathError::Forbidden("file too large".into()));
+    }
+    String::from_utf8(fs::read(&p)?).map_err(|_| PathError::Forbidden("not a text file".into()))
+}
+
+/// Guard-free: callers must have checked `path`. Writes a sibling temp file, then renames.
+pub fn write_atomic(path: &Path, content: &str) -> Result<(), PathError> {
+    let name = path.file_name().ok_or_else(|| PathError::Forbidden("no file name".into()))?;
+    let tmp = path.with_file_name(format!(".{}.tmp", name.to_string_lossy()));
+    let res = (|| -> std::io::Result<()> {
+        let mut f = fs::File::create(&tmp)?;
+        f.write_all(content.as_bytes())?;
+        f.sync_all()?;
+        fs::rename(&tmp, path)
+    })();
+    if res.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    Ok(res?)
+}
+
+pub fn write_text_in(guard: &PathGuard, path: &Path, content: &str) -> Result<(), PathError> {
+    write_atomic(&guard.check(path)?, content)
+}
+
+pub fn create_note_in(guard: &PathGuard, notes: &Path, name: &str) -> Result<PathBuf, PathError> {
+    if name.is_empty() || name.contains('/') || name.contains("..") {
+        return Err(PathError::Forbidden("invalid note name".into()));
+    }
+    let p = guard.check(&notes.join(format!("{name}.md")))?;
+    fs::OpenOptions::new().write(true).create_new(true).open(&p).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            PathError::Forbidden("note already exists".into())
+        } else {
+            e.into()
+        }
+    })?;
+    Ok(p)
+}
+
+#[tauri::command]
+pub fn get_settings(state: State<AppState>) -> Result<crate::settings::Settings, PathError> {
+    Ok(state.settings.lock().map_err(|_| PathError::Io("settings lock poisoned".into()))?.clone())
+}
+
+#[tauri::command]
+pub fn set_project_dir(state: State<AppState>, path: String) -> Result<String, PathError> {
+    let home = PathBuf::from(std::env::var_os("HOME").ok_or_else(|| PathError::Io("HOME is not set".into()))?);
+    let dir = validate_project_dir(Path::new(&path), &home, &data_dir())?;
+    let mut s = state.settings.lock().map_err(|_| PathError::Io("settings lock poisoned".into()))?;
+    let mut next = s.clone();
+    next.project_dir = Some(dir.clone());
+    save_settings(&state.settings_file, &next)?;
+    *s = next;
+    Ok(dir.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn list_dir(state: State<AppState>, path: String) -> Result<Vec<Entry>, PathError> {
+    list_dir_in(&state.guard()?, Path::new(&path))
+}
+
+#[tauri::command]
+pub fn list_notes(state: State<AppState>) -> Result<Vec<NoteMeta>, PathError> {
+    let notes = state.guard()?.check(&notes_dir())?;
+    list_notes_in(&notes)
+}
+
+#[tauri::command]
+pub fn read_text(state: State<AppState>, path: String) -> Result<String, PathError> {
+    read_text_in(&state.guard()?, Path::new(&path))
+}
+
+#[tauri::command]
+pub fn write_text(state: State<AppState>, path: String, content: String) -> Result<(), PathError> {
+    write_text_in(&state.guard()?, Path::new(&path), &content)
+}
+
+#[tauri::command]
+pub fn create_note(state: State<AppState>, name: String) -> Result<String, PathError> {
+    let p = create_note_in(&state.guard()?, &notes_dir(), &name)?;
+    Ok(p.to_string_lossy().into_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::os::unix::fs::PermissionsExt;
+
+    fn setup() -> (tempfile::TempDir, PathBuf, PathGuard) {
+        let t = tempfile::tempdir().unwrap();
+        let notes = t.path().join("notes");
+        fs::create_dir_all(&notes).unwrap();
+        let notes = notes.canonicalize().unwrap();
+        let g = PathGuard::new(vec![notes.clone()]);
+        (t, notes, g)
+    }
+
+    #[test]
+    fn read_rejects_outside_guard() {
+        let (t, _n, g) = setup();
+        let f = t.path().join("secret.txt");
+        fs::write(&f, "x").unwrap();
+        assert!(matches!(read_text_in(&g, &f), Err(PathError::OutsideAllowed)));
+    }
+
+    #[test]
+    fn read_rejects_non_utf8() {
+        let (_t, n, g) = setup();
+        let f = n.join("bin.md");
+        fs::write(&f, [0xff, 0xfe, 0x00]).unwrap();
+        assert!(matches!(read_text_in(&g, &f), Err(PathError::Forbidden(m)) if m == "not a text file"));
+    }
+
+    #[test]
+    fn read_rejects_over_5mb() {
+        let (_t, n, g) = setup();
+        let f = n.join("big.md");
+        fs::write(&f, vec![b'a'; 5 * 1024 * 1024 + 1]).unwrap();
+        assert!(matches!(read_text_in(&g, &f), Err(PathError::Forbidden(m)) if m == "file too large"));
+    }
+
+    #[test]
+    fn read_ok() {
+        let (_t, n, g) = setup();
+        let f = n.join("a.md");
+        fs::write(&f, "héllo").unwrap();
+        assert_eq!(read_text_in(&g, &f).unwrap(), "héllo");
+    }
+
+    #[test]
+    fn write_is_atomic_and_preserves_on_error() {
+        let (_t, n, g) = setup();
+        let f = n.join("a.md");
+        write_text_in(&g, &f, "one").unwrap();
+        write_text_in(&g, &f, "two").unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "two");
+        assert!(!n.join(".a.md.tmp").exists());
+
+        fs::set_permissions(&n, fs::Permissions::from_mode(0o555)).unwrap();
+        let r = write_text_in(&g, &f, "three");
+        fs::set_permissions(&n, fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(r.is_err());
+        assert_eq!(fs::read_to_string(&f).unwrap(), "two");
+    }
+
+    #[test]
+    fn write_rejects_outside_guard() {
+        let (t, _n, g) = setup();
+        let f = t.path().join("x.md");
+        assert!(matches!(write_text_in(&g, &f, "x"), Err(PathError::OutsideAllowed)));
+        assert!(!f.exists());
+    }
+
+    #[test]
+    fn create_note_rejects_traversal() {
+        let (_t, n, g) = setup();
+        for bad in ["../x", "a/b", "..", "", "a..b"] {
+            assert!(create_note_in(&g, &n, bad).is_err(), "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn create_note_rejects_existing() {
+        let (_t, n, g) = setup();
+        let p = create_note_in(&g, &n, "idea").unwrap();
+        assert_eq!(p, n.join("idea.md"));
+        fs::write(&p, "keep").unwrap();
+        assert!(create_note_in(&g, &n, "idea").is_err());
+        assert_eq!(fs::read_to_string(&p).unwrap(), "keep");
+    }
+
+    #[test]
+    fn list_dir_hides_noise_dirs() {
+        let (_t, n, g) = setup();
+        for d in [".git", "node_modules", "target", "src"] {
+            fs::create_dir(n.join(d)).unwrap();
+        }
+        fs::write(n.join("b.md"), "").unwrap();
+        fs::write(n.join("a.md"), "").unwrap();
+        let names: Vec<_> = list_dir_in(&g, &n).unwrap().into_iter().map(|e| e.name).collect();
+        assert_eq!(names, ["src", "a.md", "b.md"]);
+    }
+
+    #[test]
+    fn list_notes_is_recursive_md_only_with_rel() {
+        let (_t, n, _g) = setup();
+        fs::create_dir_all(n.join("daily")).unwrap();
+        fs::write(n.join("daily/2026-11-05.md"), "").unwrap();
+        fs::write(n.join("a.md"), "").unwrap();
+        fs::write(n.join("c.txt"), "").unwrap();
+        let rels: Vec<_> = list_notes_in(&n).unwrap().into_iter().map(|m| m.rel).collect();
+        assert_eq!(rels, ["a.md", "daily/2026-11-05.md"]);
+    }
+}
