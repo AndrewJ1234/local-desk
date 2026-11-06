@@ -71,3 +71,20 @@ fn macos_build_has_no_http_crates() {
         }
     }
 }
+
+#[test]
+fn capture_window_capability_is_minimal() {
+    let path = Path::new(ROOT).join("capabilities/capture.json");
+    let cap: serde_json::Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+    assert_eq!(cap["windows"], serde_json::json!(["capture"]));
+    let perms: Vec<String> = cap["permissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p.as_str().unwrap().to_string())
+        .collect();
+    assert_eq!(perms, vec!["core:default"]);
+    for forbidden in ["fs:", "shell:", "dialog:", "http:", "terminal"] {
+        assert!(!perms.iter().any(|p| p.contains(forbidden)), "capture window gains {forbidden}");
+    }
+}

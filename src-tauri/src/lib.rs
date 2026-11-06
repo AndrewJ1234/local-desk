@@ -1,26 +1,62 @@
+pub mod capture_window;
 pub mod daily;
 pub mod notes;
 pub mod paths;
 pub mod settings;
 pub mod state;
 pub mod terminal;
+pub mod tray;
+pub mod watcher;
 
 use tauri::Manager;
+use tauri_plugin_global_shortcut::ShortcutState;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(terminal::Terminals::default())
+        .manage(watcher::Watchers::default())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        capture_window::show(app);
+                    }
+                })
+                .build(),
+        )
         .setup(|app| {
             // Must run before any PathGuard is built: guards drop roots that don't exist.
             paths::ensure_data_dirs(&paths::data_dir())?;
             let settings_file = app.path().app_config_dir()?.join("settings.json");
             let loaded = settings::load_settings(&settings_file);
+            let project = loaded.project_dir.clone();
+            let shortcut = loaded.capture_shortcut.clone();
+            let launch_at_login = loaded.launch_at_login;
             app.manage(state::AppState {
                 settings: std::sync::Mutex::new(loaded),
                 settings_file,
             });
+            let _ = watcher::retarget(
+                app.handle(),
+                watcher::roots(&paths::notes_dir(), project.as_deref()),
+            );
+            capture_window::init_shortcut(app.handle(), &shortcut);
+            tray::build(app.handle(), launch_at_login)?;
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" || window.label() == capture_window::LABEL {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             notes::get_settings,
@@ -37,12 +73,15 @@ pub fn run() {
             terminal::term_write,
             terminal::term_resize,
             terminal::term_kill,
+            capture_window::hide_capture,
+            capture_window::set_capture_shortcut,
+            capture_window::set_launch_at_login,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
-    app.run(|handle, event| {
-        if let tauri::RunEvent::Exit = event {
-            terminal::kill_all(handle);
-        }
+    app.run(|handle, event| match event {
+        tauri::RunEvent::Exit => terminal::kill_all(handle),
+        tauri::RunEvent::Reopen { .. } => tray::show_main(handle),
+        _ => {}
     });
 }

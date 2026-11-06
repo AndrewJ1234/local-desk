@@ -7,7 +7,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
-use tauri::State;
+use tauri::{AppHandle, State};
 
 const MAX_READ_BYTES: u64 = 5 * 1024 * 1024;
 const HIDDEN_DIRS: [&str; 3] = [".git", "node_modules", "target"];
@@ -148,10 +148,13 @@ pub fn set_project_dir_in(
 }
 
 #[tauri::command]
-pub fn set_project_dir(state: State<AppState>, path: String) -> Result<String, PathError> {
+pub fn set_project_dir(app: AppHandle, state: State<AppState>, path: String) -> Result<String, PathError> {
     let home = PathBuf::from(std::env::var_os("HOME").ok_or_else(|| PathError::Io("HOME is not set".into()))?);
-    let mut s = state.settings.lock().map_err(|_| PathError::Io("settings lock poisoned".into()))?;
-    let dir = set_project_dir_in(&mut s, &state.settings_file, Path::new(&path), &home, &data_dir())?;
+    let dir = {
+        let mut s = state.settings.lock().map_err(|_| PathError::Io("settings lock poisoned".into()))?;
+        set_project_dir_in(&mut s, &state.settings_file, Path::new(&path), &home, &data_dir())?
+    };
+    let _ = crate::watcher::retarget(&app, crate::watcher::roots(&notes_dir(), Some(&dir)));
     Ok(dir.to_string_lossy().into_owned())
 }
 
