@@ -4,6 +4,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import * as api from "../lib/api";
+import { idGate } from "../lib/idGate";
 import { basename, type PaneParams } from "../shell/panes";
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
@@ -36,8 +37,16 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     let cancelled = false;
     const offs: Array<() => void> = [];
 
+    const track = (off: () => void) => (cancelled ? off() : offs.push(off));
+    // Listen before spawning: the shell can print before termSpawn returns its id.
+    const output = idGate<string>();
+    const exit = idGate<null>();
+
     void (async () => {
       try {
+        track(await api.onTermOutput((tid, data) => output.push(tid, data)));
+        track(await api.onTermExit((tid) => exit.push(tid, null)));
+        if (cancelled) return;
         const info = await api.termSpawn(term.cols, term.rows, params.cwd);
         if (cancelled) {
           void api.termKill(info.id);
@@ -46,10 +55,8 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
         id = info.id;
         props.api.setTitle(basename(info.cwd));
         props.api.updateParameters({ kind: "terminal", cwd: info.cwd });
-        offs.push(await api.onTermOutput(info.id, (data) => term.write(data)));
-        offs.push(
-          await api.onTermExit(info.id, () => term.write("\r\n[process exited]\r\n")),
-        );
+        output.open(info.id, (data) => term.write(data));
+        exit.open(info.id, () => term.write("\r\n[process exited]\r\n"));
         term.onData((data) => void api.termWrite(info.id, data));
         term.focus();
       } catch (e) {

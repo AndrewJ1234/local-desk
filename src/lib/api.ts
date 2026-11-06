@@ -47,14 +47,11 @@ export const termWrite = (id: number, data: string) => invoke<void>("term_write"
 export const termResize = (id: number, cols: number, rows: number) =>
   invoke<void>("term_resize", { id, cols, rows });
 export const termKill = (id: number) => invoke<void>("term_kill", { id });
-export const onTermOutput = (id: number, cb: (data: string) => void): Promise<UnlistenFn> =>
-  listen<{ id: number; data: string }>("term://output", (e) => {
-    if (e.payload.id === id) cb(e.payload.data);
-  });
-export const onTermExit = (id: number, cb: () => void): Promise<UnlistenFn> =>
-  listen<{ id: number }>("term://exit", (e) => {
-    if (e.payload.id === id) cb();
-  });
+/** All terminals' output; register before `termSpawn` so no early output is missed. */
+export const onTermOutput = (cb: (id: number, data: string) => void): Promise<UnlistenFn> =>
+  listen<{ id: number; data: string }>("term://output", (e) => cb(e.payload.id, e.payload.data));
+export const onTermExit = (cb: (id: number) => void): Promise<UnlistenFn> =>
+  listen<{ id: number }>("term://exit", (e) => cb(e.payload.id));
 
 export const setCaptureShortcut = (accel: string) =>
   invoke<void>("set_capture_shortcut", { accel });
