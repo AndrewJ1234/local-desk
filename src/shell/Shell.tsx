@@ -2,7 +2,17 @@ import { useEffect, useRef, useState } from "react";
 import { DockviewReact, type DockviewReadyEvent } from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
-import { loadActiveWorkspace, loadLayout, loadSidebar, saveActiveWorkspace, saveLayout, saveSidebar } from "./layoutStore";
+import {
+  loadActiveWorkspace,
+  loadLayout,
+  loadSidebar,
+  loadSidebarWidth,
+  saveActiveWorkspace,
+  saveLayout,
+  saveSidebar,
+  saveSidebarWidth,
+  sidebarDrag,
+} from "./layoutStore";
 import { registerWorkspaceApi, splitPane } from "./panes";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
@@ -59,9 +69,9 @@ function Sidebar({ ws }: { ws: WorkspaceId }) {
     case "notes":
       return <NotesSidebar />;
     case "journal":
-      return <Placeholder>Journal — coming in step 3</Placeholder>;
+      return <Placeholder>Coming in step 3</Placeholder>;
     case "finance":
-      return <Placeholder>Finance — coming in step 4</Placeholder>;
+      return <Placeholder>Coming in step 4</Placeholder>;
     default:
       return null;
   }
@@ -72,6 +82,7 @@ export function Shell() {
   const [sidebars, setSidebars] = useState(
     () => Object.fromEntries(WORKSPACES.map((w) => [w.id, loadSidebar(w.id)])) as Record<WorkspaceId, boolean>,
   );
+  const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const activeRef = useRef(active);
   activeRef.current = active;
@@ -81,13 +92,44 @@ export function Shell() {
     saveActiveWorkspace(ws);
   };
 
-  const toggleSidebar = () => {
-    const ws = activeRef.current;
+  const setSidebarOpen = (ws: WorkspaceId, open: (prev: boolean) => boolean) => {
     setSidebars((prev) => {
-      const next = { ...prev, [ws]: !prev[ws] };
+      const next = { ...prev, [ws]: open(prev[ws]) };
       saveSidebar(ws, next[ws]);
       return next;
     });
+  };
+
+  const toggleSidebar = () => setSidebarOpen(activeRef.current, (open) => !open);
+
+  // Drag the sidebar's right edge to resize; dragging it nearly shut closes it (⌘B reopens).
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const handle = e.currentTarget;
+    const left = handle.parentElement!.getBoundingClientRect().left;
+    handle.setPointerCapture(e.pointerId);
+    document.body.classList.add("resizing");
+    let width = sidebarWidth;
+    const onMove = (ev: PointerEvent) => {
+      width = ev.clientX - left;
+      setSidebarWidth(sidebarDrag(width).width);
+    };
+    const onUp = () => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+      document.body.classList.remove("resizing");
+      const result = sidebarDrag(width);
+      if (result.close) {
+        setSidebarWidth(sidebarWidth); // reopen at the width it had before this drag
+        setSidebarOpen(activeRef.current, () => false);
+      } else {
+        saveSidebarWidth(result.width);
+      }
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
   };
 
   useEffect(() => {
@@ -132,8 +174,17 @@ export function Shell() {
       <WorkspaceTabs active={active} onSelect={switchTo} />
       <div className="shell-main">
         {showsSidebar && (
-          <aside className="sidebar">
-            <Sidebar ws={active} />
+          <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
+            <div className="sidebar-content">
+              <Sidebar ws={active} />
+            </div>
+            <div
+              className="sidebar-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              onPointerDown={startResize}
+            />
           </aside>
         )}
         <div className="workspace-stack">
@@ -142,6 +193,7 @@ export function Shell() {
               key={w.id}
               className={w.id === active ? "workspace active" : "workspace"}
               aria-hidden={w.id !== active}
+              inert={w.id !== active}
             >
               {w.id === "today" ? (
                 <Today />

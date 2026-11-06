@@ -3,9 +3,12 @@ import {
   loadActiveWorkspace,
   loadLayout,
   loadSidebar,
+  loadSidebarWidth,
   saveActiveWorkspace,
   saveLayout,
   saveSidebar,
+  saveSidebarWidth,
+  sidebarDrag,
 } from "./layoutStore";
 import type { SerializedDockview } from "dockview-react";
 
@@ -51,5 +54,27 @@ describe("layoutStore", () => {
     expect(loadSidebar("code")).toBe(true);
     saveSidebar("code", false);
     expect(loadSidebar("code")).toBe(false);
+  });
+});
+
+describe("sidebar width", () => {
+  it("defaults to 260 and round-trips a saved width", () => {
+    expect(loadSidebarWidth()).toBe(260);
+    saveSidebarWidth(340);
+    expect(loadSidebarWidth()).toBe(340);
+  });
+
+  it("ignores a corrupt or out-of-range saved width", () => {
+    localStorage.setItem("sidebarWidth", "abc");
+    expect(loadSidebarWidth()).toBe(260);
+    localStorage.setItem("sidebarWidth", "5000");
+    expect(loadSidebarWidth()).toBe(600);
+  });
+
+  it("clamps a drag to 160..600 and closes below 100", () => {
+    expect(sidebarDrag(300)).toEqual({ close: false, width: 300 });
+    expect(sidebarDrag(120)).toEqual({ close: false, width: 160 });
+    expect(sidebarDrag(900)).toEqual({ close: false, width: 600 });
+    expect(sidebarDrag(99)).toEqual({ close: true, width: 160 });
   });
 });

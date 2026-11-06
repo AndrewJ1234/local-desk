@@ -69,11 +69,31 @@ button:hover { border-color: var(--accent); }
 }
 
 .sidebar {
-  width: 260px;
-  flex: 0 0 260px;
+  position: relative;
+  flex: 0 0 auto;
   background: var(--panel);
   border-right: 1px solid var(--border);
+}
+.sidebar-content {
+  height: 100%;
   overflow: auto;
+}
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+}
+.sidebar-resizer:hover,
+body.resizing .sidebar-resizer {
+  background: var(--accent);
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
 }
 
 .workspace-stack {
@@ -82,14 +102,20 @@ button:hover { border-color: var(--accent); }
   min-width: 0;
   min-height: 0;
 }
+/* Inactive workspaces stay mounted (terminals keep running) but must not show
+   through: dockview forces `visibility: visible` on its tab close buttons, so the
+   active workspace sits on top with an opaque background. */
 .workspace {
   position: absolute;
   inset: 0;
   display: flex;
   visibility: hidden;
+  background: var(--bg);
+  z-index: 0;
 }
 .workspace.active {
   visibility: visible;
+  z-index: 1;
 }
 .workspace > .dockview-theme-dark {
   flex: 1;

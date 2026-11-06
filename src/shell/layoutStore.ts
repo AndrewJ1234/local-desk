@@ -39,3 +39,24 @@ export function saveSidebar(ws: WorkspaceId, open: boolean): void {
 export function loadSidebar(ws: WorkspaceId): boolean {
   return storage().getItem(`sidebar:${ws}`) !== "0";
 }
+
+const SIDEBAR_MIN = 160;
+const SIDEBAR_MAX = 600;
+const SIDEBAR_DEFAULT = 260;
+const SIDEBAR_CLOSE_BELOW = 100;
+
+const clampWidth = (w: number) => Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, Math.round(w)));
+
+/** Maps a dragged width to the width to show; dragging below 100px closes the sidebar. */
+export function sidebarDrag(width: number): { close: boolean; width: number } {
+  return { close: width < SIDEBAR_CLOSE_BELOW, width: clampWidth(width) };
+}
+
+export function saveSidebarWidth(width: number): void {
+  storage().setItem("sidebarWidth", String(clampWidth(width)));
+}
+
+export function loadSidebarWidth(): number {
+  const n = Number(storage().getItem("sidebarWidth"));
+  return Number.isFinite(n) && n > 0 ? clampWidth(n) : SIDEBAR_DEFAULT;
+}
