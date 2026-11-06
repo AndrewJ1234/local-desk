@@ -1,5 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { DockviewReact, type DockviewReadyEvent } from "dockview-react";
+import {
+  DockviewDefaultTab,
+  DockviewReact,
+  type DockviewReadyEvent,
+  type IDockviewPanelHeaderProps,
+} from "dockview-react";
 import "dockview-react/dist/styles/dockview.css";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import {
@@ -14,7 +19,7 @@ import {
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { registerWorkspaceApi, splitPane } from "./panes";
+import { basename, confirmClose, isPanelDirty, registerWorkspaceApi, splitPane } from "./panes";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { Placeholder } from "./Placeholder";
@@ -26,6 +31,24 @@ import { Today } from "../today/Today";
 import { Palette } from "../palette/Palette";
 
 const COMPONENTS = { terminal: TerminalPane, editor: EditorPane };
+
+/** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
+function GuardedTab(props: IDockviewPanelHeaderProps) {
+  const close = async () => {
+    const ok = await confirmClose(isPanelDirty(props.api.id), async () => {
+      const { ask } = await import("@tauri-apps/plugin-dialog");
+      const path = (props.params as { path?: string }).path ?? props.api.title ?? "";
+      return ask(`${basename(path)} has unsaved changes. Close it and lose them?`, {
+        title: "Unsaved changes",
+        kind: "warning",
+        okLabel: "Close without saving",
+        cancelLabel: "Cancel",
+      });
+    });
+    if (ok) props.api.close();
+  };
+  return <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />;
+}
 
 function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
   const timer = useRef<number | undefined>(undefined);
@@ -60,7 +83,12 @@ function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  return <DockviewReact components={COMPONENTS} onReady={onReady} className="dockview-theme-dark" />;
+  return <DockviewReact
+      components={COMPONENTS}
+      defaultTabComponent={GuardedTab}
+      onReady={onReady}
+      className="dockview-theme-dark"
+    />;
 }
 
 function Sidebar({ ws }: { ws: WorkspaceId }) {

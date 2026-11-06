@@ -7,7 +7,7 @@ import { LanguageDescription } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
-import { basename, type PaneParams } from "../shell/panes";
+import { basename, setPanelDirty, type PaneParams } from "../shell/panes";
 
 type EditorParams = Extract<PaneParams, { kind: "editor" }>;
 
@@ -145,7 +145,10 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
 
   useEffect(() => {
     props.api.setTitle(`${basename(path)}${dirty ? " ●" : ""}`);
+    setPanelDirty(props.api.id, dirty);
   }, [dirty, path, props.api]);
+
+  useEffect(() => () => setPanelDirty(props.api.id, false), [props.api]);
 
   const reload = async () => {
     const v = viewRef.current;

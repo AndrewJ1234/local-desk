@@ -19,6 +19,26 @@ export function basename(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
 }
 
+const dirtyPanels = new Set<string>();
+
+/** Editors report unsaved changes here so the tab's close button can ask first. */
+export function setPanelDirty(id: string, dirty: boolean): void {
+  if (dirty) dirtyPanels.add(id);
+  else dirtyPanels.delete(id);
+}
+
+export function isPanelDirty(id: string): boolean {
+  return dirtyPanels.has(id);
+}
+
+/** Clean panels close at once; dirty ones only if the owner confirms. */
+export async function confirmClose(
+  dirty: boolean,
+  ask: () => Promise<boolean>,
+): Promise<boolean> {
+  return !dirty || (await ask());
+}
+
 let seq = 0;
 
 export function openPane(ws: WorkspaceId, params: PaneParams): void {
