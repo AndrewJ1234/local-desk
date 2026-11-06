@@ -1,9 +1,11 @@
-import React from "react";
 import ReactDOM from "react-dom/client";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import App from "./App";
+import { CaptureWindow } from "./capture/CaptureWindow";
+import "./styles.css";
+
+const label = "__TAURI_INTERNALS__" in globalThis ? getCurrentWindow().label : "main";
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>,
+  label === "capture" ? <CaptureWindow /> : <App />,
 );

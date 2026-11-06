@@ -1,0 +1,104 @@
+import { useCallback, useEffect, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import * as api from "../lib/api";
+import { filterNotes, pinnedNotes, recentNotes } from "../lib/notesView";
+import { openPane } from "../shell/panes";
+
+const PINNED_KEY = "pinnedNotes";
+
+function loadPinned(): string[] {
+  try {
+    const raw = globalThis.localStorage.getItem(PINNED_KEY);
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function savePinned(pinned: string[]): void {
+  globalThis.localStorage.setItem(PINNED_KEY, JSON.stringify(pinned));
+}
+
+export function NotesSidebar() {
+  const [notes, setNotes] = useState<api.NoteMeta[]>([]);
+  const [query, setQuery] = useState("");
+  const [pinned, setPinned] = useState<string[]>(loadPinned);
+  const [allOpen, setAllOpen] = useState(false);
+
+  const reload = useCallback(async () => {
+    try {
+      setNotes(await api.listNotes());
+    } catch {
+      setNotes([]);
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+    const offs: Array<() => void> = [];
+    let disposed = false;
+    void listen("fs://changed", () => void reload()).then((u) => (disposed ? u() : offs.push(u)));
+    return () => {
+      disposed = true;
+      offs.forEach((f) => f());
+    };
+  }, [reload]);
+
+  const togglePin = (path: string) => {
+    const next = pinned.includes(path) ? pinned.filter((p) => p !== path) : [...pinned, path];
+    setPinned(next);
+    savePinned(next);
+  };
+
+  const open = (path: string) => openPane("notes", { kind: "editor", path });
+  const visible = filterNotes(notes, query);
+  const pinnedList = pinnedNotes(notes, pinned);
+  const recent = recentNotes(visible, 10);
+
+  const row = (n: api.NoteMeta) => (
+    <div
+      key={n.path}
+      className="note-row"
+      onClick={() => open(n.path)}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        togglePin(n.path);
+      }}
+      title="Right-click to pin/unpin"
+    >
+      <span className="note-rel">{n.rel}</span>
+      {pinned.includes(n.path) && <span className="pin-mark">★</span>}
+    </div>
+  );
+
+  return (
+    <div className="sidebar-panel">
+      <div className="sidebar-header">
+        <span>Notes</span>
+      </div>
+      <input
+        className="note-filter"
+        placeholder="Filter notes…"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {pinnedList.length > 0 && (
+        <div className="note-group">
+          <div className="note-group-title">Pinned</div>
+          {pinnedList.map(row)}
+        </div>
+      )}
+      <div className="note-group">
+        <div className="note-group-title">Recent</div>
+        {recent.length === 0 ? <div className="sidebar-empty">No notes yet.</div> : recent.map(row)}
+      </div>
+      <div className="note-group">
+        <button className="note-group-title all-toggle" onClick={() => setAllOpen((v) => !v)}>
+          {allOpen ? "▾" : "▸"} All files
+        </button>
+        {allOpen && visible.map(row)}
+      </div>
+    </div>
+  );
+}

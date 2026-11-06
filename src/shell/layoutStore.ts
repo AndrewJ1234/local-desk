@@ -1,0 +1,41 @@
+import type { SerializedDockview } from "dockview-react";
+import { WORKSPACES, type WorkspaceId } from "../workspaces";
+
+function storage(): Storage {
+  return globalThis.localStorage;
+}
+
+export function saveLayout(ws: WorkspaceId, json: SerializedDockview): void {
+  storage().setItem(`layout:${ws}`, JSON.stringify(json));
+}
+
+export function loadLayout(ws: WorkspaceId): SerializedDockview | null {
+  const raw = storage().getItem(`layout:${ws}`);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as SerializedDockview;
+  } catch {
+    return null;
+  }
+}
+
+export function saveActiveWorkspace(ws: WorkspaceId): void {
+  storage().setItem("activeWorkspace", ws);
+}
+
+export function isWorkspaceId(value: string | null): value is WorkspaceId {
+  return WORKSPACES.some((w) => w.id === value);
+}
+
+export function loadActiveWorkspace(): WorkspaceId {
+  const raw = storage().getItem("activeWorkspace");
+  return isWorkspaceId(raw) ? raw : "today";
+}
+
+export function saveSidebar(ws: WorkspaceId, open: boolean): void {
+  storage().setItem(`sidebar:${ws}`, open ? "1" : "0");
+}
+
+export function loadSidebar(ws: WorkspaceId): boolean {
+  return storage().getItem(`sidebar:${ws}`) !== "0";
+}

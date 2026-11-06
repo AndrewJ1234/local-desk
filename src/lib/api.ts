@@ -55,3 +55,8 @@ export const onTermExit = (id: number, cb: () => void): Promise<UnlistenFn> =>
   listen<{ id: number }>("term://exit", (e) => {
     if (e.payload.id === id) cb();
   });
+
+export const setCaptureShortcut = (accel: string) =>
+  invoke<void>("set_capture_shortcut", { accel });
+export const setLaunchAtLogin = (on: boolean) => invoke<void>("set_launch_at_login", { on });
+export const hideCapture = () => invoke<void>("hide_capture");
