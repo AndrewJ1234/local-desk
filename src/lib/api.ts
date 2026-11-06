@@ -34,3 +34,24 @@ export interface Capture {
 export const capture = (text: string) => invoke<Capture | null>("capture", { text });
 export const todayCaptures = () => invoke<Capture[]>("today_captures");
 export const todayPath = () => invoke<string>("today_path");
+
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+export interface TermInfo {
+  id: number;
+  cwd: string;
+}
+export const termSpawn = (cols: number, rows: number, cwd?: string) =>
+  invoke<TermInfo>("term_spawn", { cols, rows, cwd: cwd ?? null });
+export const termWrite = (id: number, data: string) => invoke<void>("term_write", { id, data });
+export const termResize = (id: number, cols: number, rows: number) =>
+  invoke<void>("term_resize", { id, cols, rows });
+export const termKill = (id: number) => invoke<void>("term_kill", { id });
+export const onTermOutput = (id: number, cb: (data: string) => void): Promise<UnlistenFn> =>
+  listen<{ id: number; data: string }>("term://output", (e) => {
+    if (e.payload.id === id) cb(e.payload.data);
+  });
+export const onTermExit = (id: number, cb: () => void): Promise<UnlistenFn> =>
+  listen<{ id: number }>("term://exit", (e) => {
+    if (e.payload.id === id) cb();
+  });

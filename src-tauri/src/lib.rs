@@ -3,12 +3,14 @@ pub mod notes;
 pub mod paths;
 pub mod settings;
 pub mod state;
+pub mod terminal;
 
 use tauri::Manager;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
+        .manage(terminal::Terminals::default())
         .setup(|app| {
             // Must run before any PathGuard is built: guards drop roots that don't exist.
             paths::ensure_data_dirs(&paths::data_dir())?;
@@ -31,7 +33,16 @@ pub fn run() {
             daily::capture,
             daily::today_captures,
             daily::today_path,
+            terminal::term_spawn,
+            terminal::term_write,
+            terminal::term_resize,
+            terminal::term_kill,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application");
+    app.run(|handle, event| {
+        if let tauri::RunEvent::Exit = event {
+            terminal::kill_all(handle);
+        }
+    });
 }
