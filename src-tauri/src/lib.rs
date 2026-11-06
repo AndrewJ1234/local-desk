@@ -2,6 +2,7 @@ pub mod capture_window;
 pub mod daily;
 pub mod notes;
 pub mod paths;
+pub mod search;
 pub mod settings;
 pub mod state;
 pub mod terminal;
@@ -66,6 +67,7 @@ pub fn run() {
             notes::read_text,
             notes::write_text,
             notes::create_note,
+            search::list_files,
             daily::capture,
             daily::today_captures,
             daily::today_path,

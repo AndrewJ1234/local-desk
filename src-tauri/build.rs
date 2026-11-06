@@ -8,6 +8,7 @@ const COMMANDS: &[&str] = &[
     "read_text",
     "write_text",
     "create_note",
+    "list_files",
     "capture",
     "today_captures",
     "today_path",

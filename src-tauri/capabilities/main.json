@@ -15,6 +15,7 @@
     "allow-read-text",
     "allow-write-text",
     "allow-create-note",
+    "allow-list-files",
     "allow-capture",
     "allow-today-captures",
     "allow-today-path",

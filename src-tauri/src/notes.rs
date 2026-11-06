@@ -10,7 +10,7 @@ use std::time::UNIX_EPOCH;
 use tauri::{AppHandle, State};
 
 const MAX_READ_BYTES: u64 = 5 * 1024 * 1024;
-const HIDDEN_DIRS: [&str; 3] = [".git", "node_modules", "target"];
+pub(crate) const HIDDEN_DIRS: [&str; 3] = [".git", "node_modules", "target"];
 
 #[derive(Serialize, Debug)]
 pub struct Entry {
