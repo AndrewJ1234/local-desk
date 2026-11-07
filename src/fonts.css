@@ -1,0 +1,22 @@
+/* Bundled fonts, latin subset only. Served from 'self' (never inlined: see vite.config.ts). */
+
+/* IBM Plex Mono: labels, status bar, paths, terminal, editor. */
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-500.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+
+/* Fraunces (weight + optical-size axes): headings, panel titles, empty states. */
+@font-face {
+  font-family: "Fraunces Variable";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/fraunces/files/fraunces-latin-opsz-normal.woff2") format("woff2-variations");
+}
+@font-face {
+  font-family: "Fraunces Variable";
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url("@fontsource-variable/fraunces/files/fraunces-latin-opsz-italic.woff2") format("woff2-variations");
+}
