@@ -90,3 +90,8 @@ export function resolveLink(target: string, notes: NoteMeta[]): NoteMeta | undef
     .filter((n) => key(n) === t)
     .sort((a, b) => a.rel.length - b.rel.length || a.rel.localeCompare(b.rel))[0];
 }
+
+/** Links and tags are a notes feature: code files (C's `#include`, …) do not get them. */
+export function isMarkdownPath(path: string): boolean {
+  return /\.md$/i.test(path);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findLinks, findTags, resolveLink } from "./links";
+import { findLinks, findTags, isMarkdownPath, resolveLink } from "./links";
 import type { NoteMeta } from "../lib/api";
 
 const targets = (t: string) => findLinks(t).map((l) => l.target);
@@ -47,5 +47,14 @@ describe("resolveLink", () => {
   });
   it("unknown is undefined", () => {
     expect(resolveLink("nobody", notes)).toBeUndefined();
+  });
+});
+
+describe("isMarkdownPath", () => {
+  it("only Markdown files get links and tags", () => {
+    expect(isMarkdownPath("/n/Idea.md")).toBe(true);
+    expect(isMarkdownPath("/n/README.MD")).toBe(true);
+    expect(isMarkdownPath("/p/main.c")).toBe(false);
+    expect(isMarkdownPath("/p/notes.md.bak")).toBe(false);
   });
 });

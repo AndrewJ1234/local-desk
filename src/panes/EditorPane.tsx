@@ -14,6 +14,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
 import { linkExtensions } from "../notes/editorLinks";
+import { isMarkdownPath } from "../notes/links";
 import { Connections } from "../notes/Connections";
 import { adjacentDaily, isDailyPath } from "../notes/daily";
 
@@ -164,11 +165,13 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               editorTheme,
               syntaxHighlighting(darkHighlight),
               language.of([]),
-              linkExtensions({
-                openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),
-                openTag: (tag) =>
-                  openPane(workspaceOf(props.api.id) ?? "notes", { kind: "timeline", subject: `#${tag}` }),
-              }),
+              isMarkdownPath(path)
+                ? linkExtensions({
+                    openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),
+                    openTag: (tag) =>
+                      openPane(workspaceOf(props.api.id) ?? "notes", { kind: "timeline", subject: `#${tag}` }),
+                  })
+                : [],
               keymap.of([
                 {
                   key: "Mod-s",
