@@ -137,7 +137,8 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               language.of([]),
               linkExtensions({
                 openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),
-                openTag: () => {}, // Task 15: opens the tag's timeline
+                openTag: (tag) =>
+                  openPane(workspaceOf(props.api.id) ?? "notes", { kind: "timeline", subject: `#${tag}` }),
               }),
               keymap.of([
                 {

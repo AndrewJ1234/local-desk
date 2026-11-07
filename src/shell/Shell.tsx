@@ -26,6 +26,7 @@ import { Placeholder } from "./Placeholder";
 import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
 import { GraphPane } from "../graph/GraphPane";
+import { TimelinePane } from "../timeline/TimelinePane";
 import { CodeSidebar } from "../sidebars/CodeSidebar";
 import { NotesSidebar } from "../sidebars/NotesSidebar";
 import { Today } from "../today/Today";
@@ -38,7 +39,7 @@ type SearchProps = { mode: SearchMode; onMode(m: SearchMode): void; onOpenThough
 import { IconBar } from "./IconBar";
 import { iconBarClick, type SidebarPanel } from "./iconBarClick";
 
-const COMPONENTS = { terminal: TerminalPane, editor: EditorPane, graph: GraphPane };
+const COMPONENTS = { terminal: TerminalPane, editor: EditorPane, graph: GraphPane, timeline: TimelinePane };
 
 /** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
 function GuardedTab(props: IDockviewPanelHeaderProps) {

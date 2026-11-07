@@ -21,10 +21,11 @@ const FILL = { note: "#8e8e93", capture: "#636366", tag: "#d0bf69" } as const;
 const ACCENT = "#0a84ff";
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** Opens a dot: a note or capture in the map's workspace; a tag opens its timeline (Task 15). */
+/** Opens a dot in the map's workspace: a note or capture in the editor, a tag as its timeline. */
 function openNode(panelId: string, n: api.GraphNode): void {
-  if (n.kind === "tag" || !n.path) return;
-  openPane(workspaceOf(panelId) ?? "notes", { kind: "editor", path: n.path, line: n.line ?? undefined });
+  const ws = workspaceOf(panelId) ?? "notes";
+  if (n.kind === "tag") openPane(ws, { kind: "timeline", subject: n.label });
+  else if (n.path) openPane(ws, { kind: "editor", path: n.path, line: n.line ?? undefined });
 }
 
 export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: string }>) {
