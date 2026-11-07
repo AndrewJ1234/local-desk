@@ -81,7 +81,7 @@ fn strip_spans(line: &str) -> String {
 }
 
 /// `(start, end, target)` for each `[[target]]` / `[[target|shown]]` outside code.
-fn link_spans(code_free: &str) -> Vec<(usize, usize, String)> {
+pub(crate) fn link_spans(code_free: &str) -> Vec<(usize, usize, String)> {
     let mut out = Vec::new();
     let mut i = 0;
     while let Some(n) = code_free[i..].find("[[") {
@@ -110,7 +110,7 @@ fn is_tag_char(c: char) -> bool {
 }
 
 /// `(start, end, tag)` for each `#tag` outside code.
-fn tag_spans(code_free: &str) -> Vec<(usize, usize, String)> {
+pub(crate) fn tag_spans(code_free: &str) -> Vec<(usize, usize, String)> {
     let mut out = Vec::new();
     let mut prev: Option<char> = None;
     let mut iter = code_free.char_indices().peekable();
