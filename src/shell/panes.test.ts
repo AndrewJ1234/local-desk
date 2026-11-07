@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmClose, isPanelDirty, setPanelDirty } from "./panes";
+import { confirmClose, isPanelDirty, openPane, registerWorkspaceApi, setPanelDirty, workspaceOf } from "./panes";
+import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
   it("closes a clean tab without asking", async () => {
@@ -18,5 +19,52 @@ describe("closing editor tabs", () => {
     expect(isPanelDirty("editor-1")).toBe(true);
     setPanelDirty("editor-1", false);
     expect(isPanelDirty("editor-1")).toBe(false);
+  });
+});
+
+describe("workspaceOf", () => {
+  const fakeApi = (ids: string[]) =>
+    ({ getPanel: (id: string) => (ids.includes(id) ? {} : undefined) }) as unknown as DockviewApi;
+
+  it("finds the workspace that holds a panel", () => {
+    registerWorkspaceApi("code", fakeApi(["editor-1"]));
+    registerWorkspaceApi("notes", fakeApi(["editor-2"]));
+    expect(workspaceOf("editor-2")).toBe("notes");
+    expect(workspaceOf("editor-1")).toBe("code");
+    expect(workspaceOf("nope")).toBeUndefined();
+  });
+});
+
+describe("openPane", () => {
+  it("opens a thought map with its title", () => {
+    const added: Array<{ title: string; component: string }> = [];
+    registerWorkspaceApi("notes", {
+      panels: [],
+      addPanel: (o: { title: string; component: string }) => void added.push(o),
+    } as unknown as DockviewApi);
+    openPane("notes", { kind: "graph", focus: "/n/a.md" });
+    expect(added).toEqual([expect.objectContaining({ component: "graph", title: "Thought map" })]);
+  });
+
+  it("opens a subject timeline titled with its subject", () => {
+    const added: Array<{ title: string; component: string }> = [];
+    registerWorkspaceApi("code", {
+      panels: [],
+      addPanel: (o: { title: string; component: string }) => void added.push(o),
+    } as unknown as DockviewApi);
+    openPane("code", { kind: "timeline", subject: "#energy" });
+    expect(added).toEqual([expect.objectContaining({ component: "timeline", title: "#energy" })]);
+  });
+
+  it("opens beside the active pane when given a position", () => {
+    const added: Array<{ position?: unknown }> = [];
+    registerWorkspaceApi("notes", {
+      panels: [],
+      addPanel: (o: { position?: unknown }) => void added.push(o),
+    } as unknown as DockviewApi);
+    openPane("notes", { kind: "terminal" }, "right");
+    openPane("notes", { kind: "terminal" });
+    expect(added[0].position).toEqual({ direction: "right" });
+    expect(added[1].position).toBeUndefined();
   });
 });

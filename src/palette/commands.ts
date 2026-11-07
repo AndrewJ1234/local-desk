@@ -2,6 +2,7 @@ import * as api from "../lib/api";
 import { shell } from "../shell/actions";
 import { openProjectFolder } from "../shell/actions";
 import { openPane } from "../shell/panes";
+import { resolveLink } from "../notes/links";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -11,6 +12,20 @@ async function newNote(name: string): Promise<void> {
   } catch (e) {
     window.alert(String(e));
   }
+}
+
+/** The active workspace if it has panes, else Notes (switching to it). */
+function paneWorkspace(): "code" | "notes" {
+  const ws = shell.activeWorkspace();
+  const target = ws === "code" || ws === "notes" ? ws : "notes";
+  shell.switchWorkspace(target);
+  return target;
+}
+
+async function openNoteBeside(name: string): Promise<void> {
+  const note = resolveLink(name, await api.listNotes());
+  if (!note) return window.alert(`No note named "${name}".`);
+  openPane(paneWorkspace(), { kind: "editor", path: note.path }, "right");
 }
 
 async function openFolder(): Promise<void> {
@@ -52,8 +67,18 @@ export const COMMANDS: Command[] = [
       openPane("code", { kind: "terminal" });
     },
   },
-  { id: "split-right", label: "Split right", run: () => shell.split("right") },
-  { id: "split-down", label: "Split down", run: () => shell.split("below") },
+  { id: "split-right", label: "New terminal to the right", run: () => shell.split("right") },
+  { id: "split-down", label: "New terminal below", run: () => shell.split("below") },
+  {
+    id: "map-right",
+    label: "Open thought map to the right",
+    run: () => openPane(paneWorkspace(), { kind: "graph" }, "right"),
+  },
+  {
+    id: "note-right",
+    label: "Open note to the right…",
+    input: { placeholder: "Note name", submit: (name) => openNoteBeside(name) },
+  },
   ...(
     [
       ["today", "Today"],
@@ -74,8 +99,19 @@ export const COMMANDS: Command[] = [
     input: { placeholder: "New note name", submit: newNote },
   },
   { id: "go-to-file", label: "Go to file…", run: () => shell.openFilePalette() },
+  { id: "search-notes", label: "Search notes…", run: () => shell.searchNotes() },
+  { id: "open-thought-map", label: "Open thought map", run: () => openPane(paneWorkspace(), { kind: "graph" }) },
   { id: "toggle-sidebar", label: "Toggle sidebar", run: () => shell.toggleSidebar() },
   { id: "open-today", label: "Open Today", run: () => shell.switchWorkspace("today") },
+  {
+    id: "open-todays-page",
+    label: "Open today's page",
+    run: async () => {
+      const path = await api.todayPath();
+      shell.switchWorkspace("notes");
+      openPane("notes", { kind: "editor", path });
+    },
+  },
   {
     id: "capture-shortcut",
     label: "Change capture shortcut…",

@@ -87,7 +87,11 @@ pub fn list_notes_in(notes: &Path) -> Result<Vec<NoteMeta>, PathError> {
 
 pub fn read_text_in(guard: &PathGuard, path: &Path) -> Result<String, PathError> {
     let p = guard.check(path)?;
-    if fs::metadata(&p)?.len() > MAX_READ_BYTES {
+    let meta = match fs::metadata(&p) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(PathError::NotFound),
+        other => other?,
+    };
+    if meta.len() > MAX_READ_BYTES {
         return Err(PathError::Forbidden("file too large".into()));
     }
     String::from_utf8(fs::read(&p)?).map_err(|_| PathError::Forbidden("not a text file".into()))
@@ -265,6 +269,15 @@ mod tests {
         assert!(
             matches!(read_text_in(&g, &f), Err(PathError::Forbidden(m)) if m == "file too large")
         );
+    }
+
+    #[test]
+    fn read_missing_is_not_found() {
+        let (_t, notes, g) = setup();
+        assert!(matches!(
+            read_text_in(&g, &notes.join("nope.md")),
+            Err(PathError::NotFound)
+        ));
     }
 
     #[test]

@@ -3,7 +3,9 @@ import type { WorkspaceId } from "../workspaces";
 
 export type PaneParams =
   | { kind: "terminal"; cwd?: string }
-  | { kind: "editor"; path: string; line?: number };
+  | { kind: "editor"; path: string; line?: number }
+  | { kind: "graph"; focus?: string }
+  | { kind: "timeline"; subject: string };
 
 const apis = new Map<WorkspaceId, DockviewApi>();
 
@@ -13,6 +15,12 @@ export function registerWorkspaceApi(ws: WorkspaceId, api: DockviewApi): void {
 
 export function workspaceApi(ws: WorkspaceId): DockviewApi | undefined {
   return apis.get(ws);
+}
+
+/** The workspace whose layout holds `panelId` (editors use it to open links beside themselves). */
+export function workspaceOf(panelId: string): WorkspaceId | undefined {
+  for (const [ws, api] of apis) if (api.getPanel(panelId)) return ws;
+  return undefined;
 }
 
 export function basename(path: string): string {
@@ -41,7 +49,21 @@ export async function confirmClose(
 
 let seq = 0;
 
-export function openPane(ws: WorkspaceId, params: PaneParams): void {
+function paneTitle(p: PaneParams): string {
+  switch (p.kind) {
+    case "terminal":
+      return "Terminal";
+    case "editor":
+      return basename(p.path);
+    case "graph":
+      return "Thought map";
+    case "timeline":
+      return p.subject;
+  }
+}
+
+/** Opens a pane in `ws`; with `position`, beside the active pane (split screen). */
+export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): void {
   const api = apis.get(ws);
   if (!api) return;
   if (params.kind === "editor") {
@@ -58,19 +80,8 @@ export function openPane(ws: WorkspaceId, params: PaneParams): void {
   api.addPanel({
     id: `${params.kind}-${Date.now()}-${seq++}`,
     component: params.kind,
-    title: params.kind === "terminal" ? "Terminal" : basename(params.path),
+    title: paneTitle(params),
     params,
-  });
-}
-
-export function splitPane(ws: WorkspaceId, direction: "right" | "below"): void {
-  const api = apis.get(ws);
-  if (!api) return;
-  api.addPanel({
-    id: `terminal-${Date.now()}-${seq++}`,
-    component: "terminal",
-    title: "Terminal",
-    params: { kind: "terminal" } satisfies PaneParams,
-    position: { direction },
+    ...(position && { position: { direction: position } }),
   });
 }

@@ -161,13 +161,10 @@ pub fn captures_in(notes: &Path, date: NaiveDate) -> Result<Vec<Capture>, PathEr
     }
 }
 
+/// Today's page path. Never creates the file: an empty page is made only when the owner
+/// writes (spec step 2 §8.1: no empty daily files).
 pub fn today_path_in(notes: &Path, date: NaiveDate) -> Result<PathBuf, PathError> {
-    let path = daily_path(notes, date);
-    if !path.exists() {
-        fs::create_dir_all(path.parent().unwrap())?;
-        write_atomic(&path, &format!("{}\n", title(date)))?;
-    }
-    Ok(path)
+    Ok(daily_path(notes, date))
 }
 
 // Serializes read-modify-write so two quick captures cannot drop one another.
@@ -327,15 +324,13 @@ mod tests {
     }
 
     #[test]
-    fn today_path_creates_title_only_once() {
+    fn today_path_does_not_create_file() {
         let tmp = tempfile::tempdir().unwrap();
         let p = today_path_in(tmp.path(), d()).unwrap();
-        assert_eq!(
-            fs::read_to_string(&p).unwrap(),
-            "# Thursday, November 5, 2026\n"
+        assert_eq!(p, daily_path(tmp.path(), d()));
+        assert!(
+            !p.exists(),
+            "opening today's page must not create an empty file"
         );
-        fs::write(&p, "mine").unwrap();
-        today_path_in(tmp.path(), d()).unwrap();
-        assert_eq!(fs::read_to_string(&p).unwrap(), "mine");
     }
 }

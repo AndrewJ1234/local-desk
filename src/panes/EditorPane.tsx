@@ -12,7 +12,11 @@ import { languages } from "@codemirror/language-data";
 import { tags as t } from "@lezer/highlight";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
-import { basename, setPanelDirty, type PaneParams } from "../shell/panes";
+import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
+import { linkExtensions } from "../notes/editorLinks";
+import { isMarkdownPath } from "../notes/links";
+import { Connections } from "../notes/Connections";
+import { adjacentDaily, isDailyPath } from "../notes/daily";
 
 type EditorParams = Extract<PaneParams, { kind: "editor" }>;
 
@@ -68,6 +72,34 @@ const darkHighlight = HighlightStyle.define([
   { tag: [t.processingInstruction, t.contentSeparator], color: "#7c7c82" },
 ]);
 
+/** ‹ › between daily pages that exist; no calendar, no gaps shown. */
+function DailyNav({ path, open }: { path: string; open(path: string): void }) {
+  const [near, setNear] = useState<{ prev: string | null; next: string | null }>({ prev: null, next: null });
+  useEffect(() => {
+    let live = true;
+    void api.listNotes().then((notes) => {
+      const paths = notes.map((n) => n.path);
+      if (live) setNear({ prev: adjacentDaily(paths, path, -1), next: adjacentDaily(paths, path, 1) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  const day = isDailyPath(path)!;
+  const label = new Date(`${day}T00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  return (
+    <div className="daily-nav">
+      <button aria-label="Previous daily page" disabled={!near.prev} onClick={() => near.prev && open(near.prev)}>
+        ‹
+      </button>
+      <span>{label}</span>
+      <button aria-label="Next daily page" disabled={!near.next} onClick={() => near.next && open(near.next)}>
+        ›
+      </button>
+    </div>
+  );
+}
+
 function jumpToLine(view: EditorView, line: number): void {
   const l = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
   view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true });
@@ -117,7 +149,11 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
 
     void (async () => {
       try {
-        const text = await api.readText(path);
+        // A missing file (today's page before the first capture) opens empty; ⌘S creates it.
+        const text = await api.readText(path).catch((e: unknown) => {
+          if (e === "NotFound") return "";
+          throw e;
+        });
         if (disposed) return;
         lastSaved.current = text;
         const language = new Compartment();
@@ -129,6 +165,13 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               editorTheme,
               syntaxHighlighting(darkHighlight),
               language.of([]),
+              isMarkdownPath(path)
+                ? linkExtensions({
+                    openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),
+                    openTag: (tag) =>
+                      openPane(workspaceOf(props.api.id) ?? "notes", { kind: "timeline", subject: `#${tag}` }),
+                  })
+                : [],
               keymap.of([
                 {
                   key: "Mod-s",
@@ -225,6 +268,9 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
 
   return (
     <div className="editor-pane">
+      {isDailyPath(path) && (
+        <DailyNav path={path} open={(p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p })} />
+      )}
       {diskChanged && (
         <div className="editor-banner">
           <span>Changed on disk —</span>
@@ -238,6 +284,11 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
         </div>
       )}
       <div className="editor-host" ref={host} />
+      <Connections
+        path={path}
+        onOpen={(h) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: h.path, line: h.line })}
+        onShowMap={() => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "graph", focus: path }, "right")}
+      />
     </div>
   );
 }
