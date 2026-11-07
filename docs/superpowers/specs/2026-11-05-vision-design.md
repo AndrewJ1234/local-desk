@@ -138,10 +138,11 @@ Each step: design conversation → spec → plan → build → in daily use befo
 1. **Shell + terminal** — pane layout, data folder, command palette, linking/capture foundation; opencode runnable inside.
 2. **Editor, notes, daily page.**
 3. **Voice journaling + nudges.**
-4. **Budget.**
-5. **Browser pane** (+ private mode).
-6. **Activity log** (after browser so it can track sites).
-7. **Future:** markets & AI pitches; then AI reflection.
+4. **Habits** — screen time on the Mac (the Mac part of the activity log) + owner-marked body habits, in the Journal workspace slot. (Owner decision 2026-11-08; spec `2026-11-08-habits-design.md`.)
+5. **Budget.**
+6. **Browser pane** (+ private mode).
+7. **Activity log, rest** — the browser pane reports into the step 4 log.
+8. **Future:** markets & AI pitches; then AI reflection. Also later: AI reminders and voice commands from the journal (local model).
 
 Rationale: usable from step 1, terminal first so the owner can work inside the app, riskiest pieces (browser) later once the codebase is familiar.
 
