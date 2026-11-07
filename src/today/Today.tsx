@@ -140,7 +140,7 @@ export function Today() {
           <ul className="group later-list">
             {LATER.map((l) => (
               <li key={l.name}>
-                <span className={`later-icon ${l.icon}`}>
+                <span className="later-icon">
                   <Icon name={l.icon} size={13} />
                 </span>
                 {l.name}
