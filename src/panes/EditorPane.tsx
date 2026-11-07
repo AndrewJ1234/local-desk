@@ -16,27 +16,27 @@ import { basename, setPanelDirty, type PaneParams } from "../shell/panes";
 
 type EditorParams = Extract<PaneParams, { kind: "editor" }>;
 
-/** Editor chrome in the warm palette; mirrors the :root tokens in styles.css. */
+/** Editor chrome in the macOS dark palette; mirrors the :root tokens in styles.css. */
 const editorTheme = EditorView.theme(
   {
-    "&": { color: "#e8e1d4", backgroundColor: "#1a1917" },
-    ".cm-content": { caretColor: "#e2a755" },
-    ".cm-cursor, .cm-dropCursor": { borderLeftColor: "#e2a755", borderLeftWidth: "2px" },
+    "&": { color: "#dcdce0", backgroundColor: "#1e1e20" },
+    ".cm-content": { caretColor: "#f5f5f7" },
+    ".cm-cursor, .cm-dropCursor": { borderLeftColor: "#f5f5f7", borderLeftWidth: "2px" },
     "&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection":
-      { backgroundColor: "#e2a75542" },
-    ".cm-activeLine": { backgroundColor: "#e8e1d40a" },
-    ".cm-gutters": { backgroundColor: "#1a1917", color: "#6b6458", border: "none", borderRight: "1px solid #34302a" },
-    ".cm-activeLineGutter": { backgroundColor: "#e8e1d40a", color: "#a69d8e" },
-    ".cm-lineNumbers .cm-gutterElement": { padding: "0 10px 0 12px" },
-    ".cm-foldPlaceholder": { backgroundColor: "#2a2723", border: "1px solid #4a443b", color: "#a69d8e" },
-    "&.cm-focused .cm-matchingBracket": { backgroundColor: "#e2a75533", outline: "1px solid #e2a75580" },
-    ".cm-searchMatch": { backgroundColor: "#a3b66f33", outline: "1px solid #a3b66f80" },
-    ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "#e2a75547" },
-    ".cm-selectionMatch": { backgroundColor: "#e8e1d414" },
-    ".cm-panels": { backgroundColor: "#211f1c", color: "#e8e1d4" },
-    ".cm-panels.cm-panels-bottom": { borderTop: "1px solid #34302a" },
-    ".cm-tooltip": { backgroundColor: "#2a2723", border: "1px solid #4a443b", color: "#e8e1d4" },
-    ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "#34302a", color: "#e8e1d4" },
+      { backgroundColor: "#0a84ff61" },
+    ".cm-activeLine": { backgroundColor: "#ffffff0a" },
+    ".cm-gutters": { backgroundColor: "#1e1e20", color: "#6e6e73", border: "none" },
+    ".cm-activeLineGutter": { backgroundColor: "#ffffff0a", color: "#a1a1a6" },
+    ".cm-lineNumbers .cm-gutterElement": { padding: "0 12px 0 14px" },
+    ".cm-foldPlaceholder": { backgroundColor: "#2c2c2e", border: "1px solid #ffffff24", color: "#a1a1a6" },
+    "&.cm-focused .cm-matchingBracket": { backgroundColor: "#0a84ff33", outline: "1px solid #0a84ff99" },
+    ".cm-searchMatch": { backgroundColor: "#ffd60a33", outline: "1px solid #ffd60a80" },
+    ".cm-searchMatch.cm-searchMatch-selected": { backgroundColor: "#ffd60a66" },
+    ".cm-selectionMatch": { backgroundColor: "#ffffff17" },
+    ".cm-panels": { backgroundColor: "#2a2a2c", color: "#f5f5f7" },
+    ".cm-panels.cm-panels-bottom": { borderTop: "1px solid #ffffff14" },
+    ".cm-tooltip": { backgroundColor: "#2c2c2e", border: "1px solid #ffffff24", color: "#f5f5f7" },
+    ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "#0a84ff", color: "#ffffff" },
   },
   { dark: true },
 );
@@ -44,25 +44,25 @@ const editorTheme = EditorView.theme(
 // basicSetup's default style is tuned for light backgrounds. Recolour the same tags (its
 // specs carry the Tag objects) by their original colour; anything unmapped keeps its style.
 // ponytail: keyed on CodeMirror's default colours; add @lezer/highlight to name tags directly.
-const WARM: Record<string, string> = {
-  "#404740": "#857d70", // meta
-  "#708": "#d98a6c", // keyword
-  "#219": "#d4a86a", // atom, bool, url
-  "#164": "#c9b27c", // literal, number
-  "#a11": "#a8b67c", // string
-  "#e40": "#84b3a6", // regexp, escape
-  "#00f": "#ecd9b8", // variable definition
-  "#30a": "#d6cdbd", // local variable
-  "#085": "#8fb5a6", // type, namespace
-  "#167": "#8fb5a6", // class
-  "#256": "#c49a8e", // special variable, macro
-  "#00c": "#a9bccb", // property definition
-  "#940": "#857d70", // comment
-  "#f00": "#eba59b", // invalid
+const DARK: Record<string, string> = {
+  "#404740": "#fd8f3f", // meta
+  "#708": "#fc5fa3", // keyword
+  "#219": "#fc5fa3", // atom, bool, url
+  "#164": "#d0bf69", // literal, number
+  "#a11": "#fc6a5d", // string
+  "#e40": "#fd8f3f", // regexp, escape
+  "#00f": "#41a1c0", // variable definition
+  "#30a": "#dcdce0", // local variable
+  "#085": "#5dd8ff", // type, namespace
+  "#167": "#5dd8ff", // class
+  "#256": "#fd8f3f", // special variable, macro
+  "#00c": "#67b7a4", // property definition
+  "#940": "#7f8c98", // comment
+  "#f00": "#ff453a", // invalid
 };
-const warmHighlight = HighlightStyle.define(
+const darkHighlight = HighlightStyle.define(
   defaultHighlightStyle.specs.map((spec) => {
-    const color = typeof spec.color === "string" ? WARM[spec.color] : undefined;
+    const color = typeof spec.color === "string" ? DARK[spec.color] : undefined;
     const comment = spec.color === "#940";
     return { ...spec, ...(color && { color }), ...(comment && { fontStyle: "italic" }) };
   }),
@@ -127,7 +127,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
             extensions: [
               basicSetup,
               editorTheme,
-              syntaxHighlighting(warmHighlight),
+              syntaxHighlighting(darkHighlight),
               language.of([]),
               keymap.of([
                 {
