@@ -53,7 +53,7 @@ pub fn note_connections(app: AppHandle, path: String) -> Result<Connections, Ind
 
 #[tauri::command]
 pub fn thought_graph(app: AppHandle) -> Result<Graph, IndexError> {
-    with_index(&app, query::graph)
+    with_index(&app, |ix| query::graph(ix, &notes_dir()))
 }
 
 #[tauri::command]

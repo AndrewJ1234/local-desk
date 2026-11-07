@@ -205,7 +205,7 @@ pub fn connections(ix: &Index, notes: &Path, rel: &str) -> Result<Connections, I
     Ok(Connections { links_in, similar })
 }
 
-pub fn graph(ix: &Index) -> Result<Graph, IndexError> {
+pub fn graph(ix: &Index, notes: &Path) -> Result<Graph, IndexError> {
     let mut nodes: Vec<GraphNode> = Vec::new();
     let mut by_thought: HashMap<i64, String> = HashMap::new();
     let mut note_by_rel: HashMap<String, String> = HashMap::new();
@@ -237,7 +237,7 @@ pub fn graph(ix: &Index) -> Result<Graph, IndexError> {
                 id: node_id,
                 label: title,
                 kind,
-                path: Some(rel),
+                path: Some(abs(notes, &rel)),
                 line: Some(line),
                 degree: 0,
             });
@@ -450,7 +450,7 @@ mod tests {
     #[test]
     fn graph_nodes_edges_ids() {
         let ix = seeded();
-        let g = graph(&ix).unwrap();
+        let g = graph(&ix, Path::new("/n")).unwrap();
         let ids: Vec<&str> = g.nodes.iter().map(|n| n.id.as_str()).collect();
         for id in [
             "n:people/Sam.md",
@@ -472,6 +472,8 @@ mod tests {
         );
         assert!(g.edges.contains(&edge("n:lease.md", "t:work", "tag")));
         assert!(g.edges.iter().any(|e| e.kind == "similar"));
+        let sam = g.nodes.iter().find(|n| n.id == "n:people/Sam.md").unwrap();
+        assert_eq!(sam.path.as_deref(), Some("/n/people/Sam.md"));
         let work = g.nodes.iter().find(|n| n.id == "t:work").unwrap();
         assert_eq!(
             (work.degree, work.kind.as_str(), work.label.as_str()),
