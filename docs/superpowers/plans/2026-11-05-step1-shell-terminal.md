@@ -15,7 +15,7 @@
 - macOS only. Tauri **2.x** (`tauri = "2"`), all plugins `2.x`.
 - No network: no HTTP/network crates (`reqwest`, `hyper`, `ureq`, `isahc`, `surf`, `attohttpc`) in `Cargo.lock`; no `http:` capability permissions; CSP sources limited to `'self'`, `'unsafe-inline'` (styles only), `data:` (images only), `ipc:`, `http://ipc.localhost`.
 - Data folder: `~/big-app-data/`, notes in `~/big-app-data/notes/`, daily notes `notes/daily/YYYY-MM-DD.md`.
-- Daily note title line: `# Wednesday, November 5, 2026` (chrono format `# %A, %B %-d, %Y`). Capture heading `## Captured`; capture line `- HH:MM <text>`; continuation lines indented two spaces.
+- Daily note title line: `# Thursday, November 5, 2026` (chrono format `# %A, %B %-d, %Y`). Capture heading `## Captured`; capture line `- HH:MM <text>`; continuation lines indented two spaces.
 - Workspaces, in order: `today`, `code`, `notes`, `journal`, `finance` (labels Today · Code · Notes · Journal · Finance); ⌘1–⌘5.
 - Shortcuts: ⌘K palette, ⌘B sidebar, ⌘S save, ⌘⇧N capture (default `CmdOrCtrl+Shift+N`, configurable in settings).
 - Placeholder copy: Journal "Coming in step 3", Finance "Coming in step 4".
@@ -133,7 +133,7 @@ everything outside the inserted lines is byte-for-byte unchanged
 ```
 
 - [ ] **Step 1: Write failing tests:**
-  - `creates_file_with_title_and_heading`: `append_capture(None, 2026-11-05, 09:12, "idea")` == `"# Wednesday, November 5, 2026\n\n## Captured\n- 09:12 idea\n"`
+  - `creates_file_with_title_and_heading`: `append_capture(None, 2026-11-05, 09:12, "idea")` == `"# Thursday, November 5, 2026\n\n## Captured\n- 09:12 idea\n"`
   - `appends_under_existing_heading` (second capture follows the first)
   - `inserts_before_next_section` (content after a following `## Notes` section unchanged)
   - `recreates_heading_if_deleted`

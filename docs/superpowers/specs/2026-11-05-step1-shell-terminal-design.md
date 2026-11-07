@@ -73,7 +73,7 @@ Location: `~/big-app-data/` (fixed in step 1). Not under `~/Documents` or `~/Des
 
 ### 5.1 Daily note format
 ```markdown
-# Wednesday, November 5, 2026
+# Thursday, November 5, 2026
 
 ## Captured
 - 09:12 idea: per-tab sidebars for big-app
