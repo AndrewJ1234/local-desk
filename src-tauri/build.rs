@@ -23,6 +23,12 @@ const COMMANDS: &[&str] = &[
     "hide_capture",
     "set_capture_shortcut",
     "set_launch_at_login",
+    "model_status",
+    "model_download",
+    "model_cancel",
+    "model_delete",
+    "set_dictation_shortcut",
+    "set_nudge",
 ];
 
 fn main() {
