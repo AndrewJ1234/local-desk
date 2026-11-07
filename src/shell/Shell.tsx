@@ -123,10 +123,6 @@ function Sidebar({ ws, panel }: { ws: WorkspaceId; panel?: SidebarPanel }) {
       return <CodeSidebar />;
     case "notes":
       return <NotesSidebar />;
-    case "journal":
-      return <Placeholder>Coming in step 3</Placeholder>;
-    case "finance":
-      return <Placeholder>Coming in step 4</Placeholder>;
     default:
       return null;
   }
@@ -232,8 +228,8 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const showsSidebar = active !== "today" && sidebars[active];
   const hasIconBar = active === "code" || active === "notes";
+  const showsSidebar = hasIconBar && sidebars[active];
   const panel = hasIconBar ? panels[active] : undefined;
   const clickIcon = (clicked: SidebarPanel) => {
     if (!hasIconBar) return;
@@ -273,8 +269,10 @@ export function Shell() {
                 <Today />
               ) : w.id === "code" || w.id === "notes" ? (
                 <WorkspaceDock ws={w.id} />
+              ) : w.id === "journal" ? (
+                <Placeholder icon="journal" title="Journal">Voice journaling arrives in step 3.</Placeholder>
               ) : (
-                <Sidebar ws={w.id} />
+                <Placeholder icon="finance" title="Finance">Budgets arrive in step 4.</Placeholder>
               )}
             </section>
           ))}

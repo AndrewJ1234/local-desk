@@ -9,29 +9,29 @@ import { basename, type PaneParams } from "../shell/panes";
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
-/** Warm palette; mirrors the :root tokens in styles.css (xterm needs literal colours). */
+/** macOS dark palette; mirrors the :root tokens in styles.css (xterm needs literal colours). */
 const THEME = {
-  background: "#1a1917",
-  foreground: "#e8e1d4",
-  cursor: "#e2a755",
-  cursorAccent: "#1a1917",
-  selectionBackground: "#e2a75542",
-  black: "#45403a",
-  red: "#d9776a",
-  green: "#a3b66f",
-  yellow: "#e2a755",
-  blue: "#7f9fb8",
-  magenta: "#c08ba0",
-  cyan: "#84b3a6",
-  white: "#d6cfc2",
-  brightBlack: "#7a7266",
-  brightRed: "#eb9183",
-  brightGreen: "#bccb8a",
-  brightYellow: "#f0c27a",
-  brightBlue: "#9fbad0",
-  brightMagenta: "#d6a6bb",
-  brightCyan: "#a2cbbf",
-  brightWhite: "#f2ece1",
+  background: "#1e1e20",
+  foreground: "#dcdce0",
+  cursor: "#f5f5f7",
+  cursorAccent: "#1e1e20",
+  selectionBackground: "#0a84ff61",
+  black: "#48484a",
+  red: "#ff6961",
+  green: "#67d17a",
+  yellow: "#f5c84c",
+  blue: "#5ca8ff",
+  magenta: "#d38cff",
+  cyan: "#5dd8ff",
+  white: "#dcdce0",
+  brightBlack: "#8e8e93",
+  brightRed: "#ff8a80",
+  brightGreen: "#8ee59d",
+  brightYellow: "#ffdd75",
+  brightBlue: "#84bfff",
+  brightMagenta: "#e2adff",
+  brightCyan: "#8ae4ff",
+  brightWhite: "#ffffff",
 };
 
 export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
@@ -42,7 +42,7 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     const el = host.current;
     if (!el) return;
     const term = new Terminal({
-      fontFamily: '"IBM Plex Mono", Menlo, monospace',
+      fontFamily: 'ui-monospace, Menlo, monospace',
       fontSize: 13,
       fontWeightBold: "600",
       lineHeight: 1.15,

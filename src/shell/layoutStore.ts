@@ -65,3 +65,13 @@ export function loadSidebarWidth(): number {
   const n = Number(storage().getItem("sidebarWidth"));
   return Number.isFinite(n) && n > 0 ? clampWidth(n) : SIDEBAR_DEFAULT;
 }
+
+export type TodayView = "compact" | "list";
+
+export function saveTodayView(view: TodayView): void {
+  storage().setItem("todayView", view);
+}
+
+export function loadTodayView(): TodayView {
+  return storage().getItem("todayView") === "list" ? "list" : "compact";
+}

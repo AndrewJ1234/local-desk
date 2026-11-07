@@ -15,7 +15,10 @@
         "title": "big-app",
         "width": 1400,
         "height": 900,
-        "label": "main"
+        "label": "main",
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "trafficLightPosition": { "x": 16, "y": 20 }
       },
       {
         "title": "big-app capture",

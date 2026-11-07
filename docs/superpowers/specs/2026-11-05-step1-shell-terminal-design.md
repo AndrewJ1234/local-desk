@@ -13,7 +13,7 @@ Done when the owner can do a normal coding day inside big-app: run opencode in i
 
 ### 2.1 Workspace tabs (top)
 Fixed set, in order: **Today · Code · Notes · Journal · Finance**. Click or ⌘1–⌘5 to switch. Each workspace has its own pane layout and remembers it.
-- **Journal** and **Finance** exist in step 1 but show a placeholder ("Coming in step 3" / "Coming in step 4") in both sidebar and main area.
+- **Journal** and **Finance** exist in step 1 but show a placeholder (step 3 / step 4) in the main area only, with no sidebar (owner decision 2026-11-06).
 - User-created workspaces (＋ tab) are out of scope.
 
 ### 2.2 Sidebar (left, per workspace)
