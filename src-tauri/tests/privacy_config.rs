@@ -253,3 +253,14 @@ fn every_registered_command_needs_a_permission() {
         );
     }
 }
+
+/// Audio stays in memory: the capture and transcription modules never write files.
+#[test]
+fn audio_modules_do_not_touch_disk() {
+    for f in ["src/dictation/audio.rs", "src/dictation/transcribe.rs"] {
+        let src = read(f);
+        for banned in ["std::fs", "fs::", "File::", "OpenOptions"] {
+            assert!(!src.contains(banned), "{f} uses {banned}");
+        }
+    }
+}
