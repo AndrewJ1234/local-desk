@@ -4,5 +4,7 @@
 <dict>
   <key>NSMicrophoneUsageDescription</key>
   <string>big-app transcribes your voice on this Mac. Audio never leaves the Mac.</string>
+  <key>NSAppleEventsUsageDescription</key>
+  <string>big-app reads the website name of the front tab in Safari and Chrome to measure screen time. Only the site name is kept, on this Mac.</string>
 </dict>
 </plist>
