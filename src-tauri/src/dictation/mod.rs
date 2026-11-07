@@ -142,7 +142,8 @@ struct Stopped {
 
 /// Starts recording. Returns once the microphone is open (or with its error).
 /// Emits `dictation://partial` (text), `dictation://final` (text), `dictation://stopped`.
-#[tauri::command]
+/// `async`: the first call loads Whisper (seconds); a plain command would block the main thread.
+#[tauri::command(async)]
 pub fn dictation_start(app: AppHandle, st: State<Dictation>) -> Result<(), String> {
     let mut stop = st.stop.lock().map_err(|e| e.to_string())?;
     let model = model::ready_model(&app_data(&app)?);
@@ -174,7 +175,8 @@ pub fn dictation_start(app: AppHandle, st: State<Dictation>) -> Result<(), Strin
 }
 
 /// Stops recording; the remaining text arrives as one last `final`, then `stopped`.
-#[tauri::command]
+/// `async`: it can wait on the lock that a starting session holds.
+#[tauri::command(async)]
 pub fn dictation_stop(st: State<Dictation>) -> Result<(), String> {
     if let Some(tx) = st.stop.lock().map_err(|e| e.to_string())?.as_ref() {
         let _ = tx.send(());
