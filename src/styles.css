@@ -694,6 +694,51 @@ body.resizing {
 .cm-tag { color: #d0bf69; }
 .cm-editor.mod-held .cm-wikilink,
 .cm-editor.mod-held .cm-tag { text-decoration: underline; cursor: pointer; }
+/* Backlinks + similar thoughts strip under a note. */
+.connections {
+  flex: none;
+  max-height: 40%;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  border-top: 1px solid var(--border);
+}
+.connections-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px 4px 4px;
+}
+.connections-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.connections-chevron { width: 10px; color: var(--faint); }
+.connections-sep { margin-left: 8px; }
+.connections-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 6px 6px;
+  overflow: auto;
+}
+.connections-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 5px;
+  line-height: 18px;
+}
+.connections-list li:hover { background: var(--hover); }
+.connections-date { flex: none; width: 48px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.connections-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.connections-reason { flex: none; color: var(--faint); font-size: 11.5px; }
 .editor-banner {
   display: flex;
   align-items: center;
