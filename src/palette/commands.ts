@@ -104,6 +104,15 @@ export const COMMANDS: Command[] = [
   { id: "toggle-sidebar", label: "Toggle sidebar", run: () => shell.toggleSidebar() },
   { id: "open-today", label: "Open Today", run: () => shell.switchWorkspace("today") },
   {
+    id: "open-todays-page",
+    label: "Open today's page",
+    run: async () => {
+      const path = await api.todayPath();
+      shell.switchWorkspace("notes");
+      openPane("notes", { kind: "editor", path });
+    },
+  },
+  {
     id: "capture-shortcut",
     label: "Change capture shortcut…",
     input: {

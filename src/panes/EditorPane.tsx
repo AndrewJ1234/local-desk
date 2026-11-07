@@ -15,6 +15,7 @@ import * as api from "../lib/api";
 import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
 import { linkExtensions } from "../notes/editorLinks";
 import { Connections } from "../notes/Connections";
+import { adjacentDaily, isDailyPath } from "../notes/daily";
 
 type EditorParams = Extract<PaneParams, { kind: "editor" }>;
 
@@ -69,6 +70,34 @@ const darkHighlight = HighlightStyle.define(
     return { ...spec, ...(color && { color }), ...(comment && { fontStyle: "italic" }) };
   }),
 );
+
+/** ‹ › between daily pages that exist; no calendar, no gaps shown. */
+function DailyNav({ path, open }: { path: string; open(path: string): void }) {
+  const [near, setNear] = useState<{ prev: string | null; next: string | null }>({ prev: null, next: null });
+  useEffect(() => {
+    let live = true;
+    void api.listNotes().then((notes) => {
+      const paths = notes.map((n) => n.path);
+      if (live) setNear({ prev: adjacentDaily(paths, path, -1), next: adjacentDaily(paths, path, 1) });
+    });
+    return () => {
+      live = false;
+    };
+  }, [path]);
+  const day = isDailyPath(path)!;
+  const label = new Date(`${day}T00:00`).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+  return (
+    <div className="daily-nav">
+      <button aria-label="Previous daily page" disabled={!near.prev} onClick={() => near.prev && open(near.prev)}>
+        ‹
+      </button>
+      <span>{label}</span>
+      <button aria-label="Next daily page" disabled={!near.next} onClick={() => near.next && open(near.next)}>
+        ›
+      </button>
+    </div>
+  );
+}
 
 function jumpToLine(view: EditorView, line: number): void {
   const l = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
@@ -236,6 +265,9 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
 
   return (
     <div className="editor-pane">
+      {isDailyPath(path) && (
+        <DailyNav path={path} open={(p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p })} />
+      )}
       {diskChanged && (
         <div className="editor-banner">
           <span>Changed on disk —</span>

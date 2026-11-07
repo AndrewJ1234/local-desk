@@ -59,6 +59,12 @@ export function Today() {
     openPane("notes", { kind: "editor", path, line: c.line });
   };
 
+  const openToday = async () => {
+    const path = await api.todayPath();
+    shell.switchWorkspace("notes");
+    openPane("notes", { kind: "editor", path });
+  };
+
   const openNote = (n: api.NoteMeta) => {
     shell.switchWorkspace("notes");
     openPane("notes", { kind: "editor", path: n.path });
@@ -106,7 +112,11 @@ export function Today() {
           <header className="today-header">
             <div>
               <div className="today-weekday">{weekday}</div>
-              <h1>{monthDay}</h1>
+              <h1>
+                <button className="today-title" onClick={() => void openToday()} title="Open today's page">
+                  {monthDay}
+                </button>
+              </h1>
             </div>
             {switcher}
           </header>
@@ -147,7 +157,9 @@ export function Today() {
     <div className="today today-compact">
       <header className="today-header">
         <h1>
-          {weekday}, {monthDay}
+          <button className="today-title" onClick={() => void openToday()} title="Open today's page">
+            {weekday}, {monthDay}
+          </button>
           <span className="today-counts">
             {plural(captures.length, "capture")} · {plural(touched.length, "note")}
           </span>

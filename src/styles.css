@@ -731,6 +731,32 @@ body.resizing {
 .timeline-date { flex: none; width: 92px; color: var(--faint); font-size: 12px; }
 .timeline-text { min-width: 0; white-space: pre-wrap; }
 
+/* Daily page header: ‹ date ›. */
+.daily-nav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background: var(--sidebar);
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-weight: 600;
+}
+.daily-nav button { padding: 0 8px; background: transparent; font-size: 15px; color: var(--muted); }
+.daily-nav button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+
+/* Today's date heading opens today's page. */
+.today-title {
+  padding: 0;
+  background: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: inherit;
+}
+.today-title:hover { background: none; color: var(--accent); }
+.today-title:active { background: none; }
+
 /* Backlinks + similar thoughts strip under a note. */
 .connections {
   flex: none;
