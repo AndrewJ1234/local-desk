@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-blocklist-get"
+description = "Enables the blocklist_get command without any pre-configured scope."
+commands.allow = ["blocklist_get"]
+
+[[permission]]
+identifier = "deny-blocklist-get"
+description = "Denies the blocklist_get command without any pre-configured scope."
+commands.deny = ["blocklist_get"]
