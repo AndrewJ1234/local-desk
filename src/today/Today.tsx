@@ -8,7 +8,6 @@ import { Icon } from "../shell/Icon";
 import { loadTodayView, saveTodayView, type TodayView } from "../shell/layoutStore";
 
 const LATER = [
-  { name: "Journal", short: "Journal", icon: "mic", when: "Step 3" },
   { name: "Budget", short: "Budget", icon: "budget", when: "Step 4" },
   { name: "Where your time went", short: "Time", icon: "time", when: "Later" },
 ] as const;
