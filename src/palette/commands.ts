@@ -75,6 +75,16 @@ export const COMMANDS: Command[] = [
   },
   { id: "go-to-file", label: "Go to file…", run: () => shell.openFilePalette() },
   { id: "search-notes", label: "Search notes…", run: () => shell.searchNotes() },
+  {
+    id: "open-thought-map",
+    label: "Open thought map",
+    run: () => {
+      const ws = shell.activeWorkspace();
+      const target = ws === "code" || ws === "notes" ? ws : "notes";
+      shell.switchWorkspace(target);
+      openPane(target, { kind: "graph" });
+    },
+  },
   { id: "toggle-sidebar", label: "Toggle sidebar", run: () => shell.toggleSidebar() },
   { id: "open-today", label: "Open Today", run: () => shell.switchWorkspace("today") },
   {
