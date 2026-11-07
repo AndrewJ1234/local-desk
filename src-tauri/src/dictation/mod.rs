@@ -247,9 +247,9 @@ fn session(
     drop(rec);
     if buf.len() > (HZ * 0.3) as usize {
         let segs = engine.run(&buf)?;
-        let all: Vec<&str> = segs.iter().map(|s| s.text.trim()).filter(|t| !t.is_empty()).collect();
-        if !all.is_empty() {
-            emit("dictation://final", &all.join(" "));
+        let rest = transcribe::all_text(&segs);
+        if !rest.is_empty() {
+            emit("dictation://final", &rest);
         }
     }
     emit("dictation://partial", "");

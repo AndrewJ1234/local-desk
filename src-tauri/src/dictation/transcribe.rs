@@ -19,15 +19,21 @@ pub fn split_stable(segs: &[Seg], buf_s: f32, margin_s: f32, force_s: f32) -> (S
     } else {
         segs.iter().take_while(|s| s.end_s <= buf_s - margin_s).count()
     };
-    let join = |ss: &[Seg]| {
-        ss.iter()
-            .map(|s| s.text.trim())
-            .filter(|t| !t.is_empty())
-            .collect::<Vec<_>>()
-            .join(" ")
-    };
     let drop = n_stable.checked_sub(1).map_or(0.0, |i| segs[i].end_s);
-    (join(&segs[..n_stable]), drop, join(&segs[n_stable..]))
+    (all_text(&segs[..n_stable]), drop, all_text(&segs[n_stable..]))
+}
+
+/// Segment texts joined with single spaces, without blanks and without Whisper's non-speech
+/// tags such as `[BLANK_AUDIO]`, `[Music]` or `(wind blowing)`.
+pub fn all_text(segs: &[Seg]) -> String {
+    let tag = |t: &str| {
+        (t.starts_with('[') && t.ends_with(']')) || (t.starts_with('(') && t.ends_with(')'))
+    };
+    segs.iter()
+        .map(|s| s.text.trim())
+        .filter(|t| !t.is_empty() && !tag(t))
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Whisper model loaded once and reused across sessions.
@@ -96,6 +102,13 @@ mod tests {
         assert_eq!(stable, "a b");
         assert_eq!(drop, 25.5);
         assert_eq!(partial, "c");
+    }
+
+    #[test]
+    fn non_speech_tags_are_skipped() {
+        let segs = [seg(" [BLANK_AUDIO]", 1.0), seg(" (wind blowing)", 1.2), seg(" Hi", 1.5), seg("[Music]", 4.0)];
+        assert_eq!(split_stable(&segs, 5.0, MARGIN_S, FORCE_S), ("Hi".into(), 1.5, String::new()));
+        assert_eq!(all_text(&segs), "Hi");
     }
 
     #[test]
