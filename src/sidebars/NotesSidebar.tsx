@@ -85,17 +85,21 @@ export function NotesSidebar() {
       />
       {pinnedList.length > 0 && (
         <div className="note-group">
-          <div className="note-group-title">Pinned</div>
+          <div className="note-group-title">
+            Pinned <span className="label-count">· {pinnedList.length}</span>
+          </div>
           {pinnedList.map(row)}
         </div>
       )}
       <div className="note-group">
-        <div className="note-group-title">Recent</div>
+        <div className="note-group-title">
+          Recent <span className="label-count">· {recent.length}</span>
+        </div>
         {recent.length === 0 ? <div className="sidebar-empty">No notes yet.</div> : recent.map(row)}
       </div>
       <div className="note-group">
         <button className="note-group-title all-toggle" onClick={() => setAllOpen((v) => !v)}>
-          {allOpen ? "▾" : "▸"} All files
+          {allOpen ? "▾" : "▸"} All files <span className="label-count">· {visible.length}</span>
         </button>
         {allOpen && visible.map(row)}
       </div>

@@ -150,7 +150,9 @@ export function CodeSidebar() {
     <div className="sidebar-panel">
       <div className="sidebar-header">
         <span>Code</span>
-        <button onClick={() => void pickFolder()}>Open folder…</button>
+        <button className="primary" onClick={() => void pickFolder()}>
+          Open folder…
+        </button>
       </div>
       {error && (
         <div className="sidebar-error" onClick={() => setError(null)}>

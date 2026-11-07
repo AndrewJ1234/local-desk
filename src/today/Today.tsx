@@ -70,9 +70,11 @@ export function Today() {
       <CaptureInput onSaved={refresh} autoFocus />
       <div className="today-cards">
         <section className="card">
-          <h2>Captured today</h2>
+          <h2>
+            Captured today <span className="label-count">· {captures.length}</span>
+          </h2>
           {captures.length === 0 ? (
-            <p className="muted">Nothing captured yet.</p>
+            <p className="muted">Nothing captured yet. ⌘⇧N to start.</p>
           ) : (
             <ul className="capture-list">
               {captures.map((c, i) => (
@@ -86,7 +88,9 @@ export function Today() {
         </section>
 
         <section className="card">
-          <h2>Notes touched</h2>
+          <h2>
+            Notes touched <span className="label-count">· {touched.length}</span>
+          </h2>
           {touched.length === 0 ? (
             <p className="muted">No notes changed today.</p>
           ) : (
