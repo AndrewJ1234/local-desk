@@ -1,4 +1,5 @@
 //! Voice dictation: model download, microphone capture, on-device Whisper transcription.
+pub mod audio;
 pub mod model;
 
 use crate::settings::{parse_nudge_time, save_settings};
