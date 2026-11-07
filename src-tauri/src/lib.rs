@@ -3,6 +3,7 @@ pub mod daily;
 pub mod dictation;
 pub mod index;
 pub mod notes;
+pub mod nudge;
 pub mod paths;
 pub mod search;
 pub mod settings;
@@ -57,6 +58,7 @@ pub fn run() {
             }
             capture_window::init_shortcut(app.handle(), &shortcut);
             tray::build(app.handle(), launch_at_login)?;
+            nudge::start(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
