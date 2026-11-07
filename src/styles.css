@@ -709,6 +709,28 @@ body.resizing {
   pointer-events: none;
 }
 
+/* Subject timeline pane. */
+.timeline { height: 100%; overflow: auto; padding: 24px 28px; background: var(--bg); }
+.timeline-header h1 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; color: #d0bf69; }
+.timeline-header p { margin: 2px 0 16px; color: var(--faint); }
+.timeline-bars { display: flex; align-items: flex-end; gap: 3px; height: 44px; margin-bottom: 18px; }
+.timeline-bar { flex: 1; max-width: 26px; height: 100%; display: flex; align-items: flex-end; }
+.timeline-bar .fill { width: 100%; border-radius: 2px; background: var(--accent); }
+.timeline-bar .fill.empty { background: var(--border-strong); }
+.timeline-list { list-style: none; margin: 0; padding: 0; max-width: 720px; }
+.timeline-list li {
+  display: flex;
+  gap: 12px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+  background: var(--raised);
+  line-height: 18px;
+}
+.timeline-list li:hover { background: #333336; }
+.timeline-date { flex: none; width: 92px; color: var(--faint); font-size: 12px; }
+.timeline-text { min-width: 0; white-space: pre-wrap; }
+
 /* Backlinks + similar thoughts strip under a note. */
 .connections {
   flex: none;
