@@ -1,0 +1,290 @@
+import { useEffect, useRef, useState } from "react";
+import {
+  DockviewDefaultTab,
+  DockviewReact,
+  type DockviewReadyEvent,
+  type IDockviewPanelHeaderProps,
+} from "dockview-react";
+import "dockview-react/dist/styles/dockview.css";
+import { WORKSPACES, type WorkspaceId } from "../workspaces";
+import {
+  loadActiveWorkspace,
+  loadLayout,
+  loadSidebar,
+  loadSidebarWidth,
+  saveActiveWorkspace,
+  saveLayout,
+  saveSidebar,
+  saveSidebarWidth,
+  sidebarDrag,
+  sidebarLiveWidth,
+} from "./layoutStore";
+import { basename, confirmClose, isPanelDirty, registerWorkspaceApi, splitPane } from "./panes";
+import { registerShellActions } from "./actions";
+import { WorkspaceTabs } from "./WorkspaceTabs";
+import { Placeholder } from "./Placeholder";
+import { TerminalPane } from "../panes/TerminalPane";
+import { EditorPane } from "../panes/EditorPane";
+import { CodeSidebar } from "../sidebars/CodeSidebar";
+import { NotesSidebar } from "../sidebars/NotesSidebar";
+import { Today } from "../today/Today";
+import { Palette } from "../palette/Palette";
+import { FilePalette } from "../palette/FilePalette";
+import { SearchPanel } from "../search/SearchPanel";
+import { IconBar } from "./IconBar";
+import { iconBarClick, type SidebarPanel } from "./iconBarClick";
+
+const COMPONENTS = { terminal: TerminalPane, editor: EditorPane };
+
+/** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
+function GuardedTab(props: IDockviewPanelHeaderProps) {
+  const marker = useRef<HTMLSpanElement>(null);
+  const close = async () => {
+    const ok = await confirmClose(isPanelDirty(props.api.id), async () => {
+      const { ask } = await import("@tauri-apps/plugin-dialog");
+      const path = (props.params as { path?: string }).path ?? props.api.title ?? "";
+      return ask(`${basename(path)} has unsaved changes. Close it and lose them?`, {
+        title: "Unsaved changes",
+        kind: "warning",
+        okLabel: "Close without saving",
+        cancelLabel: "Cancel",
+      });
+    });
+    if (ok) props.api.close();
+  };
+  // dockview closes a focused tab on Delete/Backspace from a bubble listener on the tab list,
+  // calling panel.api.close() directly. The focused element is the role="tab" element, an
+  // ancestor of our content, so a React handler inside it never sees the event. Listen on the
+  // tab element itself: it is reached before the tab list, and stopPropagation hides the key.
+  useEffect(() => {
+    const tab = marker.current?.closest<HTMLElement>('[role="tab"]');
+    if (!tab) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target !== tab || (e.key !== "Delete" && e.key !== "Backspace")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void close();
+    };
+    tab.addEventListener("keydown", onKey);
+    return () => tab.removeEventListener("keydown", onKey);
+  });
+  return (
+    <span ref={marker} style={{ display: "contents" }}>
+      <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />
+    </span>
+  );
+}
+
+function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
+  const timer = useRef<number | undefined>(undefined);
+
+  const onReady = (event: DockviewReadyEvent) => {
+    const api = event.api;
+    registerWorkspaceApi(ws, api);
+    let restored = false;
+    const saved = loadLayout(ws);
+    if (saved) {
+      try {
+        api.fromJSON(saved);
+        restored = true;
+      } catch {
+        restored = false;
+      }
+    }
+    if (!restored && ws === "code") {
+      api.addPanel({
+        id: "terminal-code-default",
+        component: "terminal",
+        title: "Terminal",
+        params: { kind: "terminal" },
+      });
+      api.addGroup({ direction: "right" });
+    }
+    api.onDidLayoutChange(() => {
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => saveLayout(ws, api.toJSON()), 300);
+    });
+  };
+
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  return <DockviewReact
+      components={COMPONENTS}
+      defaultTabComponent={GuardedTab}
+      onReady={onReady}
+      className="dockview-theme-dark"
+    />;
+}
+
+function Sidebar({ ws, panel }: { ws: WorkspaceId; panel?: SidebarPanel }) {
+  if (panel === "search") return <SearchPanel />;
+  switch (ws) {
+    case "code":
+      return <CodeSidebar />;
+    case "notes":
+      return <NotesSidebar />;
+    case "journal":
+      return <Placeholder>Coming in step 3</Placeholder>;
+    case "finance":
+      return <Placeholder>Coming in step 4</Placeholder>;
+    default:
+      return null;
+  }
+}
+
+export function Shell() {
+  const [active, setActive] = useState<WorkspaceId>(loadActiveWorkspace);
+  const [sidebars, setSidebars] = useState(
+    () => Object.fromEntries(WORKSPACES.map((w) => [w.id, loadSidebar(w.id)])) as Record<WorkspaceId, boolean>,
+  );
+  const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [fileOpen, setFileOpen] = useState(false);
+  const [panels, setPanels] = useState<Record<"code" | "notes", SidebarPanel>>({
+    code: "files",
+    notes: "files",
+  });
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  const switchTo = (ws: WorkspaceId) => {
+    setActive(ws);
+    saveActiveWorkspace(ws);
+  };
+
+  const setSidebarOpen = (ws: WorkspaceId, open: (prev: boolean) => boolean) => {
+    setSidebars((prev) => {
+      const next = { ...prev, [ws]: open(prev[ws]) };
+      saveSidebar(ws, next[ws]);
+      return next;
+    });
+  };
+
+  const toggleSidebar = () => setSidebarOpen(activeRef.current, (open) => !open);
+
+  // Drag the sidebar's right edge to resize; dragging it nearly shut closes it (⌘B reopens).
+  const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const handle = e.currentTarget;
+    const left = handle.parentElement!.getBoundingClientRect().left;
+    handle.setPointerCapture(e.pointerId);
+    document.body.classList.add("resizing");
+    let width = sidebarWidth;
+    const onMove = (ev: PointerEvent) => {
+      width = ev.clientX - left;
+      setSidebarWidth(sidebarLiveWidth(width));
+    };
+    const onUp = () => {
+      handle.removeEventListener("pointermove", onMove);
+      handle.removeEventListener("pointerup", onUp);
+      handle.removeEventListener("pointercancel", onUp);
+      document.body.classList.remove("resizing");
+      const result = sidebarDrag(width);
+      if (result.close) {
+        setSidebarWidth(sidebarWidth); // reopen at the width it had before this drag
+        setSidebarOpen(activeRef.current, () => false);
+      } else {
+        setSidebarWidth(result.width); // a release between 100 and 160 snaps to 160
+        saveSidebarWidth(result.width);
+      }
+    };
+    handle.addEventListener("pointermove", onMove);
+    handle.addEventListener("pointerup", onUp);
+    handle.addEventListener("pointercancel", onUp);
+  };
+
+  useEffect(() => {
+    registerShellActions({
+      switchWorkspace: switchTo,
+      activeWorkspace: () => activeRef.current,
+      toggleSidebar,
+      openFilePalette: () => setFileOpen(true),
+      split: (direction) => {
+        const ws = activeRef.current;
+        if (ws === "code" || ws === "notes") splitPane(ws, direction);
+      },
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey)) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= WORKSPACES.length) {
+        e.preventDefault();
+        switchTo(WORKSPACES[n - 1].id);
+        return;
+      }
+      if (e.key.toLowerCase() === "b") {
+        e.preventDefault();
+        toggleSidebar();
+      } else if (e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen(true);
+      } else if (e.key.toLowerCase() === "p") {
+        e.preventDefault();
+        setFileOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const showsSidebar = active !== "today" && sidebars[active];
+  const hasIconBar = active === "code" || active === "notes";
+  const panel = hasIconBar ? panels[active] : undefined;
+  const clickIcon = (clicked: SidebarPanel) => {
+    if (!hasIconBar) return;
+    const next = iconBarClick(clicked, panels[active], sidebars[active]);
+    setPanels((prev) => ({ ...prev, [active]: next.panel }));
+    setSidebarOpen(active, () => next.open);
+  };
+
+  return (
+    <div className="shell">
+      <WorkspaceTabs active={active} onSelect={switchTo} />
+      <div className="shell-main">
+        {hasIconBar && <IconBar active={sidebars[active] ? panels[active] : null} onClick={clickIcon} />}
+        {showsSidebar && (
+          <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
+            <div className="sidebar-content">
+              <Sidebar ws={active} panel={panel} />
+            </div>
+            <div
+              className="sidebar-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              onPointerDown={startResize}
+            />
+          </aside>
+        )}
+        <div className="workspace-stack">
+          {WORKSPACES.map((w) => (
+            <section
+              key={w.id}
+              className={w.id === active ? "workspace active" : "workspace"}
+              aria-hidden={w.id !== active}
+              inert={w.id !== active}
+            >
+              {w.id === "today" ? (
+                <Today />
+              ) : w.id === "code" || w.id === "notes" ? (
+                <WorkspaceDock ws={w.id} />
+              ) : (
+                <Sidebar ws={w.id} />
+              )}
+            </section>
+          ))}
+        </div>
+      </div>
+      <footer className="statusbar">
+        ⌘K palette · ⌘P go to file · ⌘B sidebar · ⌘⇧N capture · ⌘1–5 workspaces
+      </footer>
+      <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <FilePalette open={fileOpen} onClose={() => setFileOpen(false)} />
+    </div>
+  );
+}

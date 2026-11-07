@@ -2,7 +2,13 @@
 use std::{fs, path::Path};
 
 const ROOT: &str = env!("CARGO_MANIFEST_DIR");
-const ALLOWED: &[&str] = &["'self'", "'unsafe-inline'", "data:", "ipc:", "http://ipc.localhost"];
+const ALLOWED: &[&str] = &[
+    "'self'",
+    "'unsafe-inline'",
+    "data:",
+    "ipc:",
+    "http://ipc.localhost",
+];
 const HTTP_CRATES: &[&str] = &["reqwest", "hyper", "ureq", "isahc", "surf", "attohttpc"];
 
 fn read(rel: &str) -> String {
@@ -12,7 +18,9 @@ fn read(rel: &str) -> String {
 #[test]
 fn csp_has_no_remote_sources() {
     let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();
-    let csp = conf["app"]["security"]["csp"].as_str().expect("app.security.csp must be a string");
+    let csp = conf["app"]["security"]["csp"]
+        .as_str()
+        .expect("app.security.csp must be a string");
     let mut default_src = None;
     for directive in csp.split(';').map(str::trim).filter(|d| !d.is_empty()) {
         let mut parts = directive.split_whitespace();
@@ -21,7 +29,10 @@ fn csp_has_no_remote_sources() {
         for s in &sources {
             assert!(ALLOWED.contains(s), "{name}: disallowed source {s}");
             if *s == "'unsafe-inline'" {
-                assert_eq!(name, "style-src", "'unsafe-inline' only allowed in style-src");
+                assert_eq!(
+                    name, "style-src",
+                    "'unsafe-inline' only allowed in style-src"
+                );
             }
             if *s == "data:" {
                 assert_eq!(name, "img-src", "data: only allowed in img-src");
@@ -42,10 +53,15 @@ fn capabilities_grant_no_network() {
         if path.extension().is_none_or(|e| e != "json") {
             continue;
         }
-        let cap: serde_json::Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        let cap: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         for p in cap["permissions"].as_array().unwrap() {
             let name = p.as_str().or_else(|| p["identifier"].as_str()).unwrap();
-            assert!(!name.starts_with("http:"), "{}: network permission {name}", path.display());
+            assert!(
+                !name.starts_with("http:"),
+                "{}: network permission {name}",
+                path.display()
+            );
         }
     }
 }
@@ -56,18 +72,148 @@ fn capabilities_grant_no_network() {
 fn macos_build_has_no_http_crates() {
     for target in ["aarch64-apple-darwin", "x86_64-apple-darwin"] {
         let out = std::process::Command::new(env!("CARGO"))
-            .args(["metadata", "--format-version", "1", "--locked", "--filter-platform", target])
+            .args([
+                "metadata",
+                "--format-version",
+                "1",
+                "--locked",
+                "--filter-platform",
+                target,
+            ])
             .current_dir(ROOT)
             .output()
             .unwrap();
-        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
         let meta: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
         let name_of = |id: &str| {
-            meta["packages"].as_array().unwrap().iter().find(|p| p["id"] == id).unwrap()["name"].as_str().unwrap().to_string()
+            meta["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["id"] == id)
+                .unwrap()["name"]
+                .as_str()
+                .unwrap()
+                .to_string()
         };
         for node in meta["resolve"]["nodes"].as_array().unwrap() {
             let name = name_of(node["id"].as_str().unwrap());
-            assert!(!HTTP_CRATES.contains(&name.as_str()), "{target}: build depends on {name}");
+            assert!(
+                !HTTP_CRATES.contains(&name.as_str()),
+                "{target}: build depends on {name}"
+            );
         }
+    }
+}
+
+/// Exact grants per window. Changing a capability means changing this list in review.
+const MAIN_PERMS: &[&str] = &[
+    "core:default",
+    "dialog:allow-open",
+    "dialog:allow-message",
+    "dialog:allow-ask",
+    "allow-get-settings",
+    "allow-set-project-dir",
+    "allow-list-dir",
+    "allow-list-notes",
+    "allow-read-text",
+    "allow-write-text",
+    "allow-create-note",
+    "allow-list-files",
+    "allow-capture",
+    "allow-today-captures",
+    "allow-today-path",
+    "allow-term-spawn",
+    "allow-term-write",
+    "allow-term-resize",
+    "allow-term-kill",
+    "allow-set-capture-shortcut",
+];
+const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
+
+fn capability(file: &str) -> serde_json::Value {
+    serde_json::from_str(&read(&format!("capabilities/{file}"))).unwrap()
+}
+
+fn permissions(cap: &serde_json::Value) -> Vec<&str> {
+    cap["permissions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p.as_str().expect("permissions must be plain identifiers"))
+        .collect()
+}
+
+#[test]
+fn capability_files_are_exactly_main_and_capture() {
+    let mut files: Vec<String> = fs::read_dir(Path::new(ROOT).join("capabilities"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    files.sort();
+    assert_eq!(files, ["capture.json", "main.json"]);
+    let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();
+    assert!(
+        conf["app"]["security"]["capabilities"].is_null(),
+        "inline capabilities in tauri.conf.json bypass these checks"
+    );
+}
+
+#[test]
+fn main_window_capability_is_exact() {
+    let cap = capability("main.json");
+    assert_eq!(cap["windows"], serde_json::json!(["main"]));
+    assert!(cap["remote"].is_null(), "remote URLs must not get IPC");
+    assert_eq!(permissions(&cap), MAIN_PERMS);
+}
+
+#[test]
+fn capture_window_capability_is_minimal() {
+    let cap = capability("capture.json");
+    assert_eq!(cap["windows"], serde_json::json!(["capture"]));
+    assert!(cap["remote"].is_null(), "remote URLs must not get IPC");
+    let perms = permissions(&cap);
+    assert_eq!(perms, CAPTURE_PERMS);
+    for data_cmd in [
+        "read-text",
+        "write-text",
+        "list-dir",
+        "list-notes",
+        "list-files",
+        "create-note",
+        "term-",
+        "set-project-dir",
+        "today-",
+        "dialog:",
+    ] {
+        assert!(
+            !perms.iter().any(|p| p.contains(data_cmd)),
+            "capture window gains {data_cmd}"
+        );
+    }
+}
+
+/// Without the AppManifest command list in build.rs, Tauri lets every window call every
+/// app command and the capability files above stop meaning anything.
+#[test]
+fn every_registered_command_needs_a_permission() {
+    let build = read("build.rs");
+    assert!(build.contains("AppManifest::new().commands(COMMANDS)"));
+    let lib = read("src/lib.rs");
+    let handler = lib
+        .split("generate_handler![")
+        .nth(1)
+        .and_then(|s| s.split(']').next())
+        .expect("generate_handler! not found");
+    for cmd in handler.split(',').map(str::trim).filter(|c| !c.is_empty()) {
+        let name = cmd.rsplit("::").next().unwrap();
+        assert!(
+            build.contains(&format!("\"{name}\"")),
+            "{name} is registered but missing from build.rs COMMANDS"
+        );
     }
 }

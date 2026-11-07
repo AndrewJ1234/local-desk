@@ -1,0 +1,718 @@
+/* ==========================================================================
+   Tokens: "lab notebook under a desk lamp". Warm graphite, paper text, one
+   amber accent. TerminalPane.tsx and EditorPane.tsx mirror these hex values.
+   ========================================================================== */
+:root {
+  color-scheme: dark;
+
+  /* Surfaces, darkest to lightest */
+  --desk: #141311;    /* workspace tab strip, status bar */
+  --bg: #1a1917;      /* panes: terminal, editor, inactive-workspace cover */
+  --panel: #211f1c;   /* icon bar, sidebar, pane tab bar, Today page */
+  --raised: #2a2723;  /* cards, buttons, selected rows */
+  --hover: rgba(232, 225, 212, 0.05);
+
+  /* Hairlines */
+  --border: #34302a;
+  --border-strong: #4a443b;
+
+  /* Text */
+  --text: #e8e1d4;    /* 13.5:1 on --bg */
+  --muted: #a69d8e;   /* 6.1:1 on --panel */
+  --faint: #857d70;   /* 4.0:1 on --panel: labels and hints only */
+
+  /* The one accent */
+  --accent: #e2a755;
+  --accent-soft: rgba(226, 167, 85, 0.14);
+  --accent-line: rgba(226, 167, 85, 0.55);
+  --on-accent: #1a1206;
+  --selection: rgba(226, 167, 85, 0.26);
+
+  /* Messages */
+  --danger-bg: #3a2320;
+  --danger-border: #6b3a33;
+  --danger-text: #eba59b;
+  --warn-bg: #352c1c;
+  --warn-border: #6e5a30;
+  --warn-text: #ecd6a4;
+
+  /* Type */
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  --font-serif: "Fraunces Variable", Georgia, serif;
+  --font-mono: "IBM Plex Mono", Menlo, monospace;
+  --fs-label: 10.5px;   /* mono uppercase section labels */
+  --fs-meta: 11px;      /* status bar, paths */
+  --fs-body: 13px;
+  --fs-empty: 14px;     /* serif italic empty states */
+  --fs-title: 15px;     /* serif panel titles */
+  --fs-display: 32px;   /* Today date */
+
+  --radius: 4px;
+  --radius-lg: 6px;
+
+  /* Paper grain: tiny fractal noise at 3.5% alpha, tiled. */
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 .95 0 0 0 0 .85 0 0 0 .035 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ==========================================================================
+   Base
+   ========================================================================== */
+* { box-sizing: border-box; }
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+::selection { background: var(--selection); }
+input, textarea { caret-color: var(--accent); }
+::placeholder { color: var(--faint); }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border: 3px solid transparent;
+  border-radius: 6px;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background-color: var(--border-strong); }
+
+button {
+  background: var(--raised);
+  color: var(--text);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  padding: 3px 10px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+button:hover { background: #322e29; border-color: var(--faint); }
+button:active { background: var(--panel); }
+button:disabled,
+button:disabled:hover {
+  opacity: 0.4;
+  cursor: default;
+  background: var(--raised);
+  border-color: var(--border-strong);
+}
+button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 500;
+}
+button.primary:hover { background: #ebb468; border-color: #ebb468; }
+
+/* Shared look for every "nothing here" message. */
+.placeholder,
+.sidebar-empty,
+.card .muted,
+.palette [cmdk-empty] {
+  font-family: var(--font-serif);
+  font-style: italic;
+  font-size: var(--fs-empty);
+  font-weight: 380;
+  color: var(--muted);
+}
+
+/* Mono uppercase section labels; a trailing `.label-count` reads "RECENT · 3". */
+.note-group-title,
+.card h2,
+.palette [cmdk-group-heading] {
+  font-family: var(--font-mono);
+  font-size: var(--fs-label);
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--faint);
+}
+.label-count { font-weight: 400; }
+
+/* ==========================================================================
+   Shell frame: workspace tabs, main row, status bar
+   ========================================================================== */
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+/* Index-card tabs: the active card takes the panel colour, covers the strip's
+   bottom rule so it joins the area below, and carries an amber top line. */
+.workspace-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 7px 10px 0;
+  background-color: var(--desk);
+  background-image: var(--grain);
+  border-bottom: 1px solid var(--border);
+}
+.workspace-tab {
+  position: relative;
+  margin-bottom: -1px;
+  padding: 6px 16px 7px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.workspace-tab:hover {
+  background: var(--hover);
+  border-color: transparent;
+  color: var(--text);
+}
+.workspace-tab.active {
+  background: var(--panel);
+  border-color: var(--border);
+  color: var(--text);
+  box-shadow: inset 0 2px 0 var(--accent);
+}
+.workspace-tab:focus-visible { outline-offset: -2px; }
+
+.shell-main {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+}
+
+.statusbar {
+  padding: 4px 12px;
+  background-color: var(--desk);
+  border-top: 1px solid var(--border);
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+  letter-spacing: 0.01em;
+}
+
+/* ==========================================================================
+   Icon bar
+   ========================================================================== */
+.icon-bar {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 5px;
+  background-color: var(--panel);
+  background-image: var(--grain);
+  border-right: 1px solid var(--border);
+}
+.icon-btn {
+  position: relative;
+  display: flex;
+  padding: 6px;
+  background: transparent;
+  border: none;
+  border-radius: var(--radius);
+  color: var(--faint);
+}
+.icon-btn:hover { background: var(--hover); color: var(--text); }
+/* Active: amber icon plus a marker bar on the outer edge (not colour alone). */
+.icon-btn.active { background: var(--raised); color: var(--accent); }
+.icon-btn.active::before {
+  content: "";
+  position: absolute;
+  left: -5px;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: 0 2px 2px 0;
+  background: var(--accent);
+}
+
+/* ==========================================================================
+   Sidebar frame + resize handle
+   ========================================================================== */
+.sidebar {
+  position: relative;
+  flex: 0 0 auto;
+  overflow: hidden;
+  background-color: var(--panel);
+  background-image: var(--grain);
+  border-right: 1px solid var(--border);
+}
+.sidebar-content {
+  height: 100%;
+  overflow: auto;
+}
+.sidebar-resizer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 100%;
+  cursor: col-resize;
+  z-index: 2;
+}
+/* 6px hit area, 2px visible amber line on the edge. */
+.sidebar-resizer::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2px;
+  height: 100%;
+  background: transparent;
+}
+.sidebar-resizer:hover::after,
+body.resizing .sidebar-resizer::after {
+  background: var(--accent);
+}
+body.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
+/* ==========================================================================
+   Workspaces
+   ========================================================================== */
+.workspace-stack {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+/* Inactive workspaces stay mounted (terminals keep running) but must not show
+   through: dockview forces `visibility: visible` on its tab close buttons, so the
+   active workspace sits on top with an opaque background. */
+.workspace {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  visibility: hidden;
+  background: var(--bg);
+  z-index: 0;
+}
+.workspace.active {
+  visibility: visible;
+  z-index: 1;
+}
+.workspace > .dockview-theme-dark {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+
+.placeholder { margin: auto; }
+
+/* ==========================================================================
+   Dockview (panes, pane tabs, splits)
+   ========================================================================== */
+.workspace > .dockview-theme-dark {
+  --dv-group-view-background-color: var(--bg);
+  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-tabs-and-actions-container-height: 32px;
+  --dv-tabs-and-actions-container-font-size: 12.5px;
+  --dv-activegroup-visiblepanel-tab-background-color: var(--bg);
+  --dv-activegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: transparent;
+  --dv-activegroup-visiblepanel-tab-color: var(--text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--muted);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--faint);
+  --dv-tab-divider-color: var(--border);
+  --dv-separator-border: var(--border);
+  --dv-paneview-header-border-color: var(--border);
+  --dv-paneview-active-outline-color: var(--accent);
+  --dv-icon-hover-background-color: var(--hover);
+  --dv-tabs-container-scrollbar-color: var(--border-strong);
+  --dv-drag-over-background-color: var(--accent-soft);
+  --dv-drag-over-border: 1px solid var(--accent-line);
+  --dv-edge-dock-indicator-color: var(--accent);
+  --dv-active-sash-color: var(--accent-line);
+}
+/* Bottom rule under the pane tabs; the visible tab paints over it and joins its pane. */
+.workspace .dv-tabs-and-actions-container {
+  box-shadow: inset 0 -1px 0 var(--border);
+}
+.workspace .dv-tab {
+  border-right: 1px solid var(--border);
+}
+.workspace .dv-tab:focus-visible::after,
+.workspace .dv-tab:has(:focus-visible)::after {
+  outline: 2px solid var(--accent) !important;
+  outline-offset: -2px;
+}
+
+/* ==========================================================================
+   Sidebar panels: header, tree, notes list
+   ========================================================================== */
+.sidebar-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.sidebar-header > span {
+  font-family: var(--font-serif);
+  font-size: var(--fs-title);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+}
+.sidebar-empty { padding: 12px; }
+.sidebar-error {
+  margin: 8px;
+  padding: 8px 10px;
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius);
+  color: var(--danger-text);
+  cursor: pointer;
+}
+
+.tree { padding: 6px 0; }
+.tree-row {
+  padding: 3px 8px;
+  line-height: 16px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  user-select: none;
+}
+.tree-row:hover { background: var(--hover); }
+.tree-glyph {
+  display: inline-block;
+  width: 14px;
+  color: var(--faint);
+}
+
+.note-filter {
+  margin: 10px 12px 4px;
+  padding: 5px 8px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font: inherit;
+  outline: none;
+}
+.note-filter:focus { border-color: var(--accent); }
+.note-group { padding: 6px 0 2px; }
+.note-group-title { padding: 6px 12px 4px; }
+.all-toggle {
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: transparent;
+  border-radius: 0;
+}
+.all-toggle:hover { background: var(--hover); color: var(--muted); }
+.note-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 12px;
+  line-height: 16px;
+  cursor: pointer;
+}
+.note-row:hover { background: var(--hover); }
+.note-rel { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pin-mark { color: var(--muted); }
+
+/* ==========================================================================
+   Today
+   ========================================================================== */
+.today {
+  flex: 1;
+  overflow: auto;
+  padding: 32px 40px;
+  background-color: var(--panel);
+  background-image: var(--grain);
+}
+.today-header {
+  margin-bottom: 20px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+}
+.today-header h1 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-display);
+  font-weight: 400;
+  letter-spacing: -0.015em;
+  line-height: 1.15;
+}
+.today-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+.card {
+  position: relative;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px 16px;
+  min-height: 120px;
+}
+.card h2 { margin: 0 0 10px; }
+/* Not built yet: an outlined slot, kept at full text contrast. */
+.card.later {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--border-strong);
+}
+.later-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 1px 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  color: var(--faint);
+}
+.muted { color: var(--muted); margin: 0; }
+.capture-list, .note-touch-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.capture-list li, .note-touch-list li {
+  margin: 0 -6px;
+  padding: 4px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: flex;
+  gap: 10px;
+}
+.capture-list li:hover, .note-touch-list li:hover { background: var(--hover); }
+.capture-time {
+  flex: 0 0 auto;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 17px;
+  font-variant-numeric: tabular-nums;
+}
+.capture-text { white-space: pre-wrap; line-height: 17px; }
+.note-touch-list li {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+/* ==========================================================================
+   Capture input (Today + quick-capture window)
+   ========================================================================== */
+.capture-input {
+  position: relative;
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+}
+.capture-input textarea {
+  flex: 1;
+  min-height: 64px;
+  resize: vertical;
+  padding: 10px 12px;
+  background: var(--bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  outline: none;
+}
+.capture-input textarea:focus { border-color: var(--accent); }
+.capture-voice { align-self: flex-start; }
+.capture-error { color: var(--danger-text); margin-top: 6px; }
+
+.capture-window {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  padding: 10px;
+  background-color: var(--panel);
+  background-image: var(--grain);
+}
+.capture-window textarea { resize: none; }
+.capture-window-hint {
+  padding-top: 6px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.02em;
+}
+.capture-window .capture-input { flex: 1; min-height: 0; margin: 0; }
+.capture-window textarea { min-height: 0; }
+
+/* ==========================================================================
+   Terminal + editor panes
+   ========================================================================== */
+.terminal-host {
+  width: 100%;
+  height: 100%;
+  padding: 6px 8px;
+  background: var(--bg);
+}
+.terminal-host .xterm { height: 100%; }
+
+.editor-pane {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.editor-host {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  background: var(--bg);
+}
+.editor-host .cm-editor { height: 100%; }
+.editor-host .cm-scroller {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.editor-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  background: var(--warn-bg);
+  border-bottom: 1px solid var(--warn-border);
+  color: var(--warn-text);
+}
+.editor-error {
+  padding: 6px 10px;
+  background: var(--danger-bg);
+  border-bottom: 1px solid var(--danger-border);
+  color: var(--danger-text);
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   Palettes (⌘K, ⌘P) and the sidebar Search panel (all cmdk)
+   ========================================================================== */
+.palette-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(10, 9, 8, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 12vh;
+  z-index: 100;
+}
+.palette {
+  width: min(560px, 90vw);
+  background-color: var(--panel);
+  background-image: var(--grain);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.palette [cmdk-input] {
+  width: 100%;
+  padding: 13px 16px;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  border-bottom: 1px solid var(--border);
+  outline: none;
+  font: inherit;
+  font-size: 15px;
+}
+.palette [cmdk-input]:focus { border-bottom-color: var(--accent-line); }
+.palette [cmdk-list] {
+  max-height: 320px;
+  overflow: auto;
+  padding: 6px;
+}
+.palette [cmdk-group-heading] { padding: 8px 10px 6px; }
+.palette [cmdk-item] {
+  padding: 7px 10px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+/* Selected row: raised fill plus an amber edge marker. */
+.palette [cmdk-item][data-selected="true"] {
+  background: var(--raised);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.palette [cmdk-empty] { padding: 16px 12px; }
+
+.palette.search-panel {
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.search-panel [cmdk-root] {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.search-panel [cmdk-input] { padding: 9px 12px; font-size: var(--fs-body); }
+.search-panel [cmdk-list] { max-height: none; flex: 1; }
+.file-name { margin-right: 8px; }
+.file-dir {
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: var(--fs-meta);
+}
+.file-root {
+  float: right;
+  margin-top: 1px;
+  color: var(--faint);
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+
+/* ==========================================================================
+   Motion (only when the owner has not asked for reduced motion)
+   ========================================================================== */
+@media (prefers-reduced-motion: no-preference) {
+  .workspace.active { animation: workspace-in 140ms ease-out; }
+  /* A new capture is the list's new last row: it mounts with an amber flash. */
+  .capture-list li:last-child { animation: capture-saved 900ms ease-out; }
+}
+@keyframes workspace-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes capture-saved {
+  from { background: var(--accent-soft); box-shadow: inset 2px 0 0 var(--accent); }
+  to { background: transparent; box-shadow: inset 2px 0 0 transparent; }
+}

@@ -56,7 +56,10 @@ impl PathGuard {
                         return Err(PathError::OutsideAllowed);
                     }
                     // No file name (`..`, root, empty) means an unresolvable remainder.
-                    let name = base.file_name().ok_or(PathError::OutsideAllowed)?.to_owned();
+                    let name = base
+                        .file_name()
+                        .ok_or(PathError::OutsideAllowed)?
+                        .to_owned();
                     rest.push(name);
                     base.pop();
                 }
@@ -124,13 +127,23 @@ mod tests {
         let (t, g) = guard();
         let f = t.path().join("notes/new.md");
         let got = g.check(&f).unwrap();
-        assert_eq!(got, t.path().join("notes").canonicalize().unwrap().join("new.md"));
+        assert_eq!(
+            got,
+            t.path()
+                .join("notes")
+                .canonicalize()
+                .unwrap()
+                .join("new.md")
+        );
     }
 
     #[test]
     fn check_rejects_outside_root() {
         let (t, g) = guard();
-        assert!(matches!(g.check(&t.path().join("other.md")), Err(PathError::OutsideAllowed)));
+        assert!(matches!(
+            g.check(&t.path().join("other.md")),
+            Err(PathError::OutsideAllowed)
+        ));
     }
 
     #[test]
@@ -153,7 +166,21 @@ mod tests {
         let outside = t.path().join("outside");
         fs::create_dir_all(&outside).unwrap();
         symlink(&outside, t.path().join("notes/link")).unwrap();
-        assert!(matches!(g.check(&t.path().join("notes/link/x.md")), Err(PathError::OutsideAllowed)));
+        assert!(matches!(
+            g.check(&t.path().join("notes/link/x.md")),
+            Err(PathError::OutsideAllowed)
+        ));
+    }
+
+    #[test]
+    fn check_rejects_sibling_with_root_as_prefix() {
+        let (t, g) = guard();
+        let sibling = t.path().join("notes2");
+        fs::create_dir_all(&sibling).unwrap();
+        let f = sibling.join("a.md");
+        fs::write(&f, "x").unwrap();
+        assert!(matches!(g.check(&f), Err(PathError::OutsideAllowed)));
+        assert!(matches!(g.check(&sibling), Err(PathError::OutsideAllowed)));
     }
 
     struct Layout {
@@ -181,7 +208,11 @@ mod tests {
     #[test]
     fn project_dir_rejects_root_slash() {
         let l = layout();
-        assert!(forbidden(validate_project_dir(Path::new("/"), &l.home, &l.data)));
+        assert!(forbidden(validate_project_dir(
+            Path::new("/"),
+            &l.home,
+            &l.data
+        )));
     }
 
     #[test]
@@ -199,13 +230,21 @@ mod tests {
     #[test]
     fn project_dir_rejects_inside_data_dir() {
         let l = layout();
-        assert!(forbidden(validate_project_dir(&l.data.join("notes"), &l.home, &l.data)));
+        assert!(forbidden(validate_project_dir(
+            &l.data.join("notes"),
+            &l.home,
+            &l.data
+        )));
     }
 
     #[test]
     fn project_dir_rejects_parent_of_data_dir() {
         let l = layout();
-        assert!(forbidden(validate_project_dir(&l.home.join("projects"), &l.home, &l.data)));
+        assert!(forbidden(validate_project_dir(
+            &l.home.join("projects"),
+            &l.home,
+            &l.data
+        )));
     }
 
     #[test]
@@ -222,6 +261,18 @@ mod tests {
         let l = layout();
         let p = l.home.join("code/app");
         assert_eq!(validate_project_dir(&p, &l.home, &l.data).unwrap(), p);
+    }
+
+    #[test]
+    fn project_dir_sibling_of_data_dir_is_not_treated_as_inside_it() {
+        let l = layout();
+        let sibling = l.home.join("projects/big-app-data2");
+        fs::create_dir_all(&sibling).unwrap();
+        // Component-wise comparison: `big-app-data2` is not inside `big-app-data`.
+        assert_eq!(
+            validate_project_dir(&sibling, &l.home, &l.data).unwrap(),
+            sibling.canonicalize().unwrap()
+        );
     }
 
     #[test]

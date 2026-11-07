@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import * as api from "../lib/api";
+import { openPane } from "../shell/panes";
+import { openProjectFolder } from "../shell/actions";
+import { refreshTree } from "./codeTree";
+
+function TreeRow(props: {
+  entry: api.Entry;
+  depth: number;
+  children: Record<string, api.Entry[]>;
+  expanded: Set<string>;
+  onToggle: (entry: api.Entry) => void;
+  onOpen: (path: string) => void;
+}) {
+  const { entry, depth, children, expanded, onToggle, onOpen } = props;
+  const kids = children[entry.path];
+  return (
+    <div>
+      <div
+        className="tree-row"
+        style={{ paddingLeft: 8 + depth * 12 }}
+        onClick={() => (entry.is_dir ? onToggle(entry) : onOpen(entry.path))}
+      >
+        <span className="tree-glyph">
+          {entry.is_dir ? (expanded.has(entry.path) ? "▾" : "▸") : "·"}
+        </span>
+        {entry.name}
+      </div>
+      {entry.is_dir &&
+        expanded.has(entry.path) &&
+        kids?.map((k) => (
+          <TreeRow
+            key={k.path}
+            entry={k}
+            depth={depth + 1}
+            children={children}
+            expanded={expanded}
+            onToggle={onToggle}
+            onOpen={onOpen}
+          />
+        ))}
+    </div>
+  );
+}
+
+export function CodeSidebar() {
+  const [project, setProject] = useState<string | null>(null);
+  const [children, setChildren] = useState<Record<string, api.Entry[]>>({});
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [error, setError] = useState<string | null>(null);
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  const expandedRef = useRef(expanded);
+  expandedRef.current = expanded;
+
+  const loadRoot = useCallback(async (dir: string) => {
+    try {
+      const entries = await api.listDir(dir);
+      setChildren({ [dir]: entries });
+      setExpanded(new Set());
+      setError(null);
+    } catch (e) {
+      setError(String(e));
+    }
+  }, []);
+
+  const reload = useCallback(async () => {
+    try {
+      const settings = await api.getSettings();
+      setProject(settings.project_dir);
+      if (settings.project_dir) await loadRoot(settings.project_dir);
+    } catch (e) {
+      setError(String(e));
+    }
+  }, [loadRoot]);
+
+  // A file change keeps the tree as it is: re-list the root and open folders only.
+  const refresh = useCallback(async () => {
+    const root = projectRef.current;
+    if (!root) return;
+    try {
+      const { children: fresh, gone } = await refreshTree(root, expandedRef.current, api.listDir);
+      // Collapsed folders drop their cached listing, so re-expanding lists them fresh.
+      setChildren((prev) => {
+        const next = { ...fresh };
+        for (const d of expandedRef.current) if (!gone.includes(d)) next[d] ??= prev[d];
+        return next;
+      });
+      if (gone.length) {
+        setExpanded((prev) => new Set([...prev].filter((d) => !gone.includes(d))));
+      }
+      setError(null);
+    } catch (e) {
+      setError(String(e));
+    }
+  }, []);
+
+  useEffect(() => {
+    void reload();
+    const offs: Array<() => void> = [];
+    let disposed = false;
+    void listen("fs://changed", () => void refresh()).then((u) => (disposed ? u() : offs.push(u)));
+    window.addEventListener("big-app://project-changed", reload);
+    return () => {
+      disposed = true;
+      offs.forEach((f) => f());
+      window.removeEventListener("big-app://project-changed", reload);
+    };
+  }, [reload, refresh]);
+
+  const toggle = async (entry: api.Entry) => {
+    const next = new Set(expanded);
+    if (next.has(entry.path)) {
+      next.delete(entry.path);
+      setExpanded(next);
+      return;
+    }
+    next.add(entry.path);
+    setExpanded(next);
+    if (!children[entry.path]) {
+      try {
+        const entries = await api.listDir(entry.path);
+        setChildren((prev) => ({ ...prev, [entry.path]: entries }));
+      } catch (e) {
+        setError(String(e));
+      }
+    }
+  };
+
+  const openFile = async (path: string) => {
+    try {
+      await api.readText(path);
+      openPane("code", { kind: "editor", path });
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  const pickFolder = async () => {
+    try {
+      await openProjectFolder();
+      await reload();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+
+  return (
+    <div className="sidebar-panel">
+      <div className="sidebar-header">
+        <span>Code</span>
+        <button className="primary" onClick={() => void pickFolder()}>
+          Open folder…
+        </button>
+      </div>
+      {error && (
+        <div className="sidebar-error" onClick={() => setError(null)}>
+          {error}
+        </div>
+      )}
+      {!project ? (
+        <div className="sidebar-empty">No project folder open.</div>
+      ) : (
+        <div className="tree">
+          {(children[project] ?? []).map((e) => (
+            <TreeRow
+              key={e.path}
+              entry={e}
+              depth={0}
+              children={children}
+              expanded={expanded}
+              onToggle={(entry) => void toggle(entry)}
+              onOpen={(p) => void openFile(p)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
