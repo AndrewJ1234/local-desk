@@ -1,6 +1,7 @@
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
+pub mod habits;
 pub mod index;
 pub mod notes;
 pub mod nudge;
