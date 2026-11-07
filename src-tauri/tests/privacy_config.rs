@@ -128,6 +128,11 @@ const MAIN_PERMS: &[&str] = &[
     "allow-write-text",
     "allow-create-note",
     "allow-list-files",
+    // Read-only note index queries (search, backlinks/similar, map, timeline).
+    "allow-search-thoughts",
+    "allow-note-connections",
+    "allow-thought-graph",
+    "allow-subject-timeline",
     "allow-capture",
     "allow-today-captures",
     "allow-today-path",
