@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmClose, isPanelDirty, setPanelDirty } from "./panes";
+import { confirmClose, isPanelDirty, registerWorkspaceApi, setPanelDirty, workspaceOf } from "./panes";
+import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
   it("closes a clean tab without asking", async () => {
@@ -18,5 +19,18 @@ describe("closing editor tabs", () => {
     expect(isPanelDirty("editor-1")).toBe(true);
     setPanelDirty("editor-1", false);
     expect(isPanelDirty("editor-1")).toBe(false);
+  });
+});
+
+describe("workspaceOf", () => {
+  const fakeApi = (ids: string[]) =>
+    ({ getPanel: (id: string) => (ids.includes(id) ? {} : undefined) }) as unknown as DockviewApi;
+
+  it("finds the workspace that holds a panel", () => {
+    registerWorkspaceApi("code", fakeApi(["editor-1"]));
+    registerWorkspaceApi("notes", fakeApi(["editor-2"]));
+    expect(workspaceOf("editor-2")).toBe("notes");
+    expect(workspaceOf("editor-1")).toBe("code");
+    expect(workspaceOf("nope")).toBeUndefined();
   });
 });

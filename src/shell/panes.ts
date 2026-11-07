@@ -15,6 +15,12 @@ export function workspaceApi(ws: WorkspaceId): DockviewApi | undefined {
   return apis.get(ws);
 }
 
+/** The workspace whose layout holds `panelId` (editors use it to open links beside themselves). */
+export function workspaceOf(panelId: string): WorkspaceId | undefined {
+  for (const [ws, api] of apis) if (api.getPanel(panelId)) return ws;
+  return undefined;
+}
+
 export function basename(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
 }
