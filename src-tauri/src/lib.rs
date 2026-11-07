@@ -75,6 +75,8 @@ pub fn run() {
             search::list_files,
             index::commands::search_thoughts,
             index::commands::note_connections,
+            index::commands::thought_graph,
+            index::commands::subject_timeline,
             daily::capture,
             daily::today_captures,
             daily::today_path,

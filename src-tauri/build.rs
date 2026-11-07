@@ -11,6 +11,8 @@ const COMMANDS: &[&str] = &[
     "list_files",
     "search_thoughts",
     "note_connections",
+    "thought_graph",
+    "subject_timeline",
     "capture",
     "today_captures",
     "today_path",
