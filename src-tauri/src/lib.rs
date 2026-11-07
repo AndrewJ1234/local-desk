@@ -1,5 +1,6 @@
 pub mod capture_window;
 pub mod daily;
+pub mod index;
 pub mod notes;
 pub mod paths;
 pub mod search;
