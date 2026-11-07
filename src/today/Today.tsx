@@ -4,6 +4,14 @@ import * as api from "../lib/api";
 import { CaptureInput } from "./CaptureInput";
 import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
+import { Icon } from "../shell/Icon";
+import { loadTodayView, saveTodayView, type TodayView } from "../shell/layoutStore";
+
+const LATER = [
+  { name: "Journal", short: "Journal", icon: "mic", when: "Step 3" },
+  { name: "Budget", short: "Budget", icon: "budget", when: "Step 4" },
+  { name: "Where your time went", short: "Time", icon: "time", when: "Later" },
+] as const;
 
 function sameDay(ms: number, ref: Date): boolean {
   const d = new Date(ms);
@@ -18,6 +26,7 @@ export function Today() {
   const [captures, setCaptures] = useState<api.Capture[]>([]);
   const [notes, setNotes] = useState<api.NoteMeta[]>([]);
   const [now, setNow] = useState(() => new Date());
+  const [view, setView] = useState<TodayView>(loadTodayView);
 
   const refresh = async () => {
     const [c, n] = await Promise.all([api.todayCaptures(), api.listNotes()]);
@@ -55,70 +64,123 @@ export function Today() {
     openPane("notes", { kind: "editor", path: n.path });
   };
 
-  return (
-    <div className="today">
-      <header className="today-header">
-        <h1>
-          {now.toLocaleDateString(undefined, {
-            weekday: "long",
-            month: "long",
-            day: "numeric",
-            year: "numeric",
-          })}
-        </h1>
-      </header>
-      <CaptureInput onSaved={refresh} autoFocus />
-      <div className="today-cards">
-        <section className="card">
-          <h2>
+  const weekday = now.toLocaleDateString(undefined, { weekday: "long" });
+  const monthDay = now.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+  const captureRows = captures.map((c, i) => (
+    <li key={`${c.time}-${i}`} onClick={() => void openCapture(c)}>
+      <span className="capture-time">{c.time}</span>
+      <span className="capture-text">{c.text}</span>
+    </li>
+  ));
+  const noteRows = touched.map((n) => (
+    <li key={n.path} onClick={() => openNote(n)}>
+      {n.rel}
+    </li>
+  ));
+
+  const switcher = (
+    <div className="segmented" role="group" aria-label="Today view">
+      {(["compact", "list"] as const).map((v) => (
+        <button
+          key={v}
+          aria-label={v === "compact" ? "Compact view" : "List view"}
+          title={v === "compact" ? "Compact view" : "List view"}
+          aria-pressed={view === v}
+          onClick={() => {
+            setView(v);
+            saveTodayView(v);
+          }}
+        >
+          <Icon name={v === "compact" ? "grid" : "list"} size={14} />
+        </button>
+      ))}
+    </div>
+  );
+
+  if (view === "list") {
+    return (
+      <div className="today today-list">
+        <div className="today-column">
+          <header className="today-header">
+            <div>
+              <div className="today-weekday">{weekday}</div>
+              <h1>{monthDay}</h1>
+            </div>
+            {switcher}
+          </header>
+          <CaptureInput onSaved={refresh} autoFocus />
+
+          <h2 className="group-title">
             Captured today <span className="label-count">· {captures.length}</span>
           </h2>
-          {captures.length === 0 ? (
-            <p className="muted">Nothing captured yet. ⌘⇧N to start.</p>
-          ) : (
-            <ul className="capture-list">
-              {captures.map((c, i) => (
-                <li key={`${c.time}-${i}`} onClick={() => void openCapture(c)}>
-                  <span className="capture-time">{c.time}</span>
-                  <span className="capture-text">{c.text}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+          <ul className="group capture-list">
+            {captures.length ? captureRows : <li className="group-empty">Nothing captured yet. ⌘⇧N to start.</li>}
+          </ul>
 
-        <section className="card">
-          <h2>
+          <h2 className="group-title">
             Notes touched <span className="label-count">· {touched.length}</span>
           </h2>
-          {touched.length === 0 ? (
-            <p className="muted">No notes changed today.</p>
+          <ul className="group note-touch-list">
+            {touched.length ? noteRows : <li className="group-empty">No notes changed today.</li>}
+          </ul>
+
+          <h2 className="group-title">Coming later</h2>
+          <ul className="group later-list">
+            {LATER.map((l) => (
+              <li key={l.name}>
+                <span className={`later-icon ${l.icon}`}>
+                  <Icon name={l.icon} size={13} />
+                </span>
+                {l.name}
+                <span className="later-when">{l.when}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="today today-compact">
+      <header className="today-header">
+        <h1>
+          {weekday}, {monthDay}
+          <span className="today-counts">
+            {plural(captures.length, "capture")} · {plural(touched.length, "note")}
+          </span>
+        </h1>
+        {switcher}
+      </header>
+      <CaptureInput onSaved={refresh} autoFocus />
+      <div className="today-panels">
+        <section className="panel">
+          <h2>Captured today</h2>
+          {captures.length ? (
+            <ul className="capture-list">{captureRows}</ul>
           ) : (
-            <ul className="note-touch-list">
-              {touched.map((n) => (
-                <li key={n.path} onClick={() => openNote(n)}>
-                  {n.rel}
-                </li>
-              ))}
-            </ul>
+            <p className="muted">Nothing captured yet. ⌘⇧N to start.</p>
           )}
         </section>
-
-        <section className="card later">
-          <h2>Journal</h2>
-          <p className="muted">Voice journaling, calendar, and streaks — later.</p>
-          <span className="later-badge">later</span>
+        <section className="panel">
+          <h2>Notes touched</h2>
+          {touched.length ? (
+            <ul className="note-touch-list">{noteRows}</ul>
+          ) : (
+            <p className="muted">No notes changed today.</p>
+          )}
         </section>
-        <section className="card later">
-          <h2>Budget</h2>
-          <p className="muted">Budgets and spending — later.</p>
-          <span className="later-badge">later</span>
-        </section>
-        <section className="card later">
-          <h2>Where your time went</h2>
-          <p className="muted">Activity log — later.</p>
-          <span className="later-badge">later</span>
-        </section>
+      </div>
+      <div className="later-row">
+        <span className="later-label">Later</span>
+        {LATER.map((l) => (
+          <span key={l.name} className="later-pill" title={`${l.name}: ${l.when}`}>
+            <Icon name={l.icon} size={12} />
+            {l.short}
+          </span>
+        ))}
       </div>
     </div>
   );

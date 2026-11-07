@@ -130,7 +130,6 @@ button.primary:active { background: #0070e0; }
 
 /* Shared look for every "nothing here" message. */
 .sidebar-empty,
-.card .muted,
 .palette [cmdk-empty] {
   font-size: var(--fs-body);
   color: var(--muted);
@@ -138,7 +137,8 @@ button.primary:active { background: #0070e0; }
 
 /* Sidebar-style section headings: small, semibold, secondary. */
 .note-group-title,
-.card h2,
+.group-title,
+.today .panel h2,
 .palette [cmdk-group-heading] {
   font-size: var(--fs-label);
   font-weight: 600;
@@ -432,15 +432,24 @@ body.resizing {
 .pin-mark { color: var(--muted); }
 
 /* ==========================================================================
-   Today
+   Today: a compact dashboard or a centred grouped list (switch top-right)
    ========================================================================== */
 .today {
   flex: 1;
   overflow: auto;
-  padding: 36px 44px;
   background: var(--sidebar);
 }
-.today-header { margin-bottom: 22px; }
+.today-compact { padding: 30px 32px; }
+.today-list { padding: 34px 24px; }
+.today-column { max-width: 620px; margin: 0 auto; }
+
+.today-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 18px;
+}
 .today-header h1 {
   margin: 0;
   font-size: var(--fs-display);
@@ -448,87 +457,192 @@ body.resizing {
   letter-spacing: -0.022em;
   line-height: 1.1;
 }
-.today-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 14px;
-}
-.card {
-  position: relative;
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 14px 16px;
-  min-height: 120px;
-}
-.card h2 { margin: 0 0 10px; }
-/* Not built yet: same card, quieter. */
-.card.later { background: rgba(255, 255, 255, 0.03); }
-.card.later h2 { color: var(--faint); }
-.later-badge {
-  position: absolute;
-  top: 12px;
-  right: 12px;
-  padding: 1px 7px;
-  border-radius: 10px;
-  background: rgba(255, 255, 255, 0.08);
+.today-compact .today-header h1 { font-size: 24px; }
+.today-counts {
+  margin-left: 12px;
+  font-size: var(--fs-body);
+  font-weight: 400;
+  letter-spacing: 0;
   color: var(--faint);
-  font-size: 10.5px;
-  font-weight: 500;
 }
-.muted { color: var(--muted); margin: 0; }
-.capture-list, .note-touch-list {
+.today-weekday {
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+/* Finder-style segmented control. */
+.segmented {
+  display: flex;
+  flex: none;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.06);
+}
+.segmented button {
+  display: flex;
+  padding: 3px 9px;
+  background: transparent;
+  border-radius: 5px;
+  color: var(--muted);
+}
+.segmented button:hover { background: var(--hover); color: var(--text); }
+.segmented button[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.16);
+  color: var(--text);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+}
+
+/* Rows shared by both views. */
+.capture-list, .note-touch-list, .later-list {
   list-style: none;
   margin: 0;
   padding: 0;
 }
-.capture-list li, .note-touch-list li {
+.capture-time {
+  flex: 0 0 auto;
+  width: 40px;
+  color: var(--faint);
+  font-variant-numeric: tabular-nums;
+}
+.capture-text { white-space: pre-wrap; }
+.muted { color: var(--muted); margin: 0; }
+
+/* Compact: two panels that fit their content, "later" as a row of pills. */
+.today-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.today .panel {
+  padding: 12px 14px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.today .panel h2 { margin: 0 0 6px; }
+.today .panel li {
+  display: flex;
+  gap: 10px;
   margin: 0 -6px;
   padding: 4px 6px;
   border-radius: 5px;
-  display: flex;
-  gap: 10px;
-}
-.capture-list li:hover, .note-touch-list li:hover { background: var(--hover); }
-.capture-time {
-  flex: 0 0 auto;
-  color: var(--faint);
-  font-size: 12px;
   line-height: 18px;
-  font-variant-numeric: tabular-nums;
 }
-.capture-text { white-space: pre-wrap; line-height: 18px; }
-.note-touch-list li { line-height: 18px; }
-
-/* ==========================================================================
-   Capture input (Today + quick-capture window)
-   ========================================================================== */
-.capture-input {
-  position: relative;
+.today .panel li:hover { background: var(--hover); }
+.later-row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  margin-bottom: 22px;
 }
-.capture-input textarea {
-  flex: 1;
-  min-height: 64px;
-  resize: vertical;
-  padding: 10px 12px;
+.later-label {
+  margin-right: 2px;
+  font-size: var(--fs-label);
+  font-weight: 600;
+  color: var(--faint);
+}
+.later-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* List: System Settings-style grouped rows with inset separators. */
+.group-title { margin: 0 0 6px 12px; }
+.group {
+  margin-bottom: 22px;
   background: var(--raised);
-  color: var(--text);
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.45;
-  outline: none;
+  overflow: hidden;
+}
+.group li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 8px 12px;
+  line-height: 18px;
+}
+.group li + li { box-shadow: inset 12px 1px 0 var(--raised), inset 0 1px 0 var(--border); }
+.capture-list.group li:hover, .note-touch-list.group li:hover { background: var(--hover); }
+.group .group-empty { color: var(--faint); }
+.later-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  color: #fff;
+}
+.later-icon.mic { background: #ff375f; }
+.later-icon.budget { background: #30d158; }
+.later-icon.time { background: #0a84ff; }
+.later-when { margin-left: auto; font-size: 12px; color: var(--faint); }
+
+/* ==========================================================================
+   Capture field (Today + quick-capture window)
+   ========================================================================== */
+.capture-input { margin-bottom: 22px; }
+.capture-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px 8px 12px;
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
   transition: border-color 120ms var(--ease), box-shadow 120ms var(--ease);
 }
-.capture-input textarea:focus {
+.capture-field:focus-within {
   border-color: var(--accent-line);
   box-shadow: 0 0 0 3px var(--accent-soft);
 }
-.capture-voice { align-self: flex-start; }
+.capture-field textarea {
+  flex: 1;
+  min-width: 0;
+  max-height: 160px;
+  padding: 1px 0;
+  /* Grows with each line typed (WebKit 26+); older engines keep one line and scroll. */
+  field-sizing: content;
+  resize: none;
+  background: transparent;
+  color: var(--text);
+  border: none;
+  outline: none;
+  font: inherit;
+  font-size: 14px;
+  line-height: 20px;
+}
+.capture-hint {
+  flex: none;
+  margin-top: 1px;
+  padding: 0 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  color: var(--faint);
+  font: 11px/16px var(--font-ui);
+}
+.capture-field .capture-voice {
+  display: flex;
+  padding: 2px;
+  background: transparent;
+  color: var(--faint);
+}
 .capture-error { color: var(--danger-text); margin-top: 6px; }
 
 .capture-window {
@@ -538,14 +652,14 @@ body.resizing {
   padding: 10px;
   background: var(--sidebar);
 }
-.capture-window textarea { resize: none; }
+.capture-window .capture-input { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; }
+.capture-window .capture-field { flex: 1; min-height: 0; }
+.capture-window .capture-field textarea { field-sizing: fixed; height: 100%; max-height: none; }
 .capture-window-hint {
   padding-top: 6px;
   color: var(--faint);
   font-size: 11px;
 }
-.capture-window .capture-input { flex: 1; min-height: 0; margin: 0; }
-.capture-window textarea { min-height: 0; }
 
 /* ==========================================================================
    Terminal + editor panes

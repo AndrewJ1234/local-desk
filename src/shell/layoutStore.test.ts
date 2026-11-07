@@ -4,10 +4,12 @@ import {
   loadLayout,
   loadSidebar,
   loadSidebarWidth,
+  loadTodayView,
   saveActiveWorkspace,
   saveLayout,
   saveSidebar,
   saveSidebarWidth,
+  saveTodayView,
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
@@ -26,6 +28,14 @@ beforeEach(() => {
 });
 
 describe("layoutStore", () => {
+  it("Today view defaults to compact and remembers the choice", () => {
+    expect(loadTodayView()).toBe("compact");
+    saveTodayView("list");
+    expect(loadTodayView()).toBe("list");
+    localStorage.setItem("todayView", "garbage");
+    expect(loadTodayView()).toBe("compact");
+  });
+
   it("roundtrips a layout", () => {
     const layout = { grid: { root: { type: "branch" } } } as unknown as SerializedDockview;
     saveLayout("code", layout);

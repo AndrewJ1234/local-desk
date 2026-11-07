@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
+import { Icon } from "../shell/Icon";
 
 export function CaptureInput(props: {
   onSaved?: () => void;
@@ -32,28 +33,33 @@ export function CaptureInput(props: {
 
   return (
     <div className="capture-input">
-      <textarea
-        ref={ref}
-        value={text}
-        placeholder={props.placeholder ?? "Capture a thought… (Enter saves, Shift+Enter newline)"}
-        onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
-            e.preventDefault();
-            void save();
-          } else if (e.key === "Escape") {
-            if (props.onCancel) {
+      <div className="capture-field">
+        <textarea
+          ref={ref}
+          rows={1}
+          value={text}
+          aria-label="Capture a thought"
+          placeholder={props.placeholder ?? "Capture a thought"}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey) {
               e.preventDefault();
-              props.onCancel();
-            } else {
-              setText("");
+              void save();
+            } else if (e.key === "Escape") {
+              if (props.onCancel) {
+                e.preventDefault();
+                props.onCancel();
+              } else {
+                setText("");
+              }
             }
-          }
-        }}
-      />
-      <button className="capture-voice" disabled title="Voice journaling comes in step 3">
-        🎙
-      </button>
+          }}
+        />
+        <kbd className="capture-hint" title="Enter saves · Shift+Enter adds a line">⏎</kbd>
+        <button className="capture-voice" disabled aria-label="Voice capture" title="Voice journaling comes in step 3">
+          <Icon name="mic" />
+        </button>
+      </div>
       {error && <div className="capture-error">{error}</div>}
     </div>
   );
