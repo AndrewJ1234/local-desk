@@ -139,7 +139,7 @@ Each step: design conversation → spec → plan → build → in daily use befo
 2. **Editor, notes, daily page.**
 3. **Voice journaling + nudges.**
 4. **Habits** — screen time on the Mac (the Mac part of the activity log) + owner-marked body habits, in the Journal workspace slot. (Owner decision 2026-11-08; spec `2026-11-08-habits-design.md`.)
-5. **Budget.**
+5. **Budget + investing** — one module: hand-logged budget and the owner's stock holdings together (owner decision 2026-11-08; design conversation at this step; prices come over the network with public tickers only, amounts and holdings stay local).
 6. **Browser pane** (+ private mode).
 7. **Activity log, rest** — the browser pane reports into the step 4 log.
 8. **Future:** markets & AI pitches; then AI reflection. Also later: AI reminders and voice commands from the journal (local model).
