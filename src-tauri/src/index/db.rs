@@ -10,6 +10,9 @@ use std::path::Path;
 pub enum IndexError {
     #[error("index error: {0}")]
     Db(String),
+    /// The first sync after launch has not finished; the UI shows "Indexing…".
+    #[error("indexing")]
+    Indexing,
     #[error(transparent)]
     Path(#[from] crate::paths::PathError),
 }

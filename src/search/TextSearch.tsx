@@ -29,7 +29,7 @@ export function TextSearch(props: { onOpen(hit: api.Hit): void; onOpenSubject(su
   const [query, setQuery] = useState("");
   const [choice, setChoice] = useState<Exclude<DateChoice, object>>("any");
   const [hits, setHits] = useState<api.Hit[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [status, setStatus] = useState<"ok" | "indexing" | "error">("ok");
 
   useEffect(() => {
     let live = true;
@@ -39,8 +39,8 @@ export function TextSearch(props: { onOpen(hit: api.Hit): void; onOpenSubject(su
       if (!filtered) return setHits([]);
       api
         .searchThoughts(query, fromMs, toMs)
-        .then((h) => live && (setHits(h), setFailed(false)))
-        .catch(() => live && (setHits([]), setFailed(true)));
+        .then((h) => live && (setHits(h), setStatus("ok")))
+        .catch((e: unknown) => live && (setHits([]), setStatus(e === "Indexing" ? "indexing" : "error")));
     };
     const t = window.setTimeout(run, 120);
     const off = api.onIndexChanged(run);
@@ -67,8 +67,11 @@ export function TextSearch(props: { onOpen(hit: api.Hit): void; onOpenSubject(su
             Open {query.trim()} as timeline
           </Command.Item>
         )}
-        {failed && <Command.Empty>Search is not available yet — the index is still being built.</Command.Empty>}
-        {!failed && (query.trim() || choice !== "any") && hits.length === 0 && <Command.Empty>No matching thoughts</Command.Empty>}
+        {status === "indexing" && <Command.Empty>Indexing…</Command.Empty>}
+        {status === "error" && <Command.Empty>Search is not available right now.</Command.Empty>}
+        {status === "ok" && (query.trim() || choice !== "any") && hits.length === 0 && (
+          <Command.Empty>No matching thoughts</Command.Empty>
+        )}
         {hits.map((h) => (
           <Command.Item key={`${h.path}:${h.line}`} value={`${h.path}:${h.line}`} onSelect={() => props.onOpen(h)}>
             <div className="hit">

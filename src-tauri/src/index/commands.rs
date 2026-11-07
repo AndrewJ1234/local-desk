@@ -24,11 +24,9 @@ fn with_index<T>(
     app: &AppHandle,
     f: impl FnOnce(&Index) -> Result<T, IndexError>,
 ) -> Result<T, IndexError> {
-    let state = app
-        .try_state::<IndexState>()
-        .ok_or_else(|| IndexError::Db("note index unavailable".into()))?;
-    let ix = state.0.lock().unwrap_or_else(|e| e.into_inner());
-    f(&ix)
+    app.try_state::<IndexState>()
+        .ok_or_else(|| IndexError::Db("note index unavailable".into()))?
+        .query(f)
 }
 
 #[tauri::command]
