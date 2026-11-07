@@ -46,6 +46,16 @@ async function changeDictationShortcut(accel: string): Promise<void> {
   }
 }
 
+async function setNudge(enabled: boolean, time?: string): Promise<void> {
+  try {
+    const s = await api.getSettings();
+    await api.setNudge(enabled, time ?? s.nudge_time);
+    window.alert(enabled ? `Journal nudge on, daily at ${time ?? s.nudge_time}.` : "Journal nudge off.");
+  } catch (e) {
+    window.alert(String(e));
+  }
+}
+
 async function deleteModel(): Promise<void> {
   try {
     await api.modelDelete();
@@ -152,4 +162,15 @@ export const COMMANDS: Command[] = [
       submit: changeDictationShortcut,
     },
   },
+  {
+    id: "nudge-time",
+    label: "Set journal nudge time…",
+    input: {
+      placeholder: "Daily journal nudge, 24-hour HH:MM, e.g. 21:00",
+      initial: async () => (await api.getSettings()).nudge_time,
+      submit: (t) => setNudge(true, t),
+    },
+  },
+  { id: "nudge-off", label: "Turn journal nudge off", run: () => setNudge(false) },
+  { id: "nudge-on", label: "Turn journal nudge on", run: () => setNudge(true) },
 ];

@@ -138,3 +138,4 @@ export interface DictationStopped {
 }
 export const onDictationStopped = (cb: (s: DictationStopped) => void): Promise<UnlistenFn> =>
   listen<DictationStopped>("dictation://stopped", (e) => cb(e.payload));
+export const onNudgeOpen = (cb: () => void): Promise<UnlistenFn> => listen("nudge://open", () => cb());

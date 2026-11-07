@@ -4,6 +4,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { EditorView } from "@codemirror/view";
 import * as api from "../lib/api";
 import { shell } from "../shell/actions";
+import { openPane } from "../shell/panes";
 import { Icon } from "../shell/Icon";
 import { IDLE, ptt, type PttState } from "./ptt";
 import { joinText, matchesShortcut, resolveTarget, terminalText, type Target } from "./target";
@@ -127,6 +128,22 @@ export async function downloadModel(): Promise<void> {
   if (bar.status === "idle") await offerDownload();
 }
 
+/** Nudge clicked: open today's page with the cursor at the end, then dictate into it. */
+async function journalNow(): Promise<void> {
+  const path = await api.todayPath();
+  shell.switchWorkspace("notes");
+  openPane("notes", { kind: "editor", path, line: Number.MAX_SAFE_INTEGER });
+  for (let i = 0; i < 40; i++) {
+    await new Promise((r) => setTimeout(r, 50));
+    const cm = document.activeElement?.closest(".cm-editor") as HTMLElement | null;
+    const v = cm && EditorView.findFromDOM(cm);
+    if (v) {
+      v.dispatch({ selection: { anchor: v.state.doc.length }, scrollIntoView: true });
+      return startDictation();
+    }
+  }
+}
+
 function onKeyDown(e: KeyboardEvent, accel: string): void {
   if (e.key === "Escape" && bar.status === "listening") {
     e.preventDefault();
@@ -226,6 +243,7 @@ export function DictationBar() {
           s.reason === "error" ? s.message : s.reason === "silence" ? "Stopped after a minute of silence." : null;
         setBar({ status: "idle", note });
       }),
+      api.onNudgeOpen(() => void journalNow()),
       api.onModelProgress((done, total) => setBar({ status: "downloading", pct: Math.floor((done / total) * 100) })),
       api.onModelDone((ok, error) =>
         setBar({ status: "idle", note: ok ? "Dictation model ready. Press ⌥Space to talk." : error }),
