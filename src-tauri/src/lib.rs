@@ -48,6 +48,10 @@ pub fn run() {
                 app.handle(),
                 watcher::roots(&paths::notes_dir(), project.as_deref()),
             );
+            // The index is derived data: if it cannot open, notes still work without search.
+            if let Err(e) = index::start(app.handle()) {
+                eprintln!("note index unavailable: {e}");
+            }
             capture_window::init_shortcut(app.handle(), &shortcut);
             tray::build(app.handle(), launch_at_login)?;
             Ok(())
