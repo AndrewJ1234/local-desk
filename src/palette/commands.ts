@@ -113,7 +113,7 @@ export const COMMANDS: Command[] = [
       ["today", "Today"],
       ["code", "Code"],
       ["notes", "Notes"],
-      ["journal", "Journal"],
+      ["habits", "Habits"],
       ["finance", "Finance"],
     ] as const
   ).map(([id, label]) => ({
