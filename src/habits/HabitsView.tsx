@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import type { Habit, HabitsData } from "../lib/api";
 import { LineGraph } from "./LineGraph";
+import { HabitEdit } from "./HabitEdit";
 import {
   iso,
   markedRow,
@@ -52,13 +53,15 @@ function Segmented<T extends string>(props: { items: [T, string][]; value: T; on
   );
 }
 
-export function HabitsView(props: { onEdit?: (h: Habit | null) => void }) {
+export function HabitsView() {
   const [period, setPeriod] = useState<Period>("week");
   const [range, setRange] = useState<TrendRange>("12w");
   const [habits, setHabits] = useState<Habit[]>([]);
   const [data, setData] = useState<HabitsData>({ marks: [], usage: [] });
   const [error, setError] = useState<string | null>(null);
   const [today, setToday] = useState(() => new Date());
+  /** `undefined` = closed, `null` = new habit. */
+  const [editing, setEditing] = useState<Habit | null | undefined>(undefined);
 
   const load = useCallback(async () => {
     const now = new Date();
@@ -77,10 +80,13 @@ export function HabitsView(props: { onEdit?: (h: Habit | null) => void }) {
   useEffect(() => {
     void load();
     const t = setInterval(() => void load(), 60_000);
+    const onNew = () => setEditing(null);
     window.addEventListener("big-app://habits-changed", load);
+    window.addEventListener("big-app://habit-new", onNew);
     return () => {
       clearInterval(t);
       window.removeEventListener("big-app://habits-changed", load);
+      window.removeEventListener("big-app://habit-new", onNew);
     };
   }, [load]);
 
@@ -133,14 +139,14 @@ export function HabitsView(props: { onEdit?: (h: Habit | null) => void }) {
 
         <div className="habits-label">
           Body and care
-          <button className="habits-add" onClick={() => props.onEdit?.(null)}>
+          <button className="habits-add" onClick={() => setEditing(null)}>
             New habit
           </button>
         </div>
         <ul className="habits-card">
           {mRows.map(({ h, r }) => (
             <li key={h.id}>
-              <button className="habits-name" onClick={() => props.onEdit?.(h)}>
+              <button className="habits-name" onClick={() => setEditing(h)}>
                 {h.name}
               </button>
               {h.rhythm === "weekly" && period === "week" ? (
@@ -184,7 +190,7 @@ export function HabitsView(props: { onEdit?: (h: Habit | null) => void }) {
         <ul className="habits-card">
           {sRows.map(({ h, r }) => (
             <li key={h.id}>
-              <button className="habits-name" onClick={() => props.onEdit?.(h)}>
+              <button className="habits-name" onClick={() => setEditing(h)}>
                 {h.name}
                 {h.direction === "limit" && <span className="habits-note"> · limit {h.limit_min} min a day</span>}
               </button>
@@ -228,6 +234,15 @@ export function HabitsView(props: { onEdit?: (h: Habit | null) => void }) {
           })}
         </ul>
       </div>
+      {editing !== undefined && (
+        <HabitEdit
+          habit={editing}
+          onClose={(changed) => {
+            setEditing(undefined);
+            if (changed) void load();
+          }}
+        />
+      )}
     </div>
   );
 }
