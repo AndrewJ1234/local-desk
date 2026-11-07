@@ -113,6 +113,10 @@ fn macos_build_has_no_http_crates() {
 /// Exact grants per window. Changing a capability means changing this list in review.
 const MAIN_PERMS: &[&str] = &[
     "core:default",
+    // Title-bar strip (data-tauri-drag-region): drag moves the window, double-click zooms it.
+    // Window geometry only; no data or network.
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize",
     "dialog:allow-open",
     "dialog:allow-message",
     "dialog:allow-ask",

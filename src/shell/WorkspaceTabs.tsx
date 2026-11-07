@@ -5,7 +5,7 @@ export function WorkspaceTabs(props: {
   onSelect: (ws: WorkspaceId) => void;
 }) {
   return (
-    <nav className="workspace-tabs">
+    <nav className="workspace-tabs" data-tauri-drag-region>
       {WORKSPACES.map((w) => (
         <button
           key={w.id}
