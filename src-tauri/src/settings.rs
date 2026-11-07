@@ -14,6 +14,8 @@ pub struct Settings {
     pub nudge_enabled: bool,
     /// `HH:MM`, 24-hour, local time.
     pub nudge_time: String,
+    /// Screen-time recording paused by the owner.
+    pub screen_time_paused: bool,
 }
 
 impl Default for Settings {
@@ -25,6 +27,7 @@ impl Default for Settings {
             dictation_shortcut: "Alt+Space".to_string(),
             nudge_enabled: true,
             nudge_time: "21:00".to_string(),
+            screen_time_paused: false,
         }
     }
 }
@@ -72,6 +75,7 @@ mod tests {
         assert_eq!(s.dictation_shortcut, "Alt+Space");
         assert!(s.nudge_enabled);
         assert_eq!(s.nudge_time, "21:00");
+        assert!(!s.screen_time_paused);
     }
 
     #[test]
@@ -129,6 +133,7 @@ mod tests {
             dictation_shortcut: "CmdOrCtrl+Shift+D".into(),
             nudge_enabled: false,
             nudge_time: "07:30".into(),
+            screen_time_paused: true,
         };
         save_settings(&f, &s).unwrap();
         assert_eq!(load_settings(&f), s);

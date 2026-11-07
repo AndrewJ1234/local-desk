@@ -129,7 +129,7 @@ fn seed() -> Vec<Habit> {
             "Coding",
             Direction::More,
             None,
-            &["Visual Studio Code", "Terminal", "iTerm2", "big-app · Code"],
+            &["Code", "Terminal", "iTerm2", "big-app · Code"],
         ),
     ]
 }
