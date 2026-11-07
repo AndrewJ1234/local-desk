@@ -7,7 +7,12 @@ import type { Hit } from "../lib/api";
 export type SearchMode = "files" | "text";
 
 /** The sidebar's Search panel: file names, or the text of notes and captures. */
-export function SearchPanel(props: { mode: SearchMode; onMode(m: SearchMode): void; onOpenThought(hit: Hit): void }) {
+export function SearchPanel(props: {
+  mode: SearchMode;
+  onMode(m: SearchMode): void;
+  onOpenThought(hit: Hit): void;
+  onOpenSubject(subject: string): void;
+}) {
   const [error, setError] = useState<string | null>(null);
   return (
     <div className="sidebar-panel">
@@ -30,7 +35,7 @@ export function SearchPanel(props: { mode: SearchMode; onMode(m: SearchMode): vo
         {props.mode === "files" ? (
           <FileSearch onOpen={(hit) => void openHit(hit).catch((e) => setError(String(e)))} />
         ) : (
-          <TextSearch onOpen={props.onOpenThought} />
+          <TextSearch onOpen={props.onOpenThought} onOpenSubject={props.onOpenSubject} />
         )}
       </div>
     </div>

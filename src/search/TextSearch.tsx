@@ -25,7 +25,7 @@ function Excerpt({ text }: { text: string }) {
 const when = (ms: number) => new Date(ms).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 
 /** Full-text search over notes and captures, with a date filter; `#tag` and `[[Name]]` filter by subject. */
-export function TextSearch(props: { onOpen(hit: api.Hit): void }) {
+export function TextSearch(props: { onOpen(hit: api.Hit): void; onOpenSubject(subject: string): void }) {
   const [query, setQuery] = useState("");
   const [choice, setChoice] = useState<Exclude<DateChoice, object>>("any");
   const [hits, setHits] = useState<api.Hit[]>([]);
@@ -62,6 +62,11 @@ export function TextSearch(props: { onOpen(hit: api.Hit): void }) {
         ))}
       </div>
       <Command.List>
+        {/^#[\p{L}][\p{L}\p{N}_\-/]*$/u.test(query.trim()) && (
+          <Command.Item value="open-as-timeline" onSelect={() => props.onOpenSubject(query.trim().toLowerCase())}>
+            Open {query.trim()} as timeline
+          </Command.Item>
+        )}
         {failed && <Command.Empty>Search is not available yet — the index is still being built.</Command.Empty>}
         {!failed && (query.trim() || choice !== "any") && hits.length === 0 && <Command.Empty>No matching thoughts</Command.Empty>}
         {hits.map((h) => (

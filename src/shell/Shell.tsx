@@ -35,7 +35,12 @@ import { FilePalette } from "../palette/FilePalette";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
-type SearchProps = { mode: SearchMode; onMode(m: SearchMode): void; onOpenThought(hit: Hit): void };
+type SearchProps = {
+  mode: SearchMode;
+  onMode(m: SearchMode): void;
+  onOpenThought(hit: Hit): void;
+  onOpenSubject(subject: string): void;
+};
 import { IconBar } from "./IconBar";
 import { iconBarClick, type SidebarPanel } from "./iconBarClick";
 
@@ -152,6 +157,10 @@ export function Shell() {
     onOpenThought: (h) => {
       switchTo("notes");
       openPane("notes", { kind: "editor", path: h.path, line: h.line });
+    },
+    onOpenSubject: (subject) => {
+      switchTo("notes");
+      openPane("notes", { kind: "timeline", subject });
     },
   };
   const activeRef = useRef(active);
