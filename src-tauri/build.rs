@@ -29,6 +29,8 @@ const COMMANDS: &[&str] = &[
     "model_delete",
     "set_dictation_shortcut",
     "set_nudge",
+    "dictation_start",
+    "dictation_stop",
 ];
 
 fn main() {

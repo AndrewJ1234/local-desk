@@ -20,6 +20,7 @@ pub fn run() {
         .manage(terminal::Terminals::default())
         .manage(watcher::Watchers::default())
         .manage(dictation::ModelState::default())
+        .manage(dictation::Dictation::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -95,6 +96,8 @@ pub fn run() {
             dictation::model_delete,
             dictation::set_dictation_shortcut,
             dictation::set_nudge,
+            dictation::dictation_start,
+            dictation::dictation_stop,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

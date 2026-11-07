@@ -106,3 +106,166 @@ pub fn set_nudge(state: State<AppState>, enabled: bool, time: String) -> Result<
     s.nudge_time = time;
     save_settings(&state.settings_file, &s).map_err(|e| e.to_string())
 }
+
+// ---- Dictation sessions -------------------------------------------------------------------
+
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::mpsc;
+use std::time::Duration;
+use transcribe::{Engine, FORCE_S, MARGIN_S, split_stable};
+
+const TICK: Duration = Duration::from_secs(1);
+const SILENCE_RMS: f32 = 0.01;
+const SILENCE_STOP_S: f32 = 60.0;
+const HZ: f32 = audio::WHISPER_HZ as f32;
+
+/// One session at a time. `stop` is set while a session runs; the Whisper engine is loaded once.
+#[derive(Default)]
+pub struct Dictation {
+    stop: Mutex<Option<mpsc::Sender<()>>>,
+    engine: Arc<Mutex<Option<Engine>>>,
+}
+
+pub fn check_can_start(model: Option<&Path>, running: bool) -> Result<(), &'static str> {
+    if running {
+        return Err("already-running");
+    }
+    model.map(|_| ()).ok_or("no-model")
+}
+
+#[derive(serde::Serialize, Clone)]
+struct Stopped {
+    reason: &'static str,
+    message: Option<String>,
+}
+
+/// Starts recording. Returns once the microphone is open (or with its error).
+/// Emits `dictation://partial` (text), `dictation://final` (text), `dictation://stopped`.
+#[tauri::command]
+pub fn dictation_start(app: AppHandle, st: State<Dictation>) -> Result<(), String> {
+    let mut stop = st.stop.lock().map_err(|e| e.to_string())?;
+    let model = model::ready_model(&app_data(&app)?);
+    check_can_start(model.as_deref(), stop.is_some())?;
+    let model = model.expect("checked above");
+    let (stop_tx, stop_rx) = mpsc::channel();
+    let (ready_tx, ready_rx) = mpsc::channel();
+    let engine = st.engine.clone();
+    let app2 = app.clone();
+    std::thread::spawn(move || {
+        let result = session(&app2, &model, &engine, stop_rx, ready_tx);
+        let stopped = match result {
+            Ok(reason) => Stopped { reason, message: None },
+            Err(e) => Stopped { reason: "error", message: Some(e) },
+        };
+        if let Ok(mut s) = app2.state::<Dictation>().stop.lock() {
+            *s = None;
+        }
+        let _ = app2.emit_to("main", "dictation://stopped", stopped);
+    });
+    match ready_rx.recv() {
+        Ok(Ok(())) => {
+            *stop = Some(stop_tx);
+            Ok(())
+        }
+        Ok(Err(e)) => Err(e),
+        Err(_) => Err("dictation failed to start".into()),
+    }
+}
+
+/// Stops recording; the remaining text arrives as one last `final`, then `stopped`.
+#[tauri::command]
+pub fn dictation_stop(st: State<Dictation>) -> Result<(), String> {
+    if let Some(tx) = st.stop.lock().map_err(|e| e.to_string())?.as_ref() {
+        let _ = tx.send(());
+    }
+    Ok(())
+}
+
+fn session(
+    app: &AppHandle,
+    model: &Path,
+    engine: &Mutex<Option<Engine>>,
+    stop: mpsc::Receiver<()>,
+    ready: mpsc::Sender<Result<(), String>>,
+) -> Result<&'static str, String> {
+    let mut engine = engine.lock().map_err(|e| e.to_string())?;
+    if engine.is_none() {
+        match Engine::new(model) {
+            Ok(e) => *engine = Some(e),
+            Err(e) => {
+                let _ = ready.send(Err(format!("Could not load the dictation model: {e}")));
+                return Ok("error");
+            }
+        }
+    }
+    let engine = engine.as_mut().expect("loaded above");
+    let rec = match audio::Recorder::start() {
+        Ok(r) => r,
+        Err(e) => {
+            let _ = ready.send(Err(e));
+            return Ok("error");
+        }
+    };
+    let _ = ready.send(Ok(()));
+    let emit = |ev: &str, text: &str| {
+        let _ = app.emit_to("main", ev, text);
+    };
+    let mut buf: Vec<f32> = Vec::new();
+    let mut silent_s = 0.0f32;
+    let mut heard_anything = false;
+    let mut elapsed_s = 0.0f32;
+    let reason = loop {
+        let stopped = !matches!(stop.recv_timeout(TICK), Err(mpsc::RecvTimeoutError::Timeout));
+        let chunk = rec.take();
+        let chunk_s = chunk.len() as f32 / HZ;
+        elapsed_s += chunk_s;
+        heard_anything |= chunk.iter().any(|&s| s != 0.0);
+        silent_s = if audio::rms(&chunk) < SILENCE_RMS { silent_s + chunk_s } else { 0.0 };
+        buf.extend(chunk);
+        if stopped {
+            break "user";
+        }
+        // macOS delivers pure zeros when microphone access is denied.
+        if !heard_anything && elapsed_s >= 2.0 {
+            return Err(audio::MIC_DENIED.into());
+        }
+        if silent_s >= SILENCE_STOP_S {
+            break "silence";
+        }
+        if buf.len() < HZ as usize {
+            continue;
+        }
+        let segs = engine.run(&buf)?;
+        let (stable, drop_s, partial) = split_stable(&segs, buf.len() as f32 / HZ, MARGIN_S, FORCE_S);
+        if !stable.is_empty() {
+            emit("dictation://final", &stable);
+            buf.drain(..((drop_s * HZ) as usize).min(buf.len()));
+        }
+        emit("dictation://partial", &partial);
+    };
+    drop(rec);
+    if buf.len() > (HZ * 0.3) as usize {
+        let segs = engine.run(&buf)?;
+        let all: Vec<&str> = segs.iter().map(|s| s.text.trim()).filter(|t| !t.is_empty()).collect();
+        if !all.is_empty() {
+            emit("dictation://final", &all.join(" "));
+        }
+    }
+    emit("dictation://partial", "");
+    Ok(reason)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn start_needs_a_model_and_no_running_session() {
+        let m = Path::new("/m.bin");
+        assert_eq!(check_can_start(None, false), Err("no-model"));
+        assert_eq!(check_can_start(Some(m), true), Err("already-running"));
+        assert_eq!(check_can_start(None, true), Err("already-running"));
+        assert_eq!(check_can_start(Some(m), false), Ok(()));
+    }
+}
