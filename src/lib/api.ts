@@ -63,3 +63,45 @@ export const setCaptureShortcut = (accel: string) =>
   invoke<void>("set_capture_shortcut", { accel });
 export const setLaunchAtLogin = (on: boolean) => invoke<void>("set_launch_at_login", { on });
 export const hideCapture = () => invoke<void>("hide_capture");
+
+// Note index (read-only). Paths are absolute; `excerpt` marks matches with \u0001…\u0002.
+export interface Hit {
+  path: string;
+  line: number;
+  kind: "note" | "capture";
+  date_ms: number;
+  title: string;
+  excerpt: string;
+}
+export interface SimilarHit extends Hit {
+  shared: string[];
+}
+export interface Connections {
+  links_in: Hit[];
+  similar: SimilarHit[];
+}
+export interface GraphNode {
+  id: string;
+  label: string;
+  kind: "note" | "capture" | "tag";
+  path: string | null;
+  line: number | null;
+  degree: number;
+}
+export interface GraphEdge {
+  source: string;
+  target: string;
+  kind: "link" | "tag" | "similar";
+}
+export interface Graph {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+export const searchThoughts = (query: string, fromMs?: number, toMs?: number) =>
+  invoke<Hit[]>("search_thoughts", { query, fromMs: fromMs ?? null, toMs: toMs ?? null });
+export const noteConnections = (path: string) => invoke<Connections>("note_connections", { path });
+export const thoughtGraph = () => invoke<Graph>("thought_graph");
+export const subjectTimeline = (subject: string) => invoke<Hit[]>("subject_timeline", { subject });
+/** Fires after the index finished a sync that changed something. */
+export const onIndexChanged = (cb: () => void): Promise<UnlistenFn> =>
+  listen("index://changed", () => cb());
