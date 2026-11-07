@@ -75,6 +75,7 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
           return;
         }
         id = info.id;
+        el.dataset.termId = String(info.id); // dictation sends text to this terminal
         props.api.setTitle(basename(info.cwd));
         props.api.updateParameters({ kind: "terminal", cwd: info.cwd });
         output.open(info.id, (data) => term.write(data));

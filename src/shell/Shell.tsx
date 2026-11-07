@@ -32,6 +32,7 @@ import { NotesSidebar } from "../sidebars/NotesSidebar";
 import { Today } from "../today/Today";
 import { Palette } from "../palette/Palette";
 import { FilePalette } from "../palette/FilePalette";
+import { DictationBar, DictationButton } from "../dictation/Dictation";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -316,8 +317,10 @@ export function Shell() {
         </div>
       </div>
       <footer className="statusbar">
-        ⌘K palette · ⌘P go to file · ⌘B sidebar · ⌘⇧N capture · ⌘1–5 workspaces
+        <span>⌘K palette · ⌘P go to file · ⌘B sidebar · ⌘⇧N capture · ⌥Space dictate · ⌘1–5 workspaces</span>
+        <DictationButton />
       </footer>
+      <DictationBar />
       <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <FilePalette open={fileOpen} onClose={() => setFileOpen(false)} />
     </div>
