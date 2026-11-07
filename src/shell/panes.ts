@@ -4,7 +4,8 @@ import type { WorkspaceId } from "../workspaces";
 export type PaneParams =
   | { kind: "terminal"; cwd?: string }
   | { kind: "editor"; path: string; line?: number }
-  | { kind: "graph"; focus?: string };
+  | { kind: "graph"; focus?: string }
+  | { kind: "timeline"; subject: string };
 
 const apis = new Map<WorkspaceId, DockviewApi>();
 
@@ -56,6 +57,8 @@ function paneTitle(p: PaneParams): string {
       return basename(p.path);
     case "graph":
       return "Thought map";
+    case "timeline":
+      return p.subject;
   }
 }
 

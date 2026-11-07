@@ -45,4 +45,14 @@ describe("openPane", () => {
     openPane("notes", { kind: "graph", focus: "/n/a.md" });
     expect(added).toEqual([expect.objectContaining({ component: "graph", title: "Thought map" })]);
   });
+
+  it("opens a subject timeline titled with its subject", () => {
+    const added: Array<{ title: string; component: string }> = [];
+    registerWorkspaceApi("code", {
+      panels: [],
+      addPanel: (o: { title: string; component: string }) => void added.push(o),
+    } as unknown as DockviewApi);
+    openPane("code", { kind: "timeline", subject: "#energy" });
+    expect(added).toEqual([expect.objectContaining({ component: "timeline", title: "#energy" })]);
+  });
 });
