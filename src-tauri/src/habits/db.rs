@@ -325,8 +325,14 @@ impl HabitsDb {
         let tx = self.conn.unchecked_transaction().map_err(err)?;
         tx.execute("DELETE FROM blocklist", []).map_err(err)?;
         for d in domains {
-            let d = d.trim().to_ascii_lowercase();
-            if !d.is_empty() {
+            // Same form the recorder compares against: "https://www.MyBank.com/x" → "mybank.com".
+            let d = d.trim();
+            let url = if d.contains("://") {
+                d.to_string()
+            } else {
+                format!("https://{d}")
+            };
+            if let Some(d) = crate::habits::sample::registrable_domain(&url) {
                 tx.execute("INSERT OR IGNORE INTO blocklist(domain) VALUES (?1)", [d])
                     .map_err(err)?;
             }
@@ -469,6 +475,24 @@ mod tests {
             .unwrap();
         assert_eq!(got, h);
         assert_eq!(db.habits().unwrap().last().unwrap().id, id);
+    }
+
+    #[test]
+    fn blocklist_entries_are_reduced_to_the_site_name() {
+        let (_t, db) = open();
+        db.set_blocklist(&[
+            "https://www.MyBank.com/login".into(),
+            "www.health.org".into(),
+        ])
+        .unwrap();
+        assert_eq!(db.blocklist().unwrap(), ["health.org", "mybank.com"]);
+        db.add_usage(d("2026-11-08"), "Google Chrome", Some("mybank.com"), 5)
+            .unwrap();
+        assert!(
+            db.usage(d("2026-11-08"), d("2026-11-08"))
+                .unwrap()
+                .is_empty()
+        );
     }
 
     #[test]
