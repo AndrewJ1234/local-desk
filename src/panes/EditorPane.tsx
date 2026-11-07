@@ -12,7 +12,8 @@ import {
 import { languages } from "@codemirror/language-data";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
-import { basename, setPanelDirty, type PaneParams } from "../shell/panes";
+import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
+import { linkExtensions } from "../notes/editorLinks";
 
 type EditorParams = Extract<PaneParams, { kind: "editor" }>;
 
@@ -133,6 +134,10 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               editorTheme,
               syntaxHighlighting(darkHighlight),
               language.of([]),
+              linkExtensions({
+                openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),
+                openTag: () => {}, // Task 15: opens the tag's timeline
+              }),
               keymap.of([
                 {
                   key: "Mod-s",

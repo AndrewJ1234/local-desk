@@ -690,6 +690,10 @@ body.resizing {
   font-size: 13px;
   line-height: 1.55;
 }
+.cm-wikilink { color: #5ca8ff; }
+.cm-tag { color: #d0bf69; }
+.cm-editor.mod-held .cm-wikilink,
+.cm-editor.mod-held .cm-tag { text-decoration: underline; cursor: pointer; }
 .editor-banner {
   display: flex;
   align-items: center;
