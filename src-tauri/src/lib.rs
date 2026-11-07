@@ -110,6 +110,16 @@ pub fn run() {
             dictation::set_nudge,
             dictation::dictation_start,
             dictation::dictation_stop,
+            habits::habits_list,
+            habits::habit_save,
+            habits::habit_archive,
+            habits::habit_mark,
+            habits::habits_data,
+            habits::screen_pause,
+            habits::screen_delete_day,
+            habits::blocklist_get,
+            habits::blocklist_set,
+            habits::screen_workspace,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
