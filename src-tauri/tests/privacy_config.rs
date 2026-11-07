@@ -168,6 +168,9 @@ const MAIN_PERMS: &[&str] = &[
     "allow-model-delete",
     "allow-set-dictation-shortcut",
     "allow-set-nudge",
+    // Microphone on/off for dictation; only text comes back to the window.
+    "allow-dictation-start",
+    "allow-dictation-stop",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 

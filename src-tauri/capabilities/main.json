@@ -35,6 +35,8 @@
     "allow-model-cancel",
     "allow-model-delete",
     "allow-set-dictation-shortcut",
-    "allow-set-nudge"
+    "allow-set-nudge",
+    "allow-dictation-start",
+    "allow-dictation-stop"
   ]
 }

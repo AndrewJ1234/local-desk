@@ -124,3 +124,17 @@ export const onModelDone = (cb: (ok: boolean, error: string | null) => void): Pr
   listen<{ ok: boolean; error: string | null }>("model://done", (e) => cb(e.payload.ok, e.payload.error));
 export const setDictationShortcut = (accel: string) => invoke<void>("set_dictation_shortcut", { accel });
 export const setNudge = (enabled: boolean, time: string) => invoke<void>("set_nudge", { enabled, time });
+
+// Dictation sessions. Audio stays in Rust; only text arrives here.
+export const dictationStart = () => invoke<void>("dictation_start");
+export const dictationStop = () => invoke<void>("dictation_stop");
+export const onDictationPartial = (cb: (text: string) => void): Promise<UnlistenFn> =>
+  listen<string>("dictation://partial", (e) => cb(e.payload));
+export const onDictationFinal = (cb: (text: string) => void): Promise<UnlistenFn> =>
+  listen<string>("dictation://final", (e) => cb(e.payload));
+export interface DictationStopped {
+  reason: "user" | "silence" | "error";
+  message: string | null;
+}
+export const onDictationStopped = (cb: (s: DictationStopped) => void): Promise<UnlistenFn> =>
+  listen<DictationStopped>("dictation://stopped", (e) => cb(e.payload));
