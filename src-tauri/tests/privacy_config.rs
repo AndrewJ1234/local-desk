@@ -161,6 +161,13 @@ const MAIN_PERMS: &[&str] = &[
     "allow-term-resize",
     "allow-term-kill",
     "allow-set-capture-shortcut",
+    // Dictation model: status, owner-started download/cancel, delete; dictation + nudge settings.
+    "allow-model-status",
+    "allow-model-download",
+    "allow-model-cancel",
+    "allow-model-delete",
+    "allow-set-dictation-shortcut",
+    "allow-set-nudge",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 

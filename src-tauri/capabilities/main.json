@@ -29,6 +29,12 @@
     "allow-term-write",
     "allow-term-resize",
     "allow-term-kill",
-    "allow-set-capture-shortcut"
+    "allow-set-capture-shortcut",
+    "allow-model-status",
+    "allow-model-download",
+    "allow-model-cancel",
+    "allow-model-delete",
+    "allow-set-dictation-shortcut",
+    "allow-set-nudge"
   ]
 }

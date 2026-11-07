@@ -4,6 +4,9 @@ export interface Settings {
   project_dir: string | null;
   capture_shortcut: string;
   launch_at_login: boolean;
+  dictation_shortcut: string;
+  nudge_enabled: boolean;
+  nudge_time: string;
 }
 export interface Entry {
   name: string;
@@ -105,3 +108,19 @@ export const subjectTimeline = (subject: string) => invoke<Hit[]>("subject_timel
 /** Fires after the index finished a sync that changed something. */
 export const onIndexChanged = (cb: () => void): Promise<UnlistenFn> =>
   listen("index://changed", () => cb());
+
+// Dictation model (on-device Whisper). The download is the app's only network call, run in Rust.
+export type ModelStatus =
+  | { state: "missing" }
+  | { state: "ready" }
+  | { state: "downloading"; done: number; total: number };
+export const modelStatus = () => invoke<ModelStatus>("model_status");
+export const modelDownload = () => invoke<void>("model_download");
+export const modelCancel = () => invoke<void>("model_cancel");
+export const modelDelete = () => invoke<void>("model_delete");
+export const onModelProgress = (cb: (done: number, total: number) => void): Promise<UnlistenFn> =>
+  listen<[number, number]>("model://progress", (e) => cb(e.payload[0], e.payload[1]));
+export const onModelDone = (cb: (ok: boolean, error: string | null) => void): Promise<UnlistenFn> =>
+  listen<{ ok: boolean; error: string | null }>("model://done", (e) => cb(e.payload.ok, e.payload.error));
+export const setDictationShortcut = (accel: string) => invoke<void>("set_dictation_shortcut", { accel });
+export const setNudge = (enabled: boolean, time: string) => invoke<void>("set_nudge", { enabled, time });
