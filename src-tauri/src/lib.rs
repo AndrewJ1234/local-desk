@@ -73,6 +73,8 @@ pub fn run() {
             notes::write_text,
             notes::create_note,
             search::list_files,
+            index::commands::search_thoughts,
+            index::commands::note_connections,
             daily::capture,
             daily::today_captures,
             daily::today_path,

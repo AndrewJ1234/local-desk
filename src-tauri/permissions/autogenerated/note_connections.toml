@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-note-connections"
+description = "Enables the note_connections command without any pre-configured scope."
+commands.allow = ["note_connections"]
+
+[[permission]]
+identifier = "deny-note-connections"
+description = "Denies the note_connections command without any pre-configured scope."
+commands.deny = ["note_connections"]

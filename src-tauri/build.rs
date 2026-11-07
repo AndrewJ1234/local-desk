@@ -9,6 +9,8 @@ const COMMANDS: &[&str] = &[
     "write_text",
     "create_note",
     "list_files",
+    "search_thoughts",
+    "note_connections",
     "capture",
     "today_captures",
     "today_path",
