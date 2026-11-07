@@ -1,4 +1,5 @@
 //! The note index: notes → thoughts → SQLite, kept in sync with the notes folder.
+pub mod commands;
 pub mod db;
 pub mod parse;
 pub mod query;
