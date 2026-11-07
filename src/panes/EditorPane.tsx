@@ -252,7 +252,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
       <Connections
         path={path}
         onOpen={(h) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: h.path, line: h.line })}
-        onShowMap={() => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "graph", focus: path })}
+        onShowMap={() => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "graph", focus: path }, "right")}
       />
     </div>
   );
