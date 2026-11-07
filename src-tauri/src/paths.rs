@@ -11,6 +11,8 @@ pub enum PathError {
     Forbidden(String),
     #[error("io error: {0}")]
     Io(String),
+    #[error("not found")]
+    NotFound,
 }
 
 impl From<io::Error> for PathError {

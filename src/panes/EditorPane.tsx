@@ -117,7 +117,11 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
 
     void (async () => {
       try {
-        const text = await api.readText(path);
+        // A missing file (today's page before the first capture) opens empty; ⌘S creates it.
+        const text = await api.readText(path).catch((e: unknown) => {
+          if (e === "NotFound") return "";
+          throw e;
+        });
         if (disposed) return;
         lastSaved.current = text;
         const language = new Compartment();
