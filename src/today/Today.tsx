@@ -120,7 +120,7 @@ export function Today() {
             </div>
             {switcher}
           </header>
-          <CaptureInput onSaved={refresh} autoFocus />
+          <CaptureInput onSaved={refresh} autoFocus voice />
 
           <h2 className="group-title">
             Captured today <span className="label-count">· {captures.length}</span>
@@ -166,7 +166,7 @@ export function Today() {
         </h1>
         {switcher}
       </header>
-      <CaptureInput onSaved={refresh} autoFocus />
+      <CaptureInput onSaved={refresh} autoFocus voice />
       <div className="today-panels">
         <section className="panel">
           <h2>Captured today</h2>

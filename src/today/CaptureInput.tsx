@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
 import { Icon } from "../shell/Icon";
+import { startDictation } from "../dictation/Dictation";
 
 export function CaptureInput(props: {
   onSaved?: () => void;
   onCancel?: () => void;
   autoFocus?: boolean;
   placeholder?: string;
+  /** Show the dictation button (main window only; the capture window has no microphone access). */
+  voice?: boolean;
 }) {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -56,9 +59,20 @@ export function CaptureInput(props: {
           }}
         />
         <kbd className="capture-hint" title="Enter saves · Shift+Enter adds a line">⏎</kbd>
-        <button className="capture-voice" disabled aria-label="Voice capture" title="Voice journaling comes in step 3">
-          <Icon name="mic" />
-        </button>
+        {props.voice && (
+          <button
+            className="capture-voice"
+            aria-label="Dictate"
+            title="Dictate (⌥Space)"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              ref.current?.focus();
+              void startDictation();
+            }}
+          >
+            <Icon name="mic" />
+          </button>
+        )}
       </div>
       {error && <div className="capture-error">{error}</div>}
     </div>
