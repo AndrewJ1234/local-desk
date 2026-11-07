@@ -19,7 +19,7 @@ import {
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { basename, confirmClose, isPanelDirty, registerWorkspaceApi, splitPane } from "./panes";
+import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, splitPane } from "./panes";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { Placeholder } from "./Placeholder";
@@ -30,7 +30,10 @@ import { NotesSidebar } from "../sidebars/NotesSidebar";
 import { Today } from "../today/Today";
 import { Palette } from "../palette/Palette";
 import { FilePalette } from "../palette/FilePalette";
-import { SearchPanel } from "../search/SearchPanel";
+import { SearchPanel, type SearchMode } from "../search/SearchPanel";
+import type { Hit } from "../lib/api";
+
+type SearchProps = { mode: SearchMode; onMode(m: SearchMode): void; onOpenThought(hit: Hit): void };
 import { IconBar } from "./IconBar";
 import { iconBarClick, type SidebarPanel } from "./iconBarClick";
 
@@ -116,8 +119,8 @@ function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
     />;
 }
 
-function Sidebar({ ws, panel }: { ws: WorkspaceId; panel?: SidebarPanel }) {
-  if (panel === "search") return <SearchPanel />;
+function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel; search: SearchProps }) {
+  if (panel === "search") return <SearchPanel {...search} />;
   switch (ws) {
     case "code":
       return <CodeSidebar />;
@@ -140,6 +143,15 @@ export function Shell() {
     code: "files",
     notes: "files",
   });
+  const [searchMode, setSearchMode] = useState<SearchMode>("files");
+  const searchProps: SearchProps = {
+    mode: searchMode,
+    onMode: setSearchMode,
+    onOpenThought: (h) => {
+      switchTo("notes");
+      openPane("notes", { kind: "editor", path: h.path, line: h.line });
+    },
+  };
   const activeRef = useRef(active);
   activeRef.current = active;
 
@@ -157,6 +169,14 @@ export function Shell() {
   };
 
   const toggleSidebar = () => setSidebarOpen(activeRef.current, (open) => !open);
+
+  // ⌘⇧F: Notes workspace, sidebar open on Search, in Text mode.
+  const searchNotes = () => {
+    switchTo("notes");
+    setPanels((prev) => ({ ...prev, notes: "search" }));
+    setSidebarOpen("notes", () => true);
+    setSearchMode("text");
+  };
 
   // Drag the sidebar's right edge to resize; dragging it nearly shut closes it (⌘B reopens).
   const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -195,6 +215,7 @@ export function Shell() {
       activeWorkspace: () => activeRef.current,
       toggleSidebar,
       openFilePalette: () => setFileOpen(true),
+      searchNotes,
       split: (direction) => {
         const ws = activeRef.current;
         if (ws === "code" || ws === "notes") splitPane(ws, direction);
@@ -218,6 +239,9 @@ export function Shell() {
       } else if (e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen(true);
+      } else if (e.key.toLowerCase() === "f" && e.shiftKey) {
+        e.preventDefault();
+        searchNotes();
       } else if (e.key.toLowerCase() === "p") {
         e.preventDefault();
         setFileOpen(true);
@@ -246,7 +270,7 @@ export function Shell() {
         {showsSidebar && (
           <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
             <div className="sidebar-content">
-              <Sidebar ws={active} panel={panel} />
+              <Sidebar ws={active} panel={panel} search={searchProps} />
             </div>
             <div
               className="sidebar-resizer"
