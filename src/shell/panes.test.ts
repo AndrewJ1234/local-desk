@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmClose, isPanelDirty, registerWorkspaceApi, setPanelDirty, workspaceOf } from "./panes";
+import { confirmClose, isPanelDirty, openPane, registerWorkspaceApi, setPanelDirty, workspaceOf } from "./panes";
 import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -32,5 +32,17 @@ describe("workspaceOf", () => {
     expect(workspaceOf("editor-2")).toBe("notes");
     expect(workspaceOf("editor-1")).toBe("code");
     expect(workspaceOf("nope")).toBeUndefined();
+  });
+});
+
+describe("openPane", () => {
+  it("opens a thought map with its title", () => {
+    const added: Array<{ title: string; component: string }> = [];
+    registerWorkspaceApi("notes", {
+      panels: [],
+      addPanel: (o: { title: string; component: string }) => void added.push(o),
+    } as unknown as DockviewApi);
+    openPane("notes", { kind: "graph", focus: "/n/a.md" });
+    expect(added).toEqual([expect.objectContaining({ component: "graph", title: "Thought map" })]);
   });
 });

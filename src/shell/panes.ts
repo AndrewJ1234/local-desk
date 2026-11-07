@@ -3,7 +3,8 @@ import type { WorkspaceId } from "../workspaces";
 
 export type PaneParams =
   | { kind: "terminal"; cwd?: string }
-  | { kind: "editor"; path: string; line?: number };
+  | { kind: "editor"; path: string; line?: number }
+  | { kind: "graph"; focus?: string };
 
 const apis = new Map<WorkspaceId, DockviewApi>();
 
@@ -47,6 +48,17 @@ export async function confirmClose(
 
 let seq = 0;
 
+function paneTitle(p: PaneParams): string {
+  switch (p.kind) {
+    case "terminal":
+      return "Terminal";
+    case "editor":
+      return basename(p.path);
+    case "graph":
+      return "Thought map";
+  }
+}
+
 export function openPane(ws: WorkspaceId, params: PaneParams): void {
   const api = apis.get(ws);
   if (!api) return;
@@ -64,7 +76,7 @@ export function openPane(ws: WorkspaceId, params: PaneParams): void {
   api.addPanel({
     id: `${params.kind}-${Date.now()}-${seq++}`,
     component: params.kind,
-    title: params.kind === "terminal" ? "Terminal" : basename(params.path),
+    title: paneTitle(params),
     params,
   });
 }
