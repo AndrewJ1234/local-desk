@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screen-pause"
+description = "Enables the screen_pause command without any pre-configured scope."
+commands.allow = ["screen_pause"]
+
+[[permission]]
+identifier = "deny-screen-pause"
+description = "Denies the screen_pause command without any pre-configured scope."
+commands.deny = ["screen_pause"]
