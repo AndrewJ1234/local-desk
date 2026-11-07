@@ -55,4 +55,16 @@ describe("openPane", () => {
     openPane("code", { kind: "timeline", subject: "#energy" });
     expect(added).toEqual([expect.objectContaining({ component: "timeline", title: "#energy" })]);
   });
+
+  it("opens beside the active pane when given a position", () => {
+    const added: Array<{ position?: unknown }> = [];
+    registerWorkspaceApi("notes", {
+      panels: [],
+      addPanel: (o: { position?: unknown }) => void added.push(o),
+    } as unknown as DockviewApi);
+    openPane("notes", { kind: "terminal" }, "right");
+    openPane("notes", { kind: "terminal" });
+    expect(added[0].position).toEqual({ direction: "right" });
+    expect(added[1].position).toBeUndefined();
+  });
 });

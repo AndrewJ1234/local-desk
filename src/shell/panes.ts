@@ -62,7 +62,8 @@ function paneTitle(p: PaneParams): string {
   }
 }
 
-export function openPane(ws: WorkspaceId, params: PaneParams): void {
+/** Opens a pane in `ws`; with `position`, beside the active pane (split screen). */
+export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): void {
   const api = apis.get(ws);
   if (!api) return;
   if (params.kind === "editor") {
@@ -81,17 +82,6 @@ export function openPane(ws: WorkspaceId, params: PaneParams): void {
     component: params.kind,
     title: paneTitle(params),
     params,
-  });
-}
-
-export function splitPane(ws: WorkspaceId, direction: "right" | "below"): void {
-  const api = apis.get(ws);
-  if (!api) return;
-  api.addPanel({
-    id: `terminal-${Date.now()}-${seq++}`,
-    component: "terminal",
-    title: "Terminal",
-    params: { kind: "terminal" } satisfies PaneParams,
-    position: { direction },
+    ...(position && { position: { direction: position } }),
   });
 }

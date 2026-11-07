@@ -19,7 +19,7 @@ import {
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, splitPane } from "./panes";
+import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi } from "./panes";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { Placeholder } from "./Placeholder";
@@ -229,7 +229,9 @@ export function Shell() {
       searchNotes,
       split: (direction) => {
         const ws = activeRef.current;
-        if (ws === "code" || ws === "notes") splitPane(ws, direction);
+        const target = ws === "code" || ws === "notes" ? ws : "notes";
+        switchTo(target);
+        openPane(target, { kind: "terminal" }, direction);
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
