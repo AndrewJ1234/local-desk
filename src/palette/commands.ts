@@ -191,6 +191,14 @@ export const COMMANDS: Command[] = [
       window.dispatchEvent(new Event("big-app://habit-new"));
     },
   },
+  {
+    id: "money-log",
+    label: "Log a purchase",
+    run: () => {
+      shell.switchWorkspace("finance");
+      window.dispatchEvent(new Event("big-app://money-log"));
+    },
+  },
   { id: "screen-pause", label: "Pause screen time", run: () => screenTime(() => api.screenPause(true), "Screen time paused.") },
   { id: "screen-resume", label: "Resume screen time", run: () => screenTime(() => api.screenPause(false), "Screen time on.") },
   {

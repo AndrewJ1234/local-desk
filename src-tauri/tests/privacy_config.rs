@@ -67,14 +67,23 @@ fn capabilities_grant_no_network() {
 }
 
 /// The one network call in the app is the owner-started model download (vision §6 exception).
-/// Only `ureq` may be in the build, and only `src/dictation/model.rs` may use it.
+/// Only `ureq` may be in the build, and only these files may use it, each with its own hosts:
+/// the owner-started Whisper download, and stock prices by ticker (vision §6.2 markets).
+/// `Some(prefix)`: every `https://` in the file must start with it. The model download follows
+/// CDN redirects, so its hosts are checked by `host_allowed` and that module's own tests.
 const ALLOWED_HTTP: &[&str] = &["ureq"];
-const HTTP_MODULE: &str = "src/dictation/model.rs";
+const HTTP_MODULES: &[(&str, Option<&str>)] = &[
+    ("src/dictation/model.rs", None),
+    (
+        "src/markets/prices.rs",
+        Some("https://query1.finance.yahoo.com/v8/finance/chart/"),
+    ),
+];
 
 /// Cargo.lock lists crates for every platform (tauri pulls reqwest only for Windows/Android),
 /// so check the dependency graph resolved for the macOS targets this app ships on.
 #[test]
-fn macos_build_http_crates_only_in_model_module() {
+fn macos_build_http_only_in_model_and_price_modules() {
     for target in ["aarch64-apple-darwin", "x86_64-apple-darwin"] {
         let out = std::process::Command::new(env!("CARGO"))
             .args([
@@ -120,10 +129,23 @@ fn macos_build_http_crates_only_in_model_module() {
             if path.is_dir() {
                 stack.push(path);
             } else if path.extension().is_some_and(|e| e == "rs") {
-                let rel = path.strip_prefix(ROOT).unwrap().to_string_lossy().replace('\\', "/");
-                if rel != HTTP_MODULE {
-                    let src = fs::read_to_string(&path).unwrap();
-                    assert!(!src.contains("ureq"), "{rel} uses the HTTP client");
+                let rel = path
+                    .strip_prefix(ROOT)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
+                let src = fs::read_to_string(&path).unwrap();
+                match HTTP_MODULES.iter().find(|(m, _)| *m == rel) {
+                    None => assert!(!src.contains("ureq"), "{rel} uses the HTTP client"),
+                    Some((_, None)) => {}
+                    Some((_, Some(prefix))) => {
+                        for (i, _) in src.match_indices("https://") {
+                            assert!(
+                                src[i..].starts_with(prefix),
+                                "{rel} names a URL outside {prefix}"
+                            );
+                        }
+                    }
                 }
             }
         }
@@ -182,6 +204,17 @@ const MAIN_PERMS: &[&str] = &[
     "allow-blocklist-get",
     "allow-blocklist-set",
     "allow-screen-workspace",
+    // Finance: purchases, account names, budget. Local SQLite only.
+    "allow-money-data",
+    "allow-money-add",
+    "allow-money-delete",
+    "allow-money-accounts-set",
+    "allow-money-budget-set",
+    // Investing: trades in money.sqlite; refresh fetches prices in Rust by ticker only.
+    "allow-invest-data",
+    "allow-invest-add",
+    "allow-invest-delete",
+    "allow-invest-refresh",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 

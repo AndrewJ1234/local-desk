@@ -47,6 +47,15 @@
     "allow-screen-delete-day",
     "allow-blocklist-get",
     "allow-blocklist-set",
-    "allow-screen-workspace"
+    "allow-screen-workspace",
+    "allow-money-data",
+    "allow-money-add",
+    "allow-money-delete",
+    "allow-money-accounts-set",
+    "allow-money-budget-set",
+    "allow-invest-data",
+    "allow-invest-add",
+    "allow-invest-delete",
+    "allow-invest-refresh"
   ]
 }
