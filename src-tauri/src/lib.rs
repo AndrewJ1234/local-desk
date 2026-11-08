@@ -1,7 +1,9 @@
 pub mod capture_window;
 pub mod daily;
+pub mod dictation;
 pub mod index;
 pub mod notes;
+pub mod nudge;
 pub mod paths;
 pub mod search;
 pub mod settings;
@@ -18,6 +20,8 @@ pub fn run() {
     let app = tauri::Builder::default()
         .manage(terminal::Terminals::default())
         .manage(watcher::Watchers::default())
+        .manage(dictation::ModelState::default())
+        .manage(dictation::Dictation::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -54,6 +58,7 @@ pub fn run() {
             }
             capture_window::init_shortcut(app.handle(), &shortcut);
             tray::build(app.handle(), launch_at_login)?;
+            nudge::start(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -87,6 +92,14 @@ pub fn run() {
             capture_window::hide_capture,
             capture_window::set_capture_shortcut,
             capture_window::set_launch_at_login,
+            dictation::model_status,
+            dictation::model_download,
+            dictation::model_cancel,
+            dictation::model_delete,
+            dictation::set_dictation_shortcut,
+            dictation::set_nudge,
+            dictation::dictation_start,
+            dictation::dictation_stop,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

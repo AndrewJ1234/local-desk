@@ -9,6 +9,11 @@ pub struct Settings {
     pub project_dir: Option<PathBuf>,
     pub capture_shortcut: String,
     pub launch_at_login: bool,
+    /// In-app (not global) shortcut, e.g. `Alt+Space`.
+    pub dictation_shortcut: String,
+    pub nudge_enabled: bool,
+    /// `HH:MM`, 24-hour, local time.
+    pub nudge_time: String,
 }
 
 impl Default for Settings {
@@ -17,6 +22,9 @@ impl Default for Settings {
             project_dir: None,
             capture_shortcut: "CmdOrCtrl+Shift+N".to_string(),
             launch_at_login: false,
+            dictation_shortcut: "Alt+Space".to_string(),
+            nudge_enabled: true,
+            nudge_time: "21:00".to_string(),
         }
     }
 }
@@ -31,6 +39,16 @@ pub fn load_settings(file: &Path) -> Settings {
         s.project_dir = None;
     }
     s
+}
+
+/// `"21:00"` → `(21, 0)`. Exactly two-digit hour 00–23 and minute 00–59.
+pub fn parse_nudge_time(t: &str) -> Option<(u32, u32)> {
+    let (h, m) = t.split_once(':')?;
+    if h.len() != 2 || m.len() != 2 {
+        return None;
+    }
+    let (h, m): (u32, u32) = (h.parse().ok()?, m.parse().ok()?);
+    (h < 24 && m < 60).then_some((h, m))
 }
 
 pub fn save_settings(file: &Path, s: &Settings) -> io::Result<()> {
@@ -51,6 +69,20 @@ mod tests {
         let s = load_settings(&t.path().join("settings.json"));
         assert_eq!(s, Settings::default());
         assert_eq!(s.capture_shortcut, "CmdOrCtrl+Shift+N");
+        assert_eq!(s.dictation_shortcut, "Alt+Space");
+        assert!(s.nudge_enabled);
+        assert_eq!(s.nudge_time, "21:00");
+    }
+
+    #[test]
+    fn nudge_time_parsing() {
+        assert_eq!(parse_nudge_time("21:00"), Some((21, 0)));
+        assert_eq!(parse_nudge_time("00:59"), Some((0, 59)));
+        assert_eq!(parse_nudge_time("24:00"), None);
+        assert_eq!(parse_nudge_time("12:60"), None);
+        assert_eq!(parse_nudge_time("9pm"), None);
+        assert_eq!(parse_nudge_time("9:00"), None);
+        assert_eq!(parse_nudge_time(""), None);
     }
 
     #[test]
@@ -81,6 +113,7 @@ mod tests {
         let s = load_settings(&f);
         assert!(s.launch_at_login);
         assert_eq!(s.capture_shortcut, "CmdOrCtrl+Shift+N");
+        assert_eq!(s.nudge_time, "21:00");
     }
 
     #[test]
@@ -93,6 +126,9 @@ mod tests {
             project_dir: Some(proj),
             capture_shortcut: "Alt+X".into(),
             launch_at_login: true,
+            dictation_shortcut: "CmdOrCtrl+Shift+D".into(),
+            nudge_enabled: false,
+            nudge_time: "07:30".into(),
         };
         save_settings(&f, &s).unwrap();
         assert_eq!(load_settings(&f), s);

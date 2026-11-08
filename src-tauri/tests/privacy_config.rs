@@ -66,10 +66,15 @@ fn capabilities_grant_no_network() {
     }
 }
 
+/// The one network call in the app is the owner-started model download (vision §6 exception).
+/// Only `ureq` may be in the build, and only `src/dictation/model.rs` may use it.
+const ALLOWED_HTTP: &[&str] = &["ureq"];
+const HTTP_MODULE: &str = "src/dictation/model.rs";
+
 /// Cargo.lock lists crates for every platform (tauri pulls reqwest only for Windows/Android),
 /// so check the dependency graph resolved for the macOS targets this app ships on.
 #[test]
-fn macos_build_has_no_http_crates() {
+fn macos_build_http_crates_only_in_model_module() {
     for target in ["aarch64-apple-darwin", "x86_64-apple-darwin"] {
         let out = std::process::Command::new(env!("CARGO"))
             .args([
@@ -103,9 +108,24 @@ fn macos_build_has_no_http_crates() {
         for node in meta["resolve"]["nodes"].as_array().unwrap() {
             let name = name_of(node["id"].as_str().unwrap());
             assert!(
-                !HTTP_CRATES.contains(&name.as_str()),
+                !HTTP_CRATES.contains(&name.as_str()) || ALLOWED_HTTP.contains(&name.as_str()),
                 "{target}: build depends on {name}"
             );
+        }
+    }
+    let mut stack = vec![Path::new(ROOT).join("src")];
+    while let Some(dir) = stack.pop() {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                stack.push(path);
+            } else if path.extension().is_some_and(|e| e == "rs") {
+                let rel = path.strip_prefix(ROOT).unwrap().to_string_lossy().replace('\\', "/");
+                if rel != HTTP_MODULE {
+                    let src = fs::read_to_string(&path).unwrap();
+                    assert!(!src.contains("ureq"), "{rel} uses the HTTP client");
+                }
+            }
         }
     }
 }
@@ -141,6 +161,16 @@ const MAIN_PERMS: &[&str] = &[
     "allow-term-resize",
     "allow-term-kill",
     "allow-set-capture-shortcut",
+    // Dictation model: status, owner-started download/cancel, delete; dictation + nudge settings.
+    "allow-model-status",
+    "allow-model-download",
+    "allow-model-cancel",
+    "allow-model-delete",
+    "allow-set-dictation-shortcut",
+    "allow-set-nudge",
+    // Microphone on/off for dictation; only text comes back to the window.
+    "allow-dictation-start",
+    "allow-dictation-stop",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
@@ -224,5 +254,16 @@ fn every_registered_command_needs_a_permission() {
             build.contains(&format!("\"{name}\"")),
             "{name} is registered but missing from build.rs COMMANDS"
         );
+    }
+}
+
+/// Audio stays in memory: the capture and transcription modules never write files.
+#[test]
+fn audio_modules_do_not_touch_disk() {
+    for f in ["src/dictation/audio.rs", "src/dictation/transcribe.rs"] {
+        let src = read(f);
+        for banned in ["std::fs", "fs::", "File::", "OpenOptions"] {
+            assert!(!src.contains(banned), "{f} uses {banned}");
+        }
     }
 }

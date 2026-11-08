@@ -3,6 +3,7 @@ import { shell } from "../shell/actions";
 import { openProjectFolder } from "../shell/actions";
 import { openPane } from "../shell/panes";
 import { resolveLink } from "../notes/links";
+import { downloadModel, startDictation } from "../dictation/Dictation";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -31,6 +32,34 @@ async function openNoteBeside(name: string): Promise<void> {
 async function openFolder(): Promise<void> {
   try {
     await openProjectFolder();
+  } catch (e) {
+    window.alert(String(e));
+  }
+}
+
+async function changeDictationShortcut(accel: string): Promise<void> {
+  try {
+    await api.setDictationShortcut(accel);
+    window.dispatchEvent(new Event("big-app://settings-changed"));
+  } catch (e) {
+    window.alert(String(e));
+  }
+}
+
+async function setNudge(enabled: boolean, time?: string): Promise<void> {
+  try {
+    const s = await api.getSettings();
+    await api.setNudge(enabled, time ?? s.nudge_time);
+    window.alert(enabled ? `Journal nudge on, daily at ${time ?? s.nudge_time}.` : "Journal nudge off.");
+  } catch (e) {
+    window.alert(String(e));
+  }
+}
+
+async function deleteModel(): Promise<void> {
+  try {
+    await api.modelDelete();
+    window.alert("Dictation model deleted.");
   } catch (e) {
     window.alert(String(e));
   }
@@ -121,4 +150,27 @@ export const COMMANDS: Command[] = [
       submit: changeCaptureShortcut,
     },
   },
+  { id: "start-dictation", label: "Start dictation", run: () => startDictation({ fromPalette: true }) },
+  { id: "download-model", label: "Download dictation model…", run: downloadModel },
+  { id: "delete-model", label: "Delete dictation model", run: deleteModel },
+  {
+    id: "dictation-shortcut",
+    label: "Change dictation shortcut…",
+    input: {
+      placeholder: "Dictation shortcut inside big-app, e.g. Alt+Space",
+      initial: async () => (await api.getSettings()).dictation_shortcut,
+      submit: changeDictationShortcut,
+    },
+  },
+  {
+    id: "nudge-time",
+    label: "Set journal nudge time…",
+    input: {
+      placeholder: "Daily journal nudge, 24-hour HH:MM, e.g. 21:00",
+      initial: async () => (await api.getSettings()).nudge_time,
+      submit: (t) => setNudge(true, t),
+    },
+  },
+  { id: "nudge-off", label: "Turn journal nudge off", run: () => setNudge(false) },
+  { id: "nudge-on", label: "Turn journal nudge on", run: () => setNudge(true) },
 ];

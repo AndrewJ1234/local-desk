@@ -8,7 +8,6 @@ import { Icon } from "../shell/Icon";
 import { loadTodayView, saveTodayView, type TodayView } from "../shell/layoutStore";
 
 const LATER = [
-  { name: "Journal", short: "Journal", icon: "mic", when: "Step 3" },
   { name: "Budget", short: "Budget", icon: "budget", when: "Step 4" },
   { name: "Where your time went", short: "Time", icon: "time", when: "Later" },
 ] as const;
@@ -120,7 +119,7 @@ export function Today() {
             </div>
             {switcher}
           </header>
-          <CaptureInput onSaved={refresh} autoFocus />
+          <CaptureInput onSaved={refresh} autoFocus voice />
 
           <h2 className="group-title">
             Captured today <span className="label-count">· {captures.length}</span>
@@ -140,7 +139,7 @@ export function Today() {
           <ul className="group later-list">
             {LATER.map((l) => (
               <li key={l.name}>
-                <span className={`later-icon ${l.icon}`}>
+                <span className="later-icon">
                   <Icon name={l.icon} size={13} />
                 </span>
                 {l.name}
@@ -166,7 +165,7 @@ export function Today() {
         </h1>
         {switcher}
       </header>
-      <CaptureInput onSaved={refresh} autoFocus />
+      <CaptureInput onSaved={refresh} autoFocus voice />
       <div className="today-panels">
         <section className="panel">
           <h2>Captured today</h2>
