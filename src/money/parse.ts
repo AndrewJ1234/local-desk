@@ -17,11 +17,11 @@ const FILLER = new Set(["i", "spent", "paid", "bought", "for", "on", "at", "with
 const PRICE =
   /\$\s?(\d[\d,]*)(?:\.(\d{1,2}))?|\b(\d[\d,]*)(?:\.(\d{1,2}))?\s*(?:dollars?|bucks)(?:\s+(?:and\s+)?(\d{1,2})\s*cents?)?|\b(\d+)\.(\d{2})\b/i;
 // Split at . ; , new line and " and ", but not inside 4.50, 1,250 or "and 50 cents".
-const SPLIT = /\s*(?:[.;,\n](?!\d)|\band\b(?!\s*\d{1,2}\s*cents?))\s*/i;
+export const SPLIT = /\s*(?:[.;,\n](?!\d)|\band\b(?!\s*\d{1,2}\s*cents?))\s*/i;
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
-function takeDay(s: string, today: Date): [string, string] {
+export function takeDay(s: string, today: Date): [string, string] {
   const back = (n: number) => iso(new Date(today.getFullYear(), today.getMonth(), today.getDate() - n));
   const md = (m: number, d: number): string | null => {
     let date = new Date(today.getFullYear(), m, d);
@@ -62,7 +62,7 @@ function takePrice(s: string): [number, string] {
   return bare ? [dollars(bare[0]), s.replace(bare[0], " ")] : [0, s];
 }
 
-function takeAccount(s: string, accounts: string[]): [string, string] {
+export function takeAccount(s: string, accounts: string[]): [string, string] {
   const byLength = [...accounts].sort((a, b) => b.length - a.length);
   const firstWords = byLength.map((a) => [a, a.split(/\s+/)[0]] as const).filter(([, w]) => w.length >= 3);
   for (const [name, words] of [...byLength.map((a) => [a, a] as const), ...firstWords]) {
