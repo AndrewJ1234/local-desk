@@ -174,3 +174,29 @@ export const screenDeleteDay = (day: string) => invoke<void>("screen_delete_day"
 export const blocklistGet = () => invoke<string[]>("blocklist_get");
 export const blocklistSet = (domains: string[]) => invoke<void>("blocklist_set", { domains });
 export const screenWorkspace = (label: string) => invoke<void>("screen_workspace", { label });
+
+// Finance (step 5, part 1). Purchases stay in money.sqlite on this Mac.
+export interface MoneyEntry {
+  id: number;
+  day: string;
+  time: string;
+  item: string;
+  cents: number;
+  account: string;
+}
+export interface NewMoneyEntry {
+  day: string;
+  item: string;
+  cents: number;
+  account: string;
+}
+export interface MoneyData {
+  entries: MoneyEntry[];
+  accounts: string[];
+  budget_cents: number | null;
+}
+export const moneyData = (from: string, to: string) => invoke<MoneyData>("money_data", { from, to });
+export const moneyAdd = (entries: NewMoneyEntry[]) => invoke<void>("money_add", { entries });
+export const moneyDelete = (id: number) => invoke<void>("money_delete", { id });
+export const moneyAccountsSet = (names: string[]) => invoke<void>("money_accounts_set", { names });
+export const moneyBudgetSet = (cents: number | null) => invoke<void>("money_budget_set", { cents });
