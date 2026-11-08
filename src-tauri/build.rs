@@ -41,6 +41,11 @@ const COMMANDS: &[&str] = &[
     "blocklist_get",
     "blocklist_set",
     "screen_workspace",
+    "money_data",
+    "money_add",
+    "money_delete",
+    "money_accounts_set",
+    "money_budget_set",
 ];
 
 fn main() {

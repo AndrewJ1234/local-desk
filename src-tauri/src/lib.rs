@@ -3,6 +3,7 @@ pub mod daily;
 pub mod dictation;
 pub mod habits;
 pub mod index;
+pub mod money;
 pub mod notes;
 pub mod nudge;
 pub mod paths;
@@ -69,6 +70,13 @@ pub fn run() {
                 db: std::sync::Mutex::new(habits_db),
             });
             habits::recorder::start(app.handle().clone());
+            let money_db = money::db::MoneyDb::open(&paths::data_dir().join("money.sqlite"));
+            if let Err(e) = &money_db {
+                eprintln!("finance unavailable: {e}");
+            }
+            app.manage(money::MoneyState {
+                db: std::sync::Mutex::new(money_db),
+            });
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -120,6 +128,11 @@ pub fn run() {
             habits::blocklist_get,
             habits::blocklist_set,
             habits::screen_workspace,
+            money::money_data,
+            money::money_add,
+            money::money_delete,
+            money::money_accounts_set,
+            money::money_budget_set,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
