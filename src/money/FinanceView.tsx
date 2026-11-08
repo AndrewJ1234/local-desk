@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { MoneyView } from "./MoneyView";
 import { InvestView } from "./InvestView";
+import { on } from "../lib/events";
 
 type Tab = "spending" | "investing";
 
@@ -9,9 +10,7 @@ export function FinanceView() {
   const [tab, setTab] = useState<Tab>("spending");
 
   useEffect(() => {
-    const onLog = () => setTab("spending");
-    window.addEventListener("big-app://money-log", onLog);
-    return () => window.removeEventListener("big-app://money-log", onLog);
+    return on("money-log", () => setTab("spending"));
   }, []);
 
   return (
