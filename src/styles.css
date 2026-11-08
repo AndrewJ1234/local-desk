@@ -1099,3 +1099,24 @@ body.resizing {
 .money-delete { padding: 0; border: 0; background: none; color: var(--faint); font-size: 12px; visibility: hidden; }
 .money-row:hover .money-delete, .money-delete:focus-visible { visibility: visible; }
 .money-delete:hover { color: var(--danger-text); }
+
+/* Investing (step 5, part 2): the approved prototype on the Habits column and cards. */
+.finance-tabs { align-self: flex-start; display: inline-flex; margin-bottom: 20px; }
+.invest-gain { margin: 0 4px 28px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.invest-gain span { color: var(--muted); }
+.up { color: var(--accent); }
+.needs { color: var(--danger-text); }
+.invest-list li.invest-stock { display: block; min-height: 0; }
+.invest-row { display: flex; align-items: center; gap: 16px; width: 100%; min-height: 60px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; }
+.invest-chev { width: 10px; color: var(--faint); transition: transform 0.15s; }
+.invest-stock.open .invest-chev { transform: rotate(90deg); }
+.invest-ticker { flex: 1; font-weight: 600; }
+.invest-num { width: 104px; text-align: right; font-variant-numeric: tabular-nums; }
+.invest-num small { display: block; color: var(--muted); font-size: 12px; }
+.invest-num small.up { color: var(--accent); }
+.invest-num small.needs { color: var(--danger-text); }
+.invest-trades { margin: 0 0 12px; padding: 4px 0 0; list-style: none; border-top: 1px solid var(--border); font-size: 13px; }
+.invest-trades li { display: flex; align-items: center; gap: 16px; min-height: 30px; font-variant-numeric: tabular-nums; }
+.invest-when { width: 170px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.invest-kind { width: 48px; }
+.invest-acct { flex: 1; }
