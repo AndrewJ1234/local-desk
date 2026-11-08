@@ -3,6 +3,7 @@ import { Command } from "cmdk";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { rankFiles } from "./rankFiles";
+import { on } from "../lib/events";
 
 /** Search box + results over every project and notes file name. Rendered only while visible. */
 export function FileSearch(props: { onOpen: (hit: api.FileHit) => void }) {
@@ -23,11 +24,11 @@ export function FileSearch(props: { onOpen: (hit: api.FileHit) => void }) {
     const offs: Array<() => void> = [];
     let disposed = false;
     void listen("fs://changed", () => void load()).then((u) => (disposed ? u() : offs.push(u)));
-    window.addEventListener("big-app://project-changed", load);
+    const offProject = on("project-changed", load);
     return () => {
       disposed = true;
       offs.forEach((f) => f());
-      window.removeEventListener("big-app://project-changed", load);
+      offProject();
     };
   }, [load]);
 

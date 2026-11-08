@@ -15,6 +15,7 @@ import {
   type Period,
   type TrendRange,
 } from "./stats";
+import { on } from "../lib/events";
 
 const PERIODS: [Period, string][] = [
   ["today", "Today"],
@@ -81,12 +82,10 @@ export function HabitsView() {
     void load();
     const t = setInterval(() => void load(), 60_000);
     const onNew = () => setEditing(null);
-    window.addEventListener("big-app://habits-changed", load);
-    window.addEventListener("big-app://habit-new", onNew);
+    const offs = [on("habits-changed", load), on("habit-new", onNew)];
     return () => {
       clearInterval(t);
-      window.removeEventListener("big-app://habits-changed", load);
-      window.removeEventListener("big-app://habit-new", onNew);
+      offs.forEach((off) => off());
     };
   }, [load]);
 
