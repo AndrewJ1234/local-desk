@@ -200,3 +200,28 @@ export const moneyAdd = (entries: NewMoneyEntry[]) => invoke<void>("money_add", 
 export const moneyDelete = (id: number) => invoke<void>("money_delete", { id });
 export const moneyAccountsSet = (names: string[]) => invoke<void>("money_accounts_set", { names });
 export const moneyBudgetSet = (cents: number | null) => invoke<void>("money_budget_set", { cents });
+
+// Investing (step 5, part 2). Trades stay in money.sqlite; Rust fetches prices by ticker only.
+export interface Trade {
+  id: number;
+  at: string;
+  kind: "buy" | "sell";
+  ticker: string;
+  shares_e4: number;
+  price_cents: number;
+  account: string;
+}
+export type NewTrade = Omit<Trade, "id">;
+export interface Price {
+  ticker: string;
+  cents: number;
+  fetched_at: string;
+}
+export interface InvestData {
+  trades: Trade[];
+  prices: Price[];
+}
+export const investData = () => invoke<InvestData>("invest_data");
+export const investAdd = (trades: NewTrade[]) => invoke<void>("invest_add", { trades });
+export const investDelete = (id: number) => invoke<void>("invest_delete", { id });
+export const investRefresh = () => invoke<Price[]>("invest_refresh");
