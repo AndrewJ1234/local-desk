@@ -10,7 +10,7 @@ import { IDLE, ptt, type PttState } from "./ptt";
 import { joinText, matchesShortcut, resolveTarget, terminalText, type Target } from "./target";
 import { on } from "../lib/events";
 
-type Bar =
+export type Bar =
   | { status: "idle"; note: string | null }
   | { status: "starting" }
   | { status: "listening"; startedAt: number; partial: string }
@@ -174,6 +174,16 @@ function onKeyUp(e: KeyboardEvent): void {
   if (r.action === "stop") void stopDictation();
 }
 
+/** The bar is on screen unless it is idle with nothing to say. */
+export function barShown(b: Bar): boolean {
+  return !(b.status === "idle" && !b.note);
+}
+
+/** For views that must get out of the bar's way (the browser's native page). */
+export function useDictationBarShown(): boolean {
+  return barShown(useBar());
+}
+
 function useBar(): Bar {
   return useSyncExternalStore(
     (f) => {
@@ -264,7 +274,7 @@ export function DictationBar() {
     return () => clearTimeout(t);
   }, [b]);
 
-  if (b.status === "idle" && !b.note) return null;
+  if (!barShown(b)) return null;
   return (
     <div className="dictation-bar" role="status">
       {b.status === "idle" && <span className="dictation-note">{b.note}</span>}

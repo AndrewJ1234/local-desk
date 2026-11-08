@@ -31,7 +31,7 @@ import { NotesSidebar } from "../sidebars/NotesSidebar";
 import { Today } from "../today/Today";
 import { Palette } from "../palette/Palette";
 import { FilePalette } from "../palette/FilePalette";
-import { DictationBar, DictationButton } from "../dictation/Dictation";
+import { DictationBar, DictationButton, useDictationBarShown } from "../dictation/Dictation";
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
@@ -149,6 +149,7 @@ export function Shell() {
   );
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const dictationShown = useDictationBarShown();
   const [fileOpen, setFileOpen] = useState(false);
   const [panels, setPanels] = useState<Record<"code" | "notes", SidebarPanel>>({
     code: "files",
@@ -313,7 +314,7 @@ export function Shell() {
               inert={w.id !== active}
             >
               {w.id === "browser" ? (
-                <BrowserView active={active === "browser"} covered={paletteOpen || fileOpen} />
+                <BrowserView active={active === "browser"} covered={paletteOpen || fileOpen || dictationShown} />
               ) : w.id === "today" ? (
                 <Today />
               ) : w.id === "code" || w.id === "notes" ? (

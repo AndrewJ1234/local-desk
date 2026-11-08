@@ -1,4 +1,4 @@
-// Finance workspace (⌘5): Spending | Investing, both kept mounted so each keeps its field text.
+// Finance workspace (⌘6): Spending | Investing, both kept mounted so each keeps its field text.
 import { useEffect, useState } from "react";
 import { MoneyView } from "./MoneyView";
 import { InvestView } from "./InvestView";
