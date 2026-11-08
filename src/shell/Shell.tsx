@@ -34,6 +34,7 @@ import { FilePalette } from "../palette/FilePalette";
 import { DictationBar, DictationButton } from "../dictation/Dictation";
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
+import { BrowserView } from "../browser/BrowserView";
 import { screenWorkspace } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
@@ -249,7 +250,8 @@ export function Shell() {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return;
       const n = Number(e.key);
-      if (n >= 1 && n <= WORKSPACES.length) {
+      // Workspaces switch with ⌘ only: ⌃1–9 is for browser spaces, and the terminal needs ⌃.
+      if (e.metaKey && n >= 1 && n <= WORKSPACES.length) {
         e.preventDefault();
         switchTo(WORKSPACES[n - 1].id);
         return;
@@ -310,7 +312,9 @@ export function Shell() {
               aria-hidden={w.id !== active}
               inert={w.id !== active}
             >
-              {w.id === "today" ? (
+              {w.id === "browser" ? (
+                <BrowserView active={active === "browser"} covered={paletteOpen || fileOpen} />
+              ) : w.id === "today" ? (
                 <Today />
               ) : w.id === "code" || w.id === "notes" ? (
                 <WorkspaceDock ws={w.id} />
@@ -324,7 +328,7 @@ export function Shell() {
         </div>
       </div>
       <footer className="statusbar">
-        <span>⌘K palette · ⌘P go to file · ⌘B sidebar · ⌘⇧N capture · ⌥Space dictate · ⌘1–5 workspaces</span>
+        <span>⌘K palette · ⌘P go to file · ⌘B sidebar · ⌘⇧N capture · ⌥Space dictate · ⌘1–6 workspaces</span>
         <DictationButton />
       </footer>
       <DictationBar />
