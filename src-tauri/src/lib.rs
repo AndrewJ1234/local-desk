@@ -134,6 +134,10 @@ pub fn run() {
             money::money_delete,
             money::money_accounts_set,
             money::money_budget_set,
+            money::invest_data,
+            money::invest_add,
+            money::invest_delete,
+            money::invest_refresh,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

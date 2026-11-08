@@ -46,6 +46,10 @@ const COMMANDS: &[&str] = &[
     "money_delete",
     "money_accounts_set",
     "money_budget_set",
+    "invest_data",
+    "invest_add",
+    "invest_delete",
+    "invest_refresh",
 ];
 
 fn main() {

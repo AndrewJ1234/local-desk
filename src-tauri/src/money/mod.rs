@@ -64,3 +64,65 @@ pub fn money_accounts_set(st: State<MoneyState>, names: Vec<String>) -> Result<(
 pub fn money_budget_set(st: State<MoneyState>, cents: Option<i64>) -> Result<(), String> {
     with_db(&st, |db| db.set_budget(cents))
 }
+
+// ---- Investing (part 2) ------------------------------------------------------------------
+
+use crate::markets::prices;
+use chrono::Duration;
+use db::{NewTrade, Price, Trade};
+
+/// Prices younger than this are not fetched again.
+const PRICE_MAX_AGE_MIN: i64 = 15;
+
+#[derive(serde::Serialize)]
+pub struct InvestData {
+    trades: Vec<Trade>,
+    prices: Vec<Price>,
+}
+
+#[tauri::command]
+pub fn invest_data(st: State<MoneyState>) -> Result<InvestData, String> {
+    with_db(&st, |db| {
+        Ok(InvestData {
+            trades: db.trades()?,
+            prices: db.prices()?,
+        })
+    })
+}
+
+#[tauri::command]
+pub fn invest_add(st: State<MoneyState>, trades: Vec<NewTrade>) -> Result<(), String> {
+    with_db(&st, |db| db.add_trades(&trades, Local::now().naive_local()))
+}
+
+#[tauri::command]
+pub fn invest_delete(st: State<MoneyState>, id: i64) -> Result<(), String> {
+    with_db(&st, |db| db.delete_trade(id))
+}
+
+/// Fetches prices for held tickers older than 15 minutes; the database lock is not held while
+/// waiting on the network. A failed ticker keeps its old price. Returns all prices.
+#[tauri::command(async)]
+pub fn invest_refresh(st: State<'_, MoneyState>) -> Result<Vec<Price>, String> {
+    let now = Local::now().naive_local();
+    let stale = with_db(&st, |db| {
+        db.stale_tickers(now - Duration::minutes(PRICE_MAX_AGE_MIN))
+    })?;
+    let mut failed = vec![];
+    for t in stale {
+        match prices::fetch_cents(&t) {
+            Ok(cents) => with_db(&st, |db| {
+                db.set_price(&Price {
+                    ticker: t.clone(),
+                    cents,
+                    fetched_at: Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
+                })
+            })?,
+            Err(e) => failed.push(e),
+        }
+    }
+    if !failed.is_empty() {
+        eprintln!("price refresh: {}", failed.join("; "));
+    }
+    with_db(&st, |db| db.prices())
+}
