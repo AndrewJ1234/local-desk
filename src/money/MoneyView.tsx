@@ -73,107 +73,105 @@ export function MoneyView() {
   const shift = (n: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + n, 1));
 
   return (
-    <div className="habits">
-      <div className="habits-column">
-        <header className="habits-header">
-          <h1>Spending</h1>
-          <div className="money-month">
-            <button aria-label="Previous month" onClick={() => shift(-1)}>
-              ‹
-            </button>
-            <span>{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>
-            <button aria-label="Next month" disabled={isThisMonth} onClick={() => shift(1)}>
-              ›
-            </button>
-          </div>
-        </header>
-        {error && <p className="habits-error">{error}</p>}
-
-        <div className="money-total">
-          <span className={over ? "money-big needs" : "money-big"}>{formatCents(s.total)}</span>
-          <span className="money-of">{budget !== null ? `of ${formatCents(budget)} budget` : "spent"}</span>
-        </div>
-        {budget !== null && (
-          <span className="habits-meter money-meter">
-            <span
-              className={over ? "needs" : "on"}
-              style={{ width: `${Math.min(100, Math.round((s.total / budget) * 100))}%` }}
-            />
-          </span>
-        )}
-
-        <div className="habits-label">
-          Log a purchase
-          <button className="habits-add" onClick={() => setSheet(true)}>
-            Accounts and budget
+    <>
+      <header className="habits-header">
+        <h1>Spending</h1>
+        <div className="money-month">
+          <button aria-label="Previous month" onClick={() => shift(-1)}>
+            ‹
+          </button>
+          <span>{month.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</span>
+          <button aria-label="Next month" disabled={isThisMonth} onClick={() => shift(1)}>
+            ›
           </button>
         </div>
-        <div className="habits-card money-entry">
-          <input
-            ref={field}
-            value={text}
-            placeholder="Coffee $4.50 on Amex yesterday · click here, press ⌥Space, say it"
-            aria-label="Purchases to log"
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") void save();
-              if (e.key === "Escape") setText("");
-            }}
+      </header>
+      {error && <p className="habits-error">{error}</p>}
+
+      <div className="money-total">
+        <span className={over ? "money-big needs" : "money-big"}>{formatCents(s.total)}</span>
+        <span className="money-of">{budget !== null ? `of ${formatCents(budget)} budget` : "spent"}</span>
+      </div>
+      {budget !== null && (
+        <span className="habits-meter money-meter">
+          <span
+            className={over ? "needs" : "on"}
+            style={{ width: `${Math.min(100, Math.round((s.total / budget) * 100))}%` }}
           />
-          {drafts.length > 0 && (
-            <ul className="money-drafts">
-              {drafts.map((d, i) => (
-                <li key={i}>
-                  <span className="money-day">{dayLabel(d.day)}</span>
-                  <span className={d.item ? "money-item" : "money-item needs"}>{d.item || "Needs a product"}</span>
-                  <span className="habits-note">{d.account}</span>
-                  <span className={d.cents ? "habits-value" : "habits-value needs"}>
-                    {d.cents ? formatCents(d.cents) : "Needs a price"}
-                  </span>
-                </li>
-              ))}
-              <li className="money-hint">{ready ? "Return saves." : "Fix the text above to save."}</li>
-            </ul>
-          )}
-        </div>
+        </span>
+      )}
 
-        {s.byAccount.length > 0 && (
-          <>
-            <div className="habits-label">By account</div>
-            <ul className="habits-card">
-              {s.byAccount.map(([a, c]) => (
-                <li key={a}>
-                  <span className="habits-name">{a}</span>
-                  <span className="habits-value">{formatCents(c)}</span>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-
-        {s.days.length === 0 ? (
-          <p className="habits-focus">Nothing logged this month.</p>
-        ) : (
-          s.days.map(([day, es]) => (
-            <div key={day}>
-              <div className="habits-label">{dayLabel(day)}</div>
-              <ul className="habits-card">
-                {es.map((e) => (
-                  <li key={e.id} className="money-row">
-                    <span className="money-time">{e.time}</span>
-                    <span className="money-item">{e.item}</span>
-                    <span className="habits-note">{e.account}</span>
-                    <span className="habits-value">{formatCents(e.cents)}</span>
-                    <button className="money-delete" aria-label={`Delete ${e.item}`} onClick={() => void remove(e.id)}>
-                      Delete
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))
+      <div className="habits-label">
+        Log a purchase
+        <button className="habits-add" onClick={() => setSheet(true)}>
+          Accounts and budget
+        </button>
+      </div>
+      <div className="habits-card money-entry">
+        <input
+          ref={field}
+          value={text}
+          placeholder="Coffee $4.50 on Amex yesterday · click here, press ⌥Space, say it"
+          aria-label="Purchases to log"
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void save();
+            if (e.key === "Escape") setText("");
+          }}
+        />
+        {drafts.length > 0 && (
+          <ul className="money-drafts">
+            {drafts.map((d, i) => (
+              <li key={i}>
+                <span className="money-day">{dayLabel(d.day)}</span>
+                <span className={d.item ? "money-item" : "money-item needs"}>{d.item || "Needs a product"}</span>
+                <span className="habits-note">{d.account}</span>
+                <span className={d.cents ? "habits-value" : "habits-value needs"}>
+                  {d.cents ? formatCents(d.cents) : "Needs a price"}
+                </span>
+              </li>
+            ))}
+            <li className="money-hint">{ready ? "Return saves." : "Fix the text above to save."}</li>
+          </ul>
         )}
       </div>
+
+      {s.byAccount.length > 0 && (
+        <>
+          <div className="habits-label">By account</div>
+          <ul className="habits-card">
+            {s.byAccount.map(([a, c]) => (
+              <li key={a}>
+                <span className="habits-name">{a}</span>
+                <span className="habits-value">{formatCents(c)}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      {s.days.length === 0 ? (
+        <p className="habits-focus">Nothing logged this month.</p>
+      ) : (
+        s.days.map(([day, es]) => (
+          <div key={day}>
+            <div className="habits-label">{dayLabel(day)}</div>
+            <ul className="habits-card">
+              {es.map((e) => (
+                <li key={e.id} className="money-row">
+                  <span className="money-time">{e.time}</span>
+                  <span className="money-item">{e.item}</span>
+                  <span className="habits-note">{e.account}</span>
+                  <span className="habits-value">{formatCents(e.cents)}</span>
+                  <button className="money-delete" aria-label={`Delete ${e.item}`} onClick={() => void remove(e.id)}>
+                    Delete
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      )}
       {sheet && (
         <MoneySettings
           accounts={data.accounts}
@@ -184,7 +182,7 @@ export function MoneyView() {
           }}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -219,11 +217,21 @@ function MoneySettings(props: { accounts: string[]; budget: number | null; onClo
         <h2>Accounts and budget</h2>
         <label>
           Accounts and cards, one per line
-          <textarea rows={5} value={names} placeholder={"Chase checking\nAmex Gold"} onChange={(e) => setNames(e.target.value)} />
+          <textarea
+            rows={5}
+            value={names}
+            placeholder={"Chase checking\nAmex Gold"}
+            onChange={(e) => setNames(e.target.value)}
+          />
         </label>
         <label>
           Monthly budget in dollars
-          <input value={budget} placeholder="Optional" inputMode="decimal" onChange={(e) => setBudget(e.target.value)} />
+          <input
+            value={budget}
+            placeholder="Optional"
+            inputMode="decimal"
+            onChange={(e) => setBudget(e.target.value)}
+          />
         </label>
         {error && <p className="habits-error">{error}</p>}
         <div className="sheet-actions">

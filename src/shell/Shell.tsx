@@ -33,7 +33,7 @@ import { Palette } from "../palette/Palette";
 import { FilePalette } from "../palette/FilePalette";
 import { DictationBar, DictationButton } from "../dictation/Dictation";
 import { HabitsView } from "../habits/HabitsView";
-import { MoneyView } from "../money/MoneyView";
+import { FinanceView } from "../money/FinanceView";
 import { screenWorkspace } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
@@ -317,7 +317,7 @@ export function Shell() {
               ) : w.id === "habits" ? (
                 <HabitsView />
               ) : (
-                <MoneyView />
+                <FinanceView />
               )}
             </section>
           ))}
