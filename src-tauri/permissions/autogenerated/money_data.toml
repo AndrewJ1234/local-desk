@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-money-data"
+description = "Enables the money_data command without any pre-configured scope."
+commands.allow = ["money_data"]
+
+[[permission]]
+identifier = "deny-money-data"
+description = "Denies the money_data command without any pre-configured scope."
+commands.deny = ["money_data"]
