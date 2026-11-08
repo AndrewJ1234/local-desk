@@ -1,3 +1,4 @@
+pub mod browser;
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
