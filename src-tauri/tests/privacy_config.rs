@@ -120,7 +120,11 @@ fn macos_build_http_crates_only_in_model_module() {
             if path.is_dir() {
                 stack.push(path);
             } else if path.extension().is_some_and(|e| e == "rs") {
-                let rel = path.strip_prefix(ROOT).unwrap().to_string_lossy().replace('\\', "/");
+                let rel = path
+                    .strip_prefix(ROOT)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace('\\', "/");
                 if rel != HTTP_MODULE {
                     let src = fs::read_to_string(&path).unwrap();
                     assert!(!src.contains("ureq"), "{rel} uses the HTTP client");
@@ -182,6 +186,12 @@ const MAIN_PERMS: &[&str] = &[
     "allow-blocklist-get",
     "allow-blocklist-set",
     "allow-screen-workspace",
+    // Finance: purchases, account names, budget. Local SQLite only.
+    "allow-money-data",
+    "allow-money-add",
+    "allow-money-delete",
+    "allow-money-accounts-set",
+    "allow-money-budget-set",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
