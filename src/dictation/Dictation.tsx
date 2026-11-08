@@ -8,6 +8,7 @@ import { openPane } from "../shell/panes";
 import { Icon } from "../shell/Icon";
 import { IDLE, ptt, type PttState } from "./ptt";
 import { joinText, matchesShortcut, resolveTarget, terminalText, type Target } from "./target";
+import { on } from "../lib/events";
 
 type Bar =
   | { status: "idle"; note: string | null }
@@ -213,8 +214,7 @@ export function DictationBar() {
   useEffect(() => {
     const load = () => void api.getSettings().then((s) => setAccel(s.dictation_shortcut));
     load();
-    window.addEventListener("big-app://settings-changed", load);
-    return () => window.removeEventListener("big-app://settings-changed", load);
+    return on("settings-changed", load);
   }, []);
 
   useEffect(() => {

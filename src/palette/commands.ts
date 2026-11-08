@@ -4,6 +4,7 @@ import { openProjectFolder } from "../shell/actions";
 import { openPane } from "../shell/panes";
 import { resolveLink } from "../notes/links";
 import { downloadModel, startDictation } from "../dictation/Dictation";
+import { emit } from "../lib/events";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -40,7 +41,7 @@ async function openFolder(): Promise<void> {
 async function changeDictationShortcut(accel: string): Promise<void> {
   try {
     await api.setDictationShortcut(accel);
-    window.dispatchEvent(new Event("big-app://settings-changed"));
+    emit("settings-changed");
   } catch (e) {
     window.alert(String(e));
   }
@@ -59,7 +60,7 @@ async function setNudge(enabled: boolean, time?: string): Promise<void> {
 async function screenTime(fn: () => Promise<void>, done: string): Promise<void> {
   try {
     await fn();
-    window.dispatchEvent(new Event("big-app://habits-changed"));
+    emit("habits-changed");
     window.alert(done);
   } catch (e) {
     window.alert(String(e));
@@ -188,7 +189,7 @@ export const COMMANDS: Command[] = [
     label: "New habit…",
     run: () => {
       shell.switchWorkspace("habits");
-      window.dispatchEvent(new Event("big-app://habit-new"));
+      emit("habit-new");
     },
   },
   {
@@ -196,7 +197,7 @@ export const COMMANDS: Command[] = [
     label: "Log a purchase",
     run: () => {
       shell.switchWorkspace("finance");
-      window.dispatchEvent(new Event("big-app://money-log"));
+      emit("money-log");
     },
   },
   { id: "screen-pause", label: "Pause screen time", run: () => screenTime(() => api.screenPause(true), "Screen time paused.") },

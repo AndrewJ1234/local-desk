@@ -5,6 +5,7 @@ import type { MoneyData } from "../lib/api";
 import { iso } from "../habits/stats";
 import { formatCents, parseEntries } from "./parse";
 import { summarise } from "./totals";
+import { on } from "../lib/events";
 
 const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
 const dayLabel = (day: string) => {
@@ -39,8 +40,7 @@ export function MoneyView() {
       setMonth(monthStart(new Date()));
       setTimeout(() => field.current?.focus(), 0); // after the workspace stops being inert
     };
-    window.addEventListener("big-app://money-log", onLog);
-    return () => window.removeEventListener("big-app://money-log", onLog);
+    return on("money-log", onLog);
   }, []);
 
   const drafts = useMemo(() => parseEntries(text, data.accounts, new Date()), [text, data.accounts]);

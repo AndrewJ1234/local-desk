@@ -4,6 +4,7 @@ import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
 import { openProjectFolder } from "../shell/actions";
 import { refreshTree } from "./codeTree";
+import { on } from "../lib/events";
 
 function TreeRow(props: {
   entry: api.Entry;
@@ -101,11 +102,11 @@ export function CodeSidebar() {
     const offs: Array<() => void> = [];
     let disposed = false;
     void listen("fs://changed", () => void refresh()).then((u) => (disposed ? u() : offs.push(u)));
-    window.addEventListener("big-app://project-changed", reload);
+    const offProject = on("project-changed", reload);
     return () => {
       disposed = true;
       offs.forEach((f) => f());
-      window.removeEventListener("big-app://project-changed", reload);
+      offProject();
     };
   }, [reload, refresh]);
 

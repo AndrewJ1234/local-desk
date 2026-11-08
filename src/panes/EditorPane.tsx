@@ -14,6 +14,8 @@ import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
 import { linkExtensions } from "../notes/editorLinks";
+import { slashExtension } from "../notes/slashCommands";
+import { livePreview } from "../notes/livePreview";
 import { isMarkdownPath } from "../notes/links";
 import { Connections } from "../notes/Connections";
 import { adjacentDaily, isDailyPath } from "../notes/daily";
@@ -40,7 +42,52 @@ const editorTheme = EditorView.theme(
     ".cm-panels": { backgroundColor: "#2a2a2c", color: "#f5f5f7" },
     ".cm-panels.cm-panels-bottom": { borderTop: "1px solid #ffffff14" },
     ".cm-tooltip": { backgroundColor: "#2c2c2e", border: "1px solid #ffffff24", color: "#f5f5f7" },
-    ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "#0a84ff", color: "#ffffff" },
+    // Completion menus ("/" commands, [[ notes): quiet, no blue; the selected row is a faint overlay.
+    ".cm-tooltip.cm-tooltip-autocomplete": {
+      backgroundColor: "#28282aeb",
+      backdropFilter: "blur(24px) saturate(1.4)",
+      border: "none",
+      borderRadius: "10px",
+      boxShadow: "0 0 0 0.5px #ffffff1a, 0 10px 30px #00000059",
+      padding: "5px",
+    },
+    ".cm-tooltip-autocomplete > ul": { fontFamily: "-apple-system, BlinkMacSystemFont, system-ui, sans-serif" },
+    ".cm-tooltip-autocomplete > ul > li": {
+      display: "flex",
+      alignItems: "center",
+      minHeight: "28px",
+      padding: "0 8px !important",
+      borderRadius: "6px",
+      color: "#d1d1d6",
+      fontSize: "13px",
+    },
+    ".cm-tooltip-autocomplete > ul > li[aria-selected]": { backgroundColor: "#ffffff14", color: "#f5f5f7" },
+    ".cm-completionDetail": {
+      marginLeft: "auto",
+      paddingLeft: "16px",
+      fontStyle: "normal",
+      fontFamily: "ui-monospace, Menlo, monospace",
+      fontSize: "11px",
+      color: "#5c5c61",
+    },
+    ".cm-completionMatchedText": { textDecoration: "none", color: "#f5f5f7" },
+    ".cm-completionIcon": { display: "none" },
+    // The selected command's description sits in one quiet line under the list.
+    ".cm-tooltip.cm-completionInfo": {
+      position: "absolute",
+      top: "100% !important",
+      left: "0 !important",
+      right: "0",
+      margin: "4px 0 0",
+      padding: "7px 13px",
+      backgroundColor: "#28282aeb",
+      border: "none",
+      borderRadius: "10px",
+      boxShadow: "0 0 0 0.5px #ffffff1a",
+      color: "#7c7c82",
+      fontSize: "11.5px",
+      maxWidth: "none",
+    },
   },
   { dark: true },
 );
@@ -165,6 +212,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               editorTheme,
               syntaxHighlighting(darkHighlight),
               language.of([]),
+              isMarkdownPath(path) ? [slashExtension(), livePreview()] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
                     openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),
@@ -283,7 +331,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
           {error}
         </div>
       )}
-      <div className="editor-host" ref={host} />
+      <div className={isMarkdownPath(path) ? "editor-host notes" : "editor-host"} ref={host} />
       <Connections
         path={path}
         onOpen={(h) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: h.path, line: h.line })}
