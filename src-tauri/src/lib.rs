@@ -3,6 +3,7 @@ pub mod daily;
 pub mod dictation;
 pub mod habits;
 pub mod index;
+pub mod markets;
 pub mod money;
 pub mod notes;
 pub mod nudge;
