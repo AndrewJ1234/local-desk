@@ -1,6 +1,7 @@
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
+pub mod habits;
 pub mod index;
 pub mod notes;
 pub mod nudge;
@@ -22,6 +23,7 @@ pub fn run() {
         .manage(watcher::Watchers::default())
         .manage(dictation::ModelState::default())
         .manage(dictation::Dictation::default())
+        .manage(habits::ScreenState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -59,6 +61,14 @@ pub fn run() {
             capture_window::init_shortcut(app.handle(), &shortcut);
             tray::build(app.handle(), launch_at_login)?;
             nudge::start(app.handle().clone());
+            let habits_db = habits::db::HabitsDb::open(&paths::data_dir().join("habits.sqlite"));
+            if let Err(e) = &habits_db {
+                eprintln!("habits unavailable: {e}");
+            }
+            app.manage(habits::HabitsState {
+                db: std::sync::Mutex::new(habits_db),
+            });
+            habits::recorder::start(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -100,6 +110,16 @@ pub fn run() {
             dictation::set_nudge,
             dictation::dictation_start,
             dictation::dictation_stop,
+            habits::habits_list,
+            habits::habit_save,
+            habits::habit_archive,
+            habits::habit_mark,
+            habits::habits_data,
+            habits::screen_pause,
+            habits::screen_delete_day,
+            habits::blocklist_get,
+            habits::blocklist_set,
+            habits::screen_workspace,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

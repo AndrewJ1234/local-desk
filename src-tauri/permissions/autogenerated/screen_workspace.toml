@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screen-workspace"
+description = "Enables the screen_workspace command without any pre-configured scope."
+commands.allow = ["screen_workspace"]
+
+[[permission]]
+identifier = "deny-screen-workspace"
+description = "Denies the screen_workspace command without any pre-configured scope."
+commands.deny = ["screen_workspace"]

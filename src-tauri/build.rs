@@ -31,6 +31,16 @@ const COMMANDS: &[&str] = &[
     "set_nudge",
     "dictation_start",
     "dictation_stop",
+    "habits_list",
+    "habit_save",
+    "habit_archive",
+    "habit_mark",
+    "habits_data",
+    "screen_pause",
+    "screen_delete_day",
+    "blocklist_get",
+    "blocklist_set",
+    "screen_workspace",
 ];
 
 fn main() {

@@ -33,6 +33,8 @@ import { Today } from "../today/Today";
 import { Palette } from "../palette/Palette";
 import { FilePalette } from "../palette/FilePalette";
 import { DictationBar, DictationButton } from "../dictation/Dictation";
+import { HabitsView } from "../habits/HabitsView";
+import { screenWorkspace } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -172,6 +174,11 @@ export function Shell() {
     saveActiveWorkspace(ws);
   };
 
+  // Screen time counts time in big-app per workspace (e.g. "big-app · Code").
+  useEffect(() => {
+    void screenWorkspace(WORKSPACES.find((w) => w.id === active)?.label ?? active);
+  }, [active]);
+
   const setSidebarOpen = (ws: WorkspaceId, open: (prev: boolean) => boolean) => {
     setSidebars((prev) => {
       const next = { ...prev, [ws]: open(prev[ws]) };
@@ -307,10 +314,10 @@ export function Shell() {
                 <Today />
               ) : w.id === "code" || w.id === "notes" ? (
                 <WorkspaceDock ws={w.id} />
-              ) : w.id === "journal" ? (
-                <Placeholder icon="journal" title="Journal">Voice journaling arrives in step 3.</Placeholder>
+              ) : w.id === "habits" ? (
+                <HabitsView />
               ) : (
-                <Placeholder icon="finance" title="Finance">Budgets arrive in step 4.</Placeholder>
+                <Placeholder icon="finance" title="Finance">Budget and investing arrive in step 5.</Placeholder>
               )}
             </section>
           ))}

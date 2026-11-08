@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-screen-delete-day"
+description = "Enables the screen_delete_day command without any pre-configured scope."
+commands.allow = ["screen_delete_day"]
+
+[[permission]]
+identifier = "deny-screen-delete-day"
+description = "Denies the screen_delete_day command without any pre-configured scope."
+commands.deny = ["screen_delete_day"]

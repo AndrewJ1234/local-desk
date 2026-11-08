@@ -7,6 +7,7 @@ export interface Settings {
   dictation_shortcut: string;
   nudge_enabled: boolean;
   nudge_time: string;
+  screen_time_paused: boolean;
 }
 export interface Entry {
   name: string;
@@ -139,3 +140,37 @@ export interface DictationStopped {
 export const onDictationStopped = (cb: (s: DictationStopped) => void): Promise<UnlistenFn> =>
   listen<DictationStopped>("dictation://stopped", (e) => cb(e.payload));
 export const onNudgeOpen = (cb: () => void): Promise<UnlistenFn> => listen("nudge://open", () => cb());
+
+// Habits (step 4). Screen time is measured in Rust; only daily totals per app/site arrive here.
+export interface Habit {
+  id: number;
+  name: string;
+  note: string;
+  kind: "marked" | "measured";
+  rhythm: "daily" | "weekly";
+  goal: number;
+  direction: "less" | "limit" | "more" | null;
+  limit_min: number | null;
+  targets: string[];
+  archived: boolean;
+}
+export interface UsageRow {
+  day: string;
+  app: string;
+  domain: string;
+  seconds: number;
+}
+export interface HabitsData {
+  marks: [number, string][];
+  usage: UsageRow[];
+}
+export const habitsList = () => invoke<Habit[]>("habits_list");
+export const habitSave = (habit: Habit) => invoke<number>("habit_save", { habit });
+export const habitArchive = (id: number) => invoke<void>("habit_archive", { id });
+export const habitMark = (id: number, day: string, on: boolean) => invoke<void>("habit_mark", { id, day, on });
+export const habitsData = (from: string, to: string) => invoke<HabitsData>("habits_data", { from, to });
+export const screenPause = (on: boolean) => invoke<void>("screen_pause", { on });
+export const screenDeleteDay = (day: string) => invoke<void>("screen_delete_day", { day });
+export const blocklistGet = () => invoke<string[]>("blocklist_get");
+export const blocklistSet = (domains: string[]) => invoke<void>("blocklist_set", { domains });
+export const screenWorkspace = (label: string) => invoke<void>("screen_workspace", { label });

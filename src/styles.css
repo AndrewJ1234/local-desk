@@ -1033,3 +1033,75 @@ body.resizing {
   color: var(--text);
 }
 .dictation-bar button:hover { background: var(--hover); }
+
+/* ==========================================================================
+   Habits (step 4) — calm list + line-graph trends (Apple-style: one accent,
+   red only for needs-work, no shadows, 18 px cards with hairlines)
+   ========================================================================== */
+.habits { flex: 1; overflow: auto; background: var(--sidebar); padding: 40px 24px 56px; }
+.habits-column { max-width: 620px; margin: 0 auto; }
+.habits-header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 24px; }
+.habits-header h1, .habits-header h2 { margin: 0; font-size: 28px; font-weight: 600; letter-spacing: -0.374px; line-height: 1.1; }
+.habits-header h2 { font-size: 22px; }
+.habits-trends-header { margin-top: 40px; }
+.seg { display: flex; padding: 2px; border-radius: 8px; background: var(--raised); }
+.seg button { padding: 4px 12px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; }
+.seg button.on { background: var(--pressed); color: var(--text); }
+.habits-focus { margin: 0 0 28px; color: var(--muted); font-size: 15px; line-height: 1.47; }
+.habits-focus b { color: var(--text); font-weight: 600; }
+.habits-error { color: var(--danger-text); }
+.habits-label { display: flex; justify-content: space-between; margin: 0 4px 8px; color: var(--faint); font-size: 12px; font-weight: 600; }
+.habits-add, .habits-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 400; }
+.habits-card { margin: 0 0 24px; padding: 4px 20px; list-style: none; background: var(--raised); border: 1px solid var(--border); border-radius: 18px; }
+.habits-card li { display: flex; align-items: center; gap: 16px; min-height: 56px; }
+.habits-card li + li { border-top: 1px solid var(--border); }
+.habits-name { flex: 1; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; }
+.habits-note { color: var(--faint); font-weight: 400; font-size: 13px; }
+.habits-dots { display: flex; gap: 6px; }
+.habits-dots .dot { width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--pressed); }
+.habits-dots button.dot:not(:disabled):hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.habits-dots .dot.on { background: var(--accent); }
+.habits-dots .dot:disabled { opacity: 0.4; }
+.habits-value { width: 92px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.habits-value.needs, .habits-meter .needs { color: var(--danger-text); }
+.habits-meter { position: relative; width: 120px; height: 6px; border-radius: 3px; background: var(--pressed); overflow: hidden; }
+.habits-meter span { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--muted); }
+.habits-meter span.needs { background: var(--danger-text); }
+.habits-hint { margin: -12px 4px 24px; color: var(--faint); font-size: 12px; }
+.habits-card li.habits-trend { min-height: 68px; }
+.habits-trend-text { flex: 1; }
+.habits-trend-name { font-weight: 600; }
+.habits-trend-sentence { color: var(--muted); font-size: 13px; }
+.line-graph { position: relative; display: flex; align-items: center; gap: 8px; padding: 6px 0; }
+.line-graph svg { cursor: crosshair; overflow: visible; }
+.line-graph-avg { stroke: var(--border-strong); stroke-dasharray: 3 3; }
+.line-graph-guide { stroke: var(--border-strong); }
+.line-graph-dot { stroke: var(--raised); stroke-width: 2; }
+.line-graph-avg-label { width: 52px; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.line-graph-tip {
+  position: absolute;
+  bottom: 100%;
+  transform: translateX(-50%);
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--popover);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+  z-index: 2;
+}
+.line-graph-tip b { font-weight: 600; }
+.line-graph-tip span { color: var(--muted); }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-start; justify-content: center; padding-top: 12vh; background: rgba(0, 0, 0, 0.35); }
+.sheet { display: flex; flex-direction: column; gap: 12px; width: 380px; padding: 24px; background: var(--popover); border: 1px solid var(--border-strong); border-radius: 18px; }
+.sheet h2 { margin: 0 0 4px; font-size: 17px; font-weight: 600; letter-spacing: -0.374px; }
+.sheet label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+.sheet input, .sheet select { padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); color: var(--text); font: 13px var(--font-ui); }
+.sheet-seg { align-self: flex-start; }
+.sheet-actions { display: flex; justify-content: space-between; margin-top: 8px; }
+.sheet-actions button { margin-left: 8px; padding: 5px 14px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); color: var(--text); }
+.sheet-actions .sheet-primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
+.sheet-actions .sheet-primary:disabled { opacity: 0.5; }
+.sheet-actions .sheet-danger { margin-left: 0; color: var(--danger-text); }

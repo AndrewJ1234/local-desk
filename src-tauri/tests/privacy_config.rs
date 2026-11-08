@@ -171,6 +171,17 @@ const MAIN_PERMS: &[&str] = &[
     // Microphone on/off for dictation; only text comes back to the window.
     "allow-dictation-start",
     "allow-dictation-stop",
+    // Habits: habit CRUD/marks, screen-time totals, pause, delete a day, block list, front workspace.
+    "allow-habits-list",
+    "allow-habit-save",
+    "allow-habit-archive",
+    "allow-habit-mark",
+    "allow-habits-data",
+    "allow-screen-pause",
+    "allow-screen-delete-day",
+    "allow-blocklist-get",
+    "allow-blocklist-set",
+    "allow-screen-workspace",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 

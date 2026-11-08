@@ -56,6 +56,16 @@ async function setNudge(enabled: boolean, time?: string): Promise<void> {
   }
 }
 
+async function screenTime(fn: () => Promise<void>, done: string): Promise<void> {
+  try {
+    await fn();
+    window.dispatchEvent(new Event("big-app://habits-changed"));
+    window.alert(done);
+  } catch (e) {
+    window.alert(String(e));
+  }
+}
+
 async function deleteModel(): Promise<void> {
   try {
     await api.modelDelete();
@@ -113,7 +123,7 @@ export const COMMANDS: Command[] = [
       ["today", "Today"],
       ["code", "Code"],
       ["notes", "Notes"],
-      ["journal", "Journal"],
+      ["habits", "Habits"],
       ["finance", "Finance"],
     ] as const
   ).map(([id, label]) => ({
@@ -173,4 +183,35 @@ export const COMMANDS: Command[] = [
   },
   { id: "nudge-off", label: "Turn journal nudge off", run: () => setNudge(false) },
   { id: "nudge-on", label: "Turn journal nudge on", run: () => setNudge(true) },
+  {
+    id: "new-habit",
+    label: "New habit…",
+    run: () => {
+      shell.switchWorkspace("habits");
+      window.dispatchEvent(new Event("big-app://habit-new"));
+    },
+  },
+  { id: "screen-pause", label: "Pause screen time", run: () => screenTime(() => api.screenPause(true), "Screen time paused.") },
+  { id: "screen-resume", label: "Resume screen time", run: () => screenTime(() => api.screenPause(false), "Screen time on.") },
+  {
+    id: "screen-delete-day",
+    label: "Delete screen time for a day…",
+    input: {
+      placeholder: "Day to delete, YYYY-MM-DD",
+      submit: (day) => screenTime(() => api.screenDeleteDay(day), `Screen time for ${day} deleted.`),
+    },
+  },
+  {
+    id: "screen-blocklist",
+    label: "Edit screen-time block list…",
+    input: {
+      placeholder: "Sites never recorded, comma separated",
+      initial: async () => (await api.blocklistGet()).join(", "),
+      submit: (list) =>
+        screenTime(
+          () => api.blocklistSet(list.split(",").map((d) => d.trim()).filter(Boolean)),
+          "Block list saved.",
+        ),
+    },
+  },
 ];

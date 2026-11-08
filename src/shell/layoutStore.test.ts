@@ -28,6 +28,13 @@ beforeEach(() => {
 });
 
 describe("layoutStore", () => {
+  it("a saved workspace that no longer exists (journal) opens Today", () => {
+    localStorage.setItem("activeWorkspace", "journal");
+    expect(loadActiveWorkspace()).toBe("today");
+    saveActiveWorkspace("habits");
+    expect(loadActiveWorkspace()).toBe("habits");
+  });
+
   it("Today view defaults to compact and remembers the choice", () => {
     expect(loadTodayView()).toBe("compact");
     saveTodayView("list");

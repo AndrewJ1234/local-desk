@@ -1,6 +1,6 @@
 import { Icon } from "./Icon";
 
-const ICON = { journal: "mic", finance: "budget" } as const;
+const ICON = { finance: "budget" } as const;
 
 /** Centred empty state for a workspace that is not built yet. */
 export function Placeholder(props: { icon: keyof typeof ICON; title: string; children: React.ReactNode }) {
