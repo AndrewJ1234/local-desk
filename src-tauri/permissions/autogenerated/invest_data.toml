@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-invest-data"
+description = "Enables the invest_data command without any pre-configured scope."
+commands.allow = ["invest_data"]
+
+[[permission]]
+identifier = "deny-invest-data"
+description = "Denies the invest_data command without any pre-configured scope."
+commands.deny = ["invest_data"]
