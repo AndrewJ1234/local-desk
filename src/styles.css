@@ -279,37 +279,6 @@ body.resizing {
   min-height: 0;
 }
 
-/* Empty state for a workspace that is not built yet. */
-.placeholder {
-  margin: auto;
-  padding-bottom: 6vh;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-.placeholder-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  margin-bottom: 14px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--muted);
-}
-.placeholder h2 {
-  margin: 0 0 4px;
-  font-size: 17px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-.placeholder p {
-  margin: 0;
-  color: var(--muted);
-}
-
 /* ==========================================================================
    Dockview (panes, pane tabs, splits)
    ========================================================================== */
@@ -1105,3 +1074,28 @@ body.resizing {
 .sheet-actions .sheet-primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .sheet-actions .sheet-primary:disabled { opacity: 0.5; }
 .sheet-actions .sheet-danger { margin-left: 0; color: var(--danger-text); }
+
+/* Finance (step 5, part 1): reuses the Habits column, cards and sheet. */
+.sheet textarea { padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); color: var(--text); font: 13px var(--font-ui); resize: vertical; }
+.money-month { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; }
+.money-month button { padding: 2px 8px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 16px; }
+.money-month button:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.money-month button:disabled { opacity: 0.3; }
+.money-total { display: flex; align-items: baseline; gap: 10px; margin: 0 4px 10px; }
+.money-big { font-size: 34px; font-weight: 600; letter-spacing: -0.374px; font-variant-numeric: tabular-nums; }
+.money-big.needs { color: var(--danger-text); }
+.money-of { color: var(--muted); font-size: 15px; }
+.money-meter { display: block; width: auto; margin: 0 4px 28px; }
+.money-meter span.on { background: var(--accent); }
+.money-entry { padding: 12px 20px; }
+.money-entry input { width: 100%; padding: 6px 0; border: 0; background: none; color: var(--text); font: 15px var(--font-ui); outline: none; }
+.money-drafts { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--border); }
+.money-drafts li { display: flex; align-items: center; gap: 16px; min-height: 40px; }
+.money-drafts li.money-hint { min-height: 28px; color: var(--faint); font-size: 12px; }
+.money-day, .money-time { width: 84px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.money-time { width: 44px; }
+.money-item { flex: 1; font-weight: 600; }
+.money-item.needs { color: var(--danger-text); font-weight: 400; }
+.money-delete { padding: 0; border: 0; background: none; color: var(--faint); font-size: 12px; visibility: hidden; }
+.money-row:hover .money-delete, .money-delete:focus-visible { visibility: visible; }
+.money-delete:hover { color: var(--danger-text); }

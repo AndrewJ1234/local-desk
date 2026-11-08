@@ -22,7 +22,6 @@ import {
 import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi } from "./panes";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
-import { Placeholder } from "./Placeholder";
 import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
 import { GraphPane } from "../graph/GraphPane";
@@ -34,6 +33,7 @@ import { Palette } from "../palette/Palette";
 import { FilePalette } from "../palette/FilePalette";
 import { DictationBar, DictationButton } from "../dictation/Dictation";
 import { HabitsView } from "../habits/HabitsView";
+import { MoneyView } from "../money/MoneyView";
 import { screenWorkspace } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
@@ -317,7 +317,7 @@ export function Shell() {
               ) : w.id === "habits" ? (
                 <HabitsView />
               ) : (
-                <Placeholder icon="finance" title="Finance">Budget and investing arrive in step 5.</Placeholder>
+                <MoneyView />
               )}
             </section>
           ))}
