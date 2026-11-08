@@ -56,3 +56,4 @@ Done when the owner says "bought 3 shares of Apple at 190 on Robinhood yesterday
 - A stock sold down to 0 shares stays at the bottom of the list with "0 sh", so its realised gain is still visible.
 - Tickers are upper-cased before checking. `invest_refresh` runs when Investing opens and after a trade is saved.
 - Risk: Yahoo's feed is unofficial and can change or refuse requests. Then prices go stale and the view says so; switching to a keyed source is a one-module change.
+- **Owner decision (2026-11-08):** Yahoo for now, as a prototype source; build a Finnhub (free key, Keychain) source later.
