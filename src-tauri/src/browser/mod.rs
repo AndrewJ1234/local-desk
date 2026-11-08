@@ -151,9 +151,10 @@ pub fn to_url(input: &str) -> Option<Url> {
     Url::parse_with_params("https://duckduckgo.com/", &[("q", text)]).ok()
 }
 
-/// Pages may only go to web addresses (and the empty page), never app or file URLs.
+/// Pages may only load web content, never app, asset or file URLs. WebKit asks this for every
+/// frame, so the web-content schemes iframes use (`about:`, `blob:`, `data:`) are allowed too.
 pub fn allowed_nav(url: &Url) -> bool {
-    matches!(url.scheme(), "http" | "https") || url.as_str() == "about:blank"
+    matches!(url.scheme(), "http" | "https" | "about" | "blob" | "data")
 }
 
 #[cfg(test)]
@@ -199,10 +200,25 @@ mod tests {
             "file:///etc/passwd",
             "javascript:alert(1)",
             "tauri://localhost",
-            "data:text/html,x",
             "ipc://localhost",
+            "asset://localhost/x",
+            "big-app://x",
         ] {
             assert!(!ok(s), "{s}");
+        }
+    }
+
+    /// The check runs for every frame, so web-content iframes must load.
+    #[test]
+    fn web_content_frames_are_allowed() {
+        let ok = |s: &str| allowed_nav(&s.parse().unwrap());
+        for s in [
+            "about:srcdoc",
+            "about:blank#x",
+            "blob:https://a.com/1b2c",
+            "data:text/html,x",
+        ] {
+            assert!(ok(s), "{s}");
         }
     }
 

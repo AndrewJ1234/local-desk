@@ -132,7 +132,7 @@ Owner decisions (2026-11-08):
 - **Checks:**
   - Ids match `^browser-[0-9]+$`.
   - `to_url`: a full `http(s)` URL is used as it is; text with no spaces and a dot gets `https://`; everything else becomes `https://duckduckgo.com/?q=<encoded>`.
-  - `on_navigation` allows only `http`, `https` and `about:blank`.
+  - `on_navigation` allows only web content: `http`, `https`, and the `about:`, `blob:` and `data:` schemes that iframes use (WebKit asks for every frame). App, asset and file URLs are refused.
   - `on_download` returns false.
   - `on_new_window` opens the link in the same tab.
 - **Events:** back and forward use fixed `eval` strings (`history.back()`), and no other script goes into pages. The module sends `browser://page {id, url, title}` only to the main webview, when a load finishes and when the title changes.
