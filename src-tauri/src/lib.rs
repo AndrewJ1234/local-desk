@@ -139,6 +139,10 @@ pub fn run() {
             money::invest_add,
             money::invest_delete,
             money::invest_refresh,
+            browser::browser_open,
+            browser::browser_place,
+            browser::browser_go,
+            browser::browser_nav,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

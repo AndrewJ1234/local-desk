@@ -56,6 +56,10 @@
     "allow-invest-data",
     "allow-invest-add",
     "allow-invest-delete",
-    "allow-invest-refresh"
+    "allow-invest-refresh",
+    "allow-browser-open",
+    "allow-browser-place",
+    "allow-browser-go",
+    "allow-browser-nav"
   ]
 }

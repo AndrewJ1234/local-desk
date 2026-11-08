@@ -215,6 +215,11 @@ const MAIN_PERMS: &[&str] = &[
     "allow-invest-add",
     "allow-invest-delete",
     "allow-invest-refresh",
+    // Browser: open/place/navigate the child webview; pages themselves get no grants.
+    "allow-browser-open",
+    "allow-browser-place",
+    "allow-browser-go",
+    "allow-browser-nav",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
@@ -299,6 +304,25 @@ fn no_capability_reaches_browser_webviews() {
             "{file}: remote URLs must not get IPC"
         );
     }
+}
+
+/// Pages get no app script and no app events: the only scripts are the fixed history calls,
+/// and every event goes to the main webview by label.
+#[test]
+fn browser_module_scripts_and_events_are_fixed() {
+    let src = read("src/browser/mod.rs");
+    for (i, _) in src.match_indices(".eval(") {
+        let arg = &src[i + 6..];
+        assert!(
+            arg.starts_with("\"history.back()\")") || arg.starts_with("\"history.forward()\")"),
+            "browser eval with a non-fixed script"
+        );
+    }
+    assert!(
+        !src.contains(".emit("),
+        "browser events must use emit_to the main webview"
+    );
+    assert!(src.contains("EventTarget::webview(\"main\")"));
 }
 
 #[test]
