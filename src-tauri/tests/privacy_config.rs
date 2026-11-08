@@ -210,6 +210,11 @@ const MAIN_PERMS: &[&str] = &[
     "allow-money-delete",
     "allow-money-accounts-set",
     "allow-money-budget-set",
+    // Investing: trades in money.sqlite; refresh fetches prices in Rust by ticker only.
+    "allow-invest-data",
+    "allow-invest-add",
+    "allow-invest-delete",
+    "allow-invest-refresh",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
