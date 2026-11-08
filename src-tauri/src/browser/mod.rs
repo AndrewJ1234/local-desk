@@ -1,7 +1,129 @@
 //! Browser workspace (privacy-critical): child webviews `browser-<id>` in the main window.
 //! Pages get no IPC grants (capabilities/main.json targets the `main` webview only), no app
 //! scripts other than the fixed history calls, and no app events.
-use tauri::Url;
+use serde::{Deserialize, Serialize};
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::{
+    AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Url, Webview,
+    WebviewBuilder, WebviewUrl,
+};
+
+/// The page area in CSS pixels of the main webview (= logical pixels of the window).
+#[derive(Deserialize)]
+pub struct Rect {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Nav {
+    Back,
+    Forward,
+    Reload,
+}
+
+/// `browser://page`: sent to the main webview when a load finishes (`title: None`) and when
+/// the title changes.
+#[derive(Serialize, Clone)]
+struct Page {
+    id: u32,
+    url: String,
+    title: Option<String>,
+}
+
+fn send_page(app: &AppHandle, id: u32, url: String, title: Option<String>) {
+    let _ = app.emit_to(
+        EventTarget::webview("main"),
+        "browser://page",
+        Page { id, url, title },
+    );
+}
+
+fn tab(app: &AppHandle, id: u32) -> Result<Webview, String> {
+    app.get_webview(&label(id))
+        .ok_or_else(|| format!("no browser tab {id}"))
+}
+
+fn search_or_url(input: &str) -> Result<Url, String> {
+    to_url(input).ok_or_else(|| "empty address".to_string())
+}
+
+#[tauri::command]
+pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Result<(), String> {
+    if app.get_webview(&label(id)).is_some() {
+        return Err(format!("browser tab {id} is already open"));
+    }
+    let url = search_or_url(&input)?;
+    let window = app.get_window("main").ok_or("no main window")?;
+    let (load_app, title_app, popup_app) = (app.clone(), app.clone(), app.clone());
+    let builder = WebviewBuilder::new(label(id), WebviewUrl::External(url))
+        .on_navigation(allowed_nav)
+        .on_download(|_, _| false)
+        // Links that ask for a new window open in the same tab.
+        .on_new_window(move |url, _| {
+            if allowed_nav(&url) {
+                let app = popup_app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Ok(w) = tab(&app, id) {
+                        let _ = w.navigate(url);
+                    }
+                });
+            }
+            NewWindowResponse::Deny
+        })
+        .on_page_load(move |_, load| {
+            if load.event() == PageLoadEvent::Finished {
+                send_page(&load_app, id, load.url().to_string(), None);
+            }
+        })
+        .on_document_title_changed(move |w, title| {
+            let url = w.url().map(|u| u.to_string()).unwrap_or_default();
+            send_page(&title_app, id, url, Some(title));
+        });
+    window
+        .add_child(
+            builder,
+            LogicalPosition::new(rect.x, rect.y),
+            LogicalSize::new(rect.w, rect.h),
+        )
+        .map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+/// Put the tab over the page area, or hide it (`None`).
+#[tauri::command]
+pub fn browser_place(app: AppHandle, id: u32, rect: Option<Rect>) -> Result<(), String> {
+    let w = tab(&app, id)?;
+    let Some(r) = rect else {
+        return w.hide().map_err(|e| e.to_string());
+    };
+    w.set_bounds(tauri::Rect {
+        position: LogicalPosition::new(r.x, r.y).into(),
+        size: LogicalSize::new(r.w, r.h).into(),
+    })
+    .and_then(|_| w.show())
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn browser_go(app: AppHandle, id: u32, input: String) -> Result<(), String> {
+    let url = search_or_url(&input)?;
+    tab(&app, id)?.navigate(url).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn browser_nav(app: AppHandle, id: u32, action: Nav) -> Result<(), String> {
+    let w = tab(&app, id)?;
+    match action {
+        Nav::Back => w.eval("history.back()"),
+        Nav::Forward => w.eval("history.forward()"),
+        Nav::Reload => w.reload(),
+    }
+    .map_err(|e| e.to_string())
+}
 
 /// The webview label for tab `id`. Ids cross IPC as `u32`, so a label is always `browser-<n>`.
 pub fn label(id: u32) -> String {
