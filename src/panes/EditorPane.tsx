@@ -4,12 +4,12 @@ import { basicSetup } from "codemirror";
 import { EditorView, keymap } from "@codemirror/view";
 import { Compartment, EditorState } from "@codemirror/state";
 import {
-  defaultHighlightStyle,
   HighlightStyle,
   LanguageDescription,
   syntaxHighlighting,
 } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
+import { tags as t } from "@lezer/highlight";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
@@ -92,32 +92,32 @@ const editorTheme = EditorView.theme(
   { dark: true },
 );
 
-// basicSetup's default style is tuned for light backgrounds. Recolour the same tags (its
-// specs carry the Tag objects) by their original colour; anything unmapped keeps its style.
-// ponytail: keyed on CodeMirror's default colours; add @lezer/highlight to name tags directly.
-const DARK: Record<string, string> = {
-  "#404740": "#fd8f3f", // meta
-  "#708": "#fc5fa3", // keyword
-  "#219": "#fc5fa3", // atom, bool, url
-  "#164": "#d0bf69", // literal, number
-  "#a11": "#fc6a5d", // string
-  "#e40": "#fd8f3f", // regexp, escape
-  "#00f": "#41a1c0", // variable definition
-  "#30a": "#dcdce0", // local variable
-  "#085": "#5dd8ff", // type, namespace
-  "#167": "#5dd8ff", // class
-  "#256": "#fd8f3f", // special variable, macro
-  "#00c": "#67b7a4", // property definition
-  "#940": "#7f8c98", // comment
-  "#f00": "#ff453a", // invalid
-};
-const darkHighlight = HighlightStyle.define(
-  defaultHighlightStyle.specs.map((spec) => {
-    const color = typeof spec.color === "string" ? DARK[spec.color] : undefined;
-    const comment = spec.color === "#940";
-    return { ...spec, ...(color && { color }), ...(comment && { fontStyle: "italic" }) };
-  }),
-);
+// Xcode-style dark syntax colours, by tag. basicSetup's default style is only a fallback,
+// so this style replaces it everywhere, including Markdown in the Notes editor.
+const darkHighlight = HighlightStyle.define([
+  { tag: [t.keyword, t.operatorKeyword, t.modifier, t.controlKeyword, t.atom, t.bool], color: "#fc5fa3" },
+  { tag: [t.number, t.literal], color: "#d0bf69" },
+  { tag: [t.string, t.special(t.string), t.character], color: "#fc6a5d" },
+  { tag: [t.regexp, t.escape, t.meta, t.macroName, t.special(t.variableName)], color: "#fd8f3f" },
+  { tag: [t.typeName, t.className, t.namespace], color: "#5dd8ff" },
+  { tag: [t.definition(t.variableName), t.function(t.definition(t.variableName))], color: "#41a1c0" },
+  { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "#67b7a4" },
+  { tag: [t.definition(t.propertyName), t.attributeName], color: "#67b7a4" },
+  { tag: t.tagName, color: "#fc5fa3" },
+  { tag: t.comment, color: "#7f8c98", fontStyle: "italic" },
+  { tag: t.invalid, color: "#ff453a" },
+  // Markdown
+  { tag: t.heading1, color: "#f5f5f7", fontWeight: "700", fontSize: "1.3em" },
+  { tag: t.heading2, color: "#f5f5f7", fontWeight: "700", fontSize: "1.15em" },
+  { tag: [t.heading3, t.heading4, t.heading5, t.heading6], color: "#f5f5f7", fontWeight: "700" },
+  { tag: t.strong, fontWeight: "700" },
+  { tag: t.emphasis, fontStyle: "italic" },
+  { tag: t.strikethrough, textDecoration: "line-through" },
+  { tag: [t.link, t.url], color: "#5ca8ff", textDecoration: "underline" },
+  { tag: t.monospace, color: "#fc6a5d" },
+  { tag: t.quote, color: "#a1a1a6" },
+  { tag: [t.processingInstruction, t.contentSeparator], color: "#7c7c82" },
+]);
 
 /** ‹ › between daily pages that exist; no calendar, no gaps shown. */
 function DailyNav({ path, open }: { path: string; open(path: string): void }) {
