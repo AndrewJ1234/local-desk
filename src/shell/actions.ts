@@ -1,5 +1,6 @@
 import type { WorkspaceId } from "../workspaces";
 import { setProjectDir } from "../lib/api";
+import { emit } from "../lib/events";
 
 export interface ShellActions {
   switchWorkspace(ws: WorkspaceId): void;
@@ -28,6 +29,6 @@ export async function openProjectFolder(): Promise<string | null> {
   const dir = await open({ directory: true, multiple: false });
   if (typeof dir !== "string") return null;
   const path = await setProjectDir(dir);
-  window.dispatchEvent(new Event("big-app://project-changed"));
+  emit("project-changed");
   return path;
 }
