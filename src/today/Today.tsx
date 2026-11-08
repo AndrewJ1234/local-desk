@@ -8,7 +8,7 @@ import { Icon } from "../shell/Icon";
 import { loadTodayView, saveTodayView, type TodayView } from "../shell/layoutStore";
 
 const LATER = [
-  { name: "Budget and investing", short: "Budget", icon: "budget", when: "Step 5" },
+  { name: "Investing", short: "Investing", icon: "budget", when: "Step 5, part 2" },
 ] as const;
 
 function sameDay(ms: number, ref: Date): boolean {
