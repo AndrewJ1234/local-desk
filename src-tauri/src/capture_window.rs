@@ -25,7 +25,7 @@ fn return_to_previous_app(capture_visible: bool, main_focused: bool, previous: b
 pub fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window(LABEL) {
         let main_focused = app
-            .get_webview_window("main")
+            .get_window("main")
             .and_then(|m| m.is_focused().ok())
             .unwrap_or(false);
         let next = return_to_previous_app(

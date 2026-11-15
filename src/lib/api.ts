@@ -275,3 +275,27 @@ export const investData = () => invoke<InvestData>("invest_data");
 export const investAdd = (trades: NewTrade[]) => invoke<void>("invest_add", { trades });
 export const investDelete = (id: number) => invoke<void>("invest_delete", { id });
 export const investRefresh = () => invoke<Price[]>("invest_refresh");
+
+// Browser workspace: child webviews in the main window, placed over the page area (CSS px).
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+export interface BrowserPage {
+  id: number;
+  url: string;
+  /** null when a load finished; the page title when it changed. */
+  title: string | null;
+}
+export const browserOpen = (id: number, input: string, rect: Rect) =>
+  invoke<void>("browser_open", { id, input, rect });
+/** `null` hides the tab. */
+export const browserPlace = (id: number, rect: Rect | null) =>
+  invoke<void>("browser_place", { id, rect });
+export const browserGo = (id: number, input: string) => invoke<void>("browser_go", { id, input });
+export const browserNav = (id: number, action: "back" | "forward" | "reload") =>
+  invoke<void>("browser_nav", { id, action });
+export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
+  listen<BrowserPage>("browser://page", (e) => cb(e.payload));

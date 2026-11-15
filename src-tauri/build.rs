@@ -56,6 +56,10 @@ const COMMANDS: &[&str] = &[
     "invest_add",
     "invest_delete",
     "invest_refresh",
+    "browser_open",
+    "browser_place",
+    "browser_go",
+    "browser_nav",
 ];
 
 fn main() {

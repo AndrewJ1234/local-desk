@@ -1,0 +1,194 @@
+# Step 6 — Browser Workspace
+
+**Date:** 2026-11-08
+**Conforms to:** `2026-11-05-vision-design.md`:
+- §8.6: browser with tabs, address bar, saving pages, and private mode;
+- §6.3: page loads happen in the browser's own webviews, and those webviews have **no** IPC access to data commands.
+
+**Approved prototype:** `.superpowers/brainstorm/25878-1794149996/content/browser-prototype-v4.html`, changed by the owner decisions in §1.
+
+## 1. Intent
+
+The browser is the place the owner goes to most ("browsing should be ⌘1"). They like **Brave**'s simplicity, horizontal tabs and safety check mark. They like **Arc**'s spaces and folders that "you can instantly go back to". They keep tabs open because they do not bookmark. Their Mac is "not that powerful". Above all: "keep things simple".
+
+Owner decisions (2026-11-08):
+- **Browser is its own workspace, first in the row: ⌘1.** Today ⌘2, Code ⌘3, Notes ⌘4, Habits ⌘5, Finance ⌘6.
+- **Spaces** (Arc): one browser, several sets of tabs and folders.
+- **Small horizontal tabs** (Brave). They get narrower so all of them always fit.
+- **Safety mark** beside the address.
+- **Folders are browser-only.** They are **not** notes: "my notes will get … a lot". ⌘S saves the page to a folder. A note is offered in the ⌘S box **only** when a note is open beside the page.
+- **No automatic archiving of real pages:** "I go back to a lot of those tabs". Throwaway tabs are deleted automatically: searches, empty tabs and duplicates.
+- **Ad and tracker blocker:** yes.
+- **Not in this step:** extensions (WebKit cannot load them), a terminal in the browser (the Code workspace has one), picture-in-picture, two pages side by side, reading view, weather on Today.
+
+## 2. Goals, non-goals, anti-goals
+
+**Goals**
+1. **Browser workspace (⌘1).**
+   - **Toolbar, one row:** space switcher · back · forward · address field (safety seal, "saved" badge, reload) · ★ Save · Folders · Note beside.
+   - **Tab row** below the toolbar.
+   - **The page.**
+2. **Spaces.**
+   - The app starts with one space, "Personal".
+   - The space menu has: switch (⌃1–⌃9), New Space (a name and one of 6 system colors, used for the dot only), Rename, and Delete. Delete asks first, and it removes that space's tabs and folders.
+3. **Tabs.**
+   - They are horizontal and small (29 px row, 11.5 px text, 14 px letter tile). They shrink to fit. When a tab is narrower than 48 px, only its tile shows.
+   - New tab: ⌘T or +. Close: ⌘W or ×.
+   - Right-click a tab for: Save to Folder…, Keep Awake / Let It Sleep, Duplicate Tab, Close Tab, Close Other Tabs.
+   - Opening and closing animate the tab width.
+   - **Undo** is offered after closing tabs, saving to a folder, and cleanup.
+4. **Address field.**
+   - When it does not have focus, it shows the host, or the search words for a search.
+   - When it has focus (⌘L, or `/` while the focus is in the app's own controls), it shows the full URL.
+   - Text that is not an address goes to a Google search (owner choice, 2026-11-15).
+5. **Safety seal.**
+   - **Check:** `https` with a valid certificate.
+   - **"Not Secure":** `http`.
+   - Certificate errors: WebKit refuses the page, and the app shows its own short error page.
+   - Click the seal for a small popover: the connection state and the switch **"Block ads on this site"**.
+6. **⌘S Save box.**
+   - **List:** the note open beside the page comes first, if there is one. Then the current space's folders, with the last-used folder first. Type to filter. "New folder “x”" appears when no folder has that name.
+   - ⇥ moves to an optional **thought**, and ↩ saves.
+   - **Saving to a folder** stores the title, URL and thought, then closes the tab (with Undo).
+   - **Saving to the note beside** adds `- [Title](url) — thought` to that note, and the tab stays open.
+7. **Folders.**
+   - The Folders button opens a menu: folder → its pages → click to open in a new tab, or "Open All in Tabs".
+   - A new tab shows the space's folders as cards.
+   - Right-click a page: Remove. Right-click a folder: Rename, Delete.
+8. **Saved badge.**
+   - In the address field: "In Rust", "1 note" or "In Rust · 1 note". It appears when the current URL (without the `#fragment`) is in a folder of any space, or appears in a note.
+   - Click it to list those places. Click one to open that folder or open the note beside.
+9. **Note beside.**
+   - A note editor (the existing editor) opens at the right of the page. The divider between them can be dragged.
+   - Choosing the note uses the existing go-to-file picker, limited to notes. The last note used opens by default.
+10. **Sleeping tabs.**
+    - Awake tabs are the visible tab, the 4 most recently used, and any tab set to "Keep Awake" (a small moon on the tab). All other tabs sleep: their webview is closed, and they keep only their title, URL and tile.
+    - At start, only the visible tab of the active space loads.
+    - A sleeping tab loads again when it is clicked.
+11. **Cleanup.**
+    - It runs at start and then each hour, in all spaces.
+    - It deletes (without saving) tabs that have not been visible for 1 hour, are not kept awake, and are one of these:
+      - **empty** (no URL or `about:blank`);
+      - **a search page:** `duckduckgo.com` with `q`; `google.<tld>` or `www.google.<tld>` at `/search`; `bing.com` or `www.bing.com` at `/search`;
+      - **a duplicate:** the same URL without `#fragment` within one space. The copy seen most recently stays, and the visible tab always stays.
+    - Undo brings them all back.
+12. **Ad and tracker blocker**, on by default.
+    - It uses WebKit's content-blocker engine (`WKContentRuleList`). The rules are converted once from **EasyList + EasyPrivacy** and bundled in the app with their license notice. No list is downloaded at run time.
+    - Each site can be switched off in the seal popover.
+13. **Logins:** all spaces share one site-data store, so you sign in once for all spaces. *(Assistant's call: simple. Separate logins per space would need a separate WebKit data store for each space; that is a later option.)* Delete Space does not clear site data.
+14. **Private tab.**
+    - It is opened from the + right-click menu or the palette.
+    - It shows "Private" in the address field and uses `incognito(true)`.
+    - It is never stored, so it is gone after a restart.
+    - It is never cleaned up by the rules above, and it **never sleeps**: sleeping would lose its login. It closes at quit.
+    - Each private tab has its own session, so a login in one private tab does not carry over to another one. *(Assistant's call: that is how Tauri's `incognito` works; a shared private session is a later option.)*
+15. **App shortcuts work while a page has focus.** A native menu accelerator takes the key before any webview sees it, so two groups are needed:
+    - **App-wide menu items** (always on): ⌘1–⌘6, ⌘K, ⌘P, ⌘B and ⌘⇧F. These are already app shortcuts. **Workspaces switch with ⌘ only.** Today ⌃1–5 also switches workspaces (`Shell.tsx`), and that use of ⌃ is removed. *(Assistant's call: ⌃ is needed for spaces, and the terminal needs ⌃ keys.)*
+    - **Browser-only menu items** (enabled only while the Browser workspace is active): ⌘T, ⌘W, ⌘L, ⌘S, ⌘R, ⌘[, ⌘] and ⌃1–⌃9. Rust enables and disables them when the workspace changes, so the editor (for example ⌘[ to indent) and the terminal keep these keys in other workspaces.
+    - Each item sends one event to the main webview, which routes it. In the Browser workspace, ⌘S saves the note beside when its editor has focus, and otherwise it opens the Save box.
+    - The menu also keeps the standard **Edit** items (Undo, Redo, Cut, Copy, Paste, Select All), or copy and paste stop working.
+16. **Palette (⌘K) finds tabs:** open tabs in all spaces and saved folder pages appear as entries.
+17. **Links in notes:** ⌘-click on an `http(s)` link in a note opens it in a new tab of the current space and switches to ⌘1.
+
+**Non-goals (later):**
+- extensions;
+- downloads (they are blocked);
+- file uploads;
+- a history list;
+- find in page;
+- zoom;
+- real favicons (letter tiles only, because fetching favicons would be a network call from Rust);
+- picture-in-picture;
+- pages side by side;
+- reading view;
+- syncing;
+- the activity log (step 7);
+- weather on Today.
+
+**Anti-goals:**
+- A web page that can call any app command, or read notes or data.
+- The app closing a **real** page by itself. Only the §2.11 throwaway kinds close automatically.
+- Browser folders, tabs or history leaking into Notes: no Markdown files are written unless the owner saves to the note beside.
+- A private tab that leaves its URL anywhere on disk.
+- Any outbound request made by the app, other than the page loads the owner starts. This includes the ad list, favicons and update checks.
+- A loud UI. Follow `.superpowers/design/apple-DESIGN.md` and the app's dark tokens: neutral greys, the selected row is a faint white overlay, no blue fills, no emoji, and press `scale(.95)`.
+
+## 3. How it works
+
+**Native child webviews.**
+- Tauri's `unstable` feature (`Window::add_child`) gives each awake tab one child webview, labelled `browser-<n>`, in the main window.
+- The React workspace renders the toolbar, the tab row, and an empty page `div`. A `ResizeObserver` and window resizes send that `div`'s rectangle to Rust, which places the visible tab's webview over it.
+- Webviews are hidden when:
+  - the Browser workspace is not active;
+  - the tab is not visible;
+  - any app popover, menu, palette or toast covers the page. The native view always draws above the DOM, so popovers over the page area hide the webview while they are open.
+- **Build task 1 is a spike:** one tab, address field and back/forward. The owner hand-checks it in the running app. If placement, flicker or crashes make it unusable, stop and ask the owner before switching to the fallback (a separate browser window).
+
+**Rust module `src-tauri/src/browser/`** (privacy-critical):
+- **Commands** (main webview only):
+  - open, place (rect or hide), go (input), nav (back, forward, reload), close and focus;
+  - adblock site on/off;
+  - the browser data commands (below).
+- **Checks:**
+  - Ids match `^browser-[0-9]+$`.
+  - `to_url`: a full `http(s)` URL is used as it is; text with no spaces and a dot gets `https://`; everything else becomes `https://www.google.com/search?q=<encoded>`.
+  - `on_navigation` allows only web content: `http`, `https`, and the `about:`, `blob:` and `data:` schemes that iframes use (WebKit asks for every frame). App, asset and file URLs are refused.
+  - `on_download` returns false.
+  - `on_new_window` opens the link in the same tab.
+- **Events:** back and forward use fixed `eval` strings (`history.back()`), and no other script goes into pages. The module sends `browser://page {id, url, title}` only to the main webview, when a load finishes and when the title changes.
+- **Ad blocker:**
+  - The rule JSON is compiled once with `WKContentRuleListStore` and cached in the app data folder.
+  - It is attached to each webview's `WKUserContentController` via `with_webview`, using the `objc2-web-kit` crate (the same family as the `objc2-*` crates already used).
+  - Sites that are switched off use a small extra list with `ignore-previous-rules` for those domains.
+  - WebKit limits a list to about 150k rules, so the bundle is split if needed.
+  - The conversion script and its source list versions are committed under `tools/adblock/`.
+  - **License:** EasyList is GPLv3 / CC BY-SA 3.0, so its notice is shipped with the app. This is fine for personal use; the owner must check it before publishing the app.
+
+**Storage: `~/big-app-data/browser.sqlite`**, written only by `browser/db.rs`:
+- `spaces(id, name, color, ord)`
+- `tabs(id, space, url, title, seen_ms, awake, ord)` (private tabs are never inserted)
+- `folders(id, space, name, ord)`
+- `pages(id, folder, title, url, thought, added_ms)`
+- `adblock_off(host)`
+
+It has a schema version and migration tests, in the same pattern as `money.sqlite`.
+
+**Notes lookup for the badge:** a read-only command returns the notes whose text contains the URL. It may use the existing note index or scan the notes folder; this is the builder's choice, with a test. Saving to the note beside goes through the open editor (an insert at the end of the document followed by its normal save), so it never fights the editor.
+
+**Capabilities:**
+- `main.json` targets `"webviews": ["main"]`. This is already done on this branch, with a privacy test proving that no capability reaches `browser-*`.
+- Tauri also refuses IPC from remote origins that no capability lists.
+- New commands get their `allow-*` grants in `main.json` only, and `MAIN_PERMS` in `tests/privacy_config.rs` lists them.
+- Privacy tests are added for these:
+  - no `ureq` in the browser module;
+  - the ad list path is bundled, not fetched;
+  - private tabs are never written to `browser.sqlite`.
+
+## 4. Build phases (each ends with an owner hand check)
+
+1. **Spike:** the Browser workspace at ⌘1 with the shortcut shift, one tab, the address field, back, forward and reload, and the safety seal. This is the go or no-go point for child webviews.
+2. **Tabs, spaces and storage:** tabs, spaces, sleeping and Keep Awake, `browser.sqlite`, the native menu accelerators and the Edit menu.
+3. **Saving:** the ⌘S box, folders, the new-tab folder cards, Undo, cleanup, Note beside and the badge.
+4. **Blocker and the rest:** the ad blocker, private tab, palette tab search and note link ⌘-click.
+
+## 5. Known limits (accepted)
+
+- `/` focuses the address field only when the focus is in the app's own controls. Inside a page, `/` belongs to the page; YouTube and GitHub use it.
+- YouTube video ads are served from YouTube's own domains, so a rule list cannot block them reliably.
+- Sign-in flows that need a popup window may fail, because new windows open in the same tab.
+- A tab that wakes up loads its page again: the scroll position and unsent form text can be lost.
+- Dockview is not used in the Browser workspace, so its panes cannot be dragged there. Note beside is the only split.
+
+## 6. Calls the assistant made (owner to check)
+
+- The first space is "Personal", and space colors are 6 system colors used only for the space dot.
+- 4 recent tabs stay awake, and the idle time for cleanup is 1 hour.
+- Duplicates are counted within one space, not across spaces.
+- The Save box puts the last-used folder first. Saving to a folder closes the tab; saving to the note beside keeps it open.
+- Search is Google (owner choice, 2026-11-15; was DuckDuckGo).
+- Tiles are letters, with no favicons.
+- The ad lists are bundled and updated only with app updates.
+- Private tabs never sleep and are never cleaned up automatically. Each has its own session, and all of them close at quit.
+- All spaces share logins.
+- Workspaces switch with ⌘1–⌘6 only; ⌃ is for spaces.
+- Phases 1–4 are separate PRs. If phase 1 fails, the fallback is a separate browser window, after the owner's OK.

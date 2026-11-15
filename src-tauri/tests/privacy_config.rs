@@ -221,6 +221,11 @@ const MAIN_PERMS: &[&str] = &[
     "allow-invest-add",
     "allow-invest-delete",
     "allow-invest-refresh",
+    // Browser: open/place/navigate the child webview; pages themselves get no grants.
+    "allow-browser-open",
+    "allow-browser-place",
+    "allow-browser-go",
+    "allow-browser-nav",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
@@ -255,9 +260,75 @@ fn capability_files_are_exactly_main_and_capture() {
 #[test]
 fn main_window_capability_is_exact() {
     let cap = capability("main.json");
-    assert_eq!(cap["windows"], serde_json::json!(["main"]));
+    assert!(
+        cap["windows"].is_null(),
+        "a window match grants every webview in it"
+    );
+    assert_eq!(cap["webviews"], serde_json::json!(["main"]));
     assert!(cap["remote"].is_null(), "remote URLs must not get IPC");
     assert_eq!(permissions(&cap), MAIN_PERMS);
+}
+
+/// `*` matches any run of characters, as in Tauri's capability patterns.
+fn glob(pattern: &str, s: &str) -> bool {
+    match pattern.split_once('*') {
+        None => pattern == s,
+        Some((head, tail)) => {
+            s.starts_with(head)
+                && (0..=s.len() - head.len()).any(|i| glob(tail, &s[head.len() + i..]))
+        }
+    }
+}
+
+/// Browser pages live in child webviews (`browser-<n>`) inside the main window. No capability
+/// may reach them: not by webview label, and not by matching the window that holds them.
+#[test]
+fn no_capability_reaches_browser_webviews() {
+    assert!(glob("browser-*", "browser-1") && !glob("main", "browser-1"));
+    for file in ["main.json", "capture.json"] {
+        let cap = capability(file);
+        let labels = |key: &str| -> Vec<String> {
+            cap[key]
+                .as_array()
+                .map(|a| a.iter().map(|v| v.as_str().unwrap().to_string()).collect())
+                .unwrap_or_default()
+        };
+        for w in labels("windows") {
+            assert!(
+                !glob(&w, "main"),
+                "{file}: window {w} grants the browser webviews"
+            );
+        }
+        for w in labels("webviews") {
+            assert!(
+                !glob(&w, "browser-1"),
+                "{file}: webview {w} matches a browser page"
+            );
+        }
+        assert!(
+            cap["remote"].is_null(),
+            "{file}: remote URLs must not get IPC"
+        );
+    }
+}
+
+/// Pages get no app script and no app events: the only scripts are the fixed history calls,
+/// and every event goes to the main webview by label.
+#[test]
+fn browser_module_scripts_and_events_are_fixed() {
+    let src = read("src/browser/mod.rs");
+    for (i, _) in src.match_indices(".eval(") {
+        let arg = &src[i + 6..];
+        assert!(
+            arg.starts_with("\"history.back()\")") || arg.starts_with("\"history.forward()\")"),
+            "browser eval with a non-fixed script"
+        );
+    }
+    assert!(
+        !src.contains(".emit("),
+        "browser events must use emit_to the main webview"
+    );
+    assert!(src.contains("EventTarget::webview(\"main\")"));
 }
 
 #[test]

@@ -1,5 +1,6 @@
 pub mod app_menu;
 pub mod attachments;
+pub mod browser;
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
@@ -154,6 +155,10 @@ pub fn run() {
             money::invest_add,
             money::invest_delete,
             money::invest_refresh,
+            browser::browser_open,
+            browser::browser_place,
+            browser::browser_go,
+            browser::browser_nav,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
