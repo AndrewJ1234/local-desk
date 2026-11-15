@@ -66,6 +66,7 @@ export function CodeSidebar() {
   expandedRef.current = expanded;
   // Only the newest ignored load may write the map; older ones are stale.
   const ignoredSeq = useRef(0);
+  const refreshTimer = useRef<number | undefined>(undefined);
 
   const loadRoot = useCallback(async (dir: string) => {
     try {
@@ -126,12 +127,16 @@ export function CodeSidebar() {
     void reload();
     const offs: Array<() => void> = [];
     let disposed = false;
-    void listen("fs://changed", () => void refresh()).then((u) => (disposed ? u() : offs.push(u)));
+    void listen("fs://changed", () => {
+      window.clearTimeout(refreshTimer.current);
+      refreshTimer.current = window.setTimeout(() => void refresh(), 500);
+    }).then((u) => (disposed ? u() : offs.push(u)));
     const offProject = on("project-changed", reload);
     return () => {
       disposed = true;
       offs.forEach((f) => f());
       offProject();
+      window.clearTimeout(refreshTimer.current);
     };
   }, [reload, refresh]);
 

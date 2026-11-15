@@ -57,15 +57,20 @@ export function GitSidebar() {
   const [commits, setCommits] = useState<api.Commit[]>([]);
   const [error, setError] = useState<string | null>(null);
   const timer = useRef<number | undefined>(undefined);
+  // Only the newest load may write state; older ones are stale (e.g. after a project switch).
+  const loadSeq = useRef(0);
 
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     try {
       const st = await api.gitStatus();
-      setCommits(st ? await api.gitLog(LOG_LIMIT) : []);
+      const log = st ? await api.gitLog(LOG_LIMIT) : [];
+      if (seq !== loadSeq.current) return;
+      setCommits(log);
       setStatus(st);
       setError(null);
     } catch (e) {
-      setError(String(e));
+      if (seq === loadSeq.current) setError(String(e));
     }
   }, []);
 
@@ -107,12 +112,16 @@ export function GitSidebar() {
               <div className="git-label">WORKTREES</div>
               {status.worktrees.map((w) => (
                 <div key={w.path} className={w.current ? "git-wt current" : "git-wt"} title={w.path}>
-                  {w.branch ?? w.path.split("/").pop()}
+                  {w.branch ? `${w.path.split("/").pop()} · ${w.branch}` : w.path.split("/").pop()}
                 </div>
               ))}
             </>
           )}
-          <div className="git-label">HISTORY</div>
+          {commits.length === 0 ? (
+            <div className="sidebar-empty git-note">No commits yet</div>
+          ) : (
+            <div className="git-label">HISTORY</div>
+          )}
           <div className="git-history">
             {commits.map((c, i) => (
               <div
