@@ -4,6 +4,7 @@ pub mod browser;
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
+pub mod git;
 pub mod habits;
 pub mod index;
 pub mod markets;
