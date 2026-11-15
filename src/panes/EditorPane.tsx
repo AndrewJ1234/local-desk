@@ -16,6 +16,7 @@ import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from 
 import { linkExtensions } from "../notes/editorLinks";
 import { slashExtension } from "../notes/slashCommands";
 import { livePreview } from "../notes/livePreview";
+import { notesMarkdown } from "../notes/listEditing";
 import { isMarkdownPath } from "../notes/links";
 import { autosave } from "../notes/autosave";
 import { Connections } from "../notes/Connections";
@@ -217,7 +218,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               editorTheme,
               syntaxHighlighting(darkHighlight),
               language.of([]),
-              isMarkdownPath(path) ? [slashExtension(), livePreview()] : [],
+              isMarkdownPath(path) ? [notesMarkdown(), slashExtension(), livePreview()] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
                     openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),
@@ -248,7 +249,8 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
         viewRef.current = view;
         if (params.line !== undefined) jumpToLine(view, params.line);
 
-        const desc = LanguageDescription.matchFilename(languages, path);
+        // Notes load Markdown above, with its list keys; other files load their language here.
+        const desc = isMarkdownPath(path) ? null : LanguageDescription.matchFilename(languages, path);
         if (desc) {
           void desc
             .load()
