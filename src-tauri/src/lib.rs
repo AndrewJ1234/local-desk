@@ -1,4 +1,5 @@
 pub mod app_menu;
+pub mod attachments;
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
