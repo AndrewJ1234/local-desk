@@ -62,6 +62,16 @@ function paneTitle(p: PaneParams): string {
   }
 }
 
+/** Closes every editor of `path` in every workspace, without asking (the note is being trashed). */
+export function closeEditors(path: string): void {
+  for (const api of apis.values()) {
+    for (const p of [...api.panels]) {
+      const x = p.params as PaneParams | undefined;
+      if (x?.kind === "editor" && x.path === path) p.api.close();
+    }
+  }
+}
+
 /** Opens a pane in `ws`; with `position`, beside the active pane (split screen). */
 export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): void {
   const api = apis.get(ws);

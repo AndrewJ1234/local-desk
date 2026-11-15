@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmClose, isPanelDirty, openPane, registerWorkspaceApi, setPanelDirty, workspaceOf } from "./panes";
+import { closeEditors, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, setPanelDirty, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -66,5 +66,21 @@ describe("openPane", () => {
     openPane("notes", { kind: "terminal" });
     expect(added[0].position).toEqual({ direction: "right" });
     expect(added[1].position).toBeUndefined();
+  });
+});
+
+describe("closeEditors", () => {
+  it("closes every editor of the path in every workspace, and nothing else", () => {
+    const closed: string[] = [];
+    const panel = (id: string, params: PaneParams) => ({ id, params, api: { close: () => closed.push(id) } });
+    const fake = (panels: ReturnType<typeof panel>[]) => ({ panels }) as unknown as DockviewApi;
+    registerWorkspaceApi("notes", fake([
+      panel("a", { kind: "editor", path: "/n/x.md" }),
+      panel("b", { kind: "editor", path: "/n/y.md" }),
+      panel("c", { kind: "timeline", subject: "/n/x.md" }),
+    ]));
+    registerWorkspaceApi("code", fake([panel("d", { kind: "editor", path: "/n/x.md" })]));
+    closeEditors("/n/x.md");
+    expect(closed.sort()).toEqual(["a", "d"]);
   });
 });
