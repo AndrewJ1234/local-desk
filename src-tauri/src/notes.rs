@@ -130,7 +130,7 @@ pub fn write_text_in(guard: &PathGuard, path: &Path, content: &str) -> Result<()
 
 pub fn create_note_in(guard: &PathGuard, notes: &Path, name: &str) -> Result<PathBuf, PathError> {
     if name.is_empty() || name.contains('/') || name.contains("..") {
-        return Err(PathError::Forbidden("invalid note name".into()));
+        return Err(PathError::Forbidden("A note name cannot be empty or contain / or ..".into()));
     }
     let p = guard.check(&notes.join(format!("{name}.md")))?;
     fs::OpenOptions::new()
@@ -139,7 +139,7 @@ pub fn create_note_in(guard: &PathGuard, notes: &Path, name: &str) -> Result<Pat
         .open(&p)
         .map_err(|e| {
             if e.kind() == std::io::ErrorKind::AlreadyExists {
-                PathError::Forbidden("note already exists".into())
+                PathError::Forbidden("A note with this name already exists.".into())
             } else {
                 e.into()
             }
