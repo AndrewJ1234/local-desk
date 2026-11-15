@@ -12,7 +12,7 @@ async function newNote(name: string): Promise<void> {
     shell.switchWorkspace("notes");
     openPane("notes", { kind: "editor", path });
   } catch (e) {
-    window.alert(String(e));
+    window.alert(api.errorText(e));
   }
 }
 
@@ -34,7 +34,7 @@ async function openFolder(): Promise<void> {
   try {
     await openProjectFolder();
   } catch (e) {
-    window.alert(String(e));
+    window.alert(api.errorText(e));
   }
 }
 
@@ -43,7 +43,7 @@ async function changeDictationShortcut(accel: string): Promise<void> {
     await api.setDictationShortcut(accel);
     emit("settings-changed");
   } catch (e) {
-    window.alert(String(e));
+    window.alert(api.errorText(e));
   }
 }
 
@@ -53,7 +53,7 @@ async function setNudge(enabled: boolean, time?: string): Promise<void> {
     await api.setNudge(enabled, time ?? s.nudge_time);
     window.alert(enabled ? `Journal nudge on, daily at ${time ?? s.nudge_time}.` : "Journal nudge off.");
   } catch (e) {
-    window.alert(String(e));
+    window.alert(api.errorText(e));
   }
 }
 
@@ -63,7 +63,7 @@ async function screenTime(fn: () => Promise<void>, done: string): Promise<void> 
     emit("habits-changed");
     window.alert(done);
   } catch (e) {
-    window.alert(String(e));
+    window.alert(api.errorText(e));
   }
 }
 
@@ -72,7 +72,7 @@ async function deleteModel(): Promise<void> {
     await api.modelDelete();
     window.alert("Dictation model deleted.");
   } catch (e) {
-    window.alert(String(e));
+    window.alert(api.errorText(e));
   }
 }
 
@@ -80,7 +80,7 @@ async function changeCaptureShortcut(accel: string): Promise<void> {
   try {
     await api.setCaptureShortcut(accel);
   } catch (e) {
-    window.alert(String(e));
+    window.alert(api.errorText(e));
   }
 }
 

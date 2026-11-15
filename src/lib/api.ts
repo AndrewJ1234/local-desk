@@ -152,6 +152,16 @@ export interface DictationStopped {
 export const onDictationStopped = (cb: (s: DictationStopped) => void): Promise<UnlistenFn> =>
   listen<DictationStopped>("dictation://stopped", (e) => cb(e.payload));
 export const onNudgeOpen = (cb: () => void): Promise<UnlistenFn> => listen("nudge://open", () => cb());
+/** The File menu's New Tab (⌘T) and Close Tab (⌘W) items. */
+export type MenuItemId = "new-tab" | "close-tab";
+/** Calls `cb` with the item id when New Tab or Close Tab is chosen. */
+export const onMenuTab = async (cb: (item: MenuItemId) => void): Promise<UnlistenFn> => {
+  const offs = await Promise.all([
+    listen("menu://new-tab", () => cb("new-tab")),
+    listen("menu://close-tab", () => cb("close-tab")),
+  ]);
+  return () => offs.forEach((off) => off());
+};
 
 // Habits (step 4). Screen time is measured in Rust; only daily totals per app/site arrive here.
 export interface Habit {
