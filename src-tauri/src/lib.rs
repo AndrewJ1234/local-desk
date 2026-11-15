@@ -1,3 +1,4 @@
+pub mod app_menu;
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
@@ -40,6 +41,8 @@ pub fn run() {
                 })
                 .build(),
         )
+        .menu(app_menu::build)
+        .on_menu_event(app_menu::on_event)
         .setup(|app| {
             // Must run before any PathGuard is built: guards drop roots that don't exist.
             paths::ensure_data_dirs(&paths::data_dir())?;
