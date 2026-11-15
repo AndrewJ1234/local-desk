@@ -1,10 +1,14 @@
 import { EditorState, type Extension } from "@codemirror/state";
+import type { EditorView } from "@codemirror/view";
+import { pickFiles } from "./attachments";
 
-/** How a command changes the line: replace its marker, make a divider, or insert text at the "/". */
+/** How a command changes the line: replace its marker, make a divider, insert text at the "/",
+ * or attach files (the "/query" is removed, then the macOS picker opens). */
 type Apply =
   | { kind: "line"; prefix: string }
   | { kind: "divider" }
-  | { kind: "insert"; text: string; cursorInside: number };
+  | { kind: "insert"; text: string; cursorInside: number }
+  | { kind: "attach" };
 
 export type Command = { name: string; description: string; markdown: string } & Apply;
 
@@ -27,6 +31,7 @@ export const COMMANDS: Command[] = [
   { name: "Divider", description: "A line between parts", markdown: "---", kind: "divider" },
   { name: "Link", description: "A link to a web page", markdown: "[text](https://)", kind: "insert", text: "[text](https://)", cursorInside: 1 },
   { name: "Link to a note", description: "Connect to another note", markdown: "[[]]", kind: "insert", text: "[[]]", cursorInside: 2 },
+  { name: "File…", description: "Attach an image or file", markdown: "", kind: "attach" },
 ];
 
 const MARKER = /^(\s*)(?:#{1,6} |- \[[ xX]\] |[-*] |\d+\. |> )/;
@@ -40,6 +45,9 @@ export function applyCommand(
 ): { text: string; cursor: number } {
   const before = lineText.slice(0, slashFrom);
   const after = lineText.slice(cursor);
+  if (cmd.kind === "attach") {
+    return { text: before + after, cursor: slashFrom };
+  }
   if (cmd.kind === "insert") {
     return { text: before + cmd.text + after, cursor: slashFrom + cmd.cursorInside };
   }
@@ -53,12 +61,9 @@ export function applyCommand(
 }
 
 // Structural types for CodeMirror's completion API (provided by basicSetup).
+type SlashView = Pick<EditorView, "state" | "dispatch">;
 interface CompletionContext {
   matchBefore(re: RegExp): { from: number; to: number; text: string } | null;
-}
-interface SlashView {
-  state: { doc: { lineAt(pos: number): { from: number; to: number; text: string } } };
-  dispatch(spec: { changes: { from: number; to: number; insert: string }; selection: { anchor: number } }): void;
 }
 
 /** Offers the "/" menu when "/" starts a line or follows whitespace. */
@@ -84,6 +89,7 @@ export function slashCompletions(ctx: CompletionContext) {
           changes: { from: l.from, to: l.to, insert: pad + r.text },
           selection: { anchor: l.from + pad.length + r.cursor },
         });
+        if (cmd.kind === "attach") pickFiles(view, l.from + r.cursor);
       },
     })),
   };

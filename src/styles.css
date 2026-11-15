@@ -690,6 +690,25 @@ body.resizing {
 }
 .cm-wikilink { color: #5ca8ff; }
 .cm-tag { color: #d0bf69; }
+
+/* Attachments in notes: an image under its line, other files as one quiet row. */
+.cm-attach-src { color: var(--faint); font-size: var(--fs-meta); }
+.cm-attach-image { display: block; padding: 6px 0 4px; }
+.cm-attach-image img { display: block; max-width: 100%; max-height: 480px; border-radius: 6px; }
+.cm-attach-missing { display: block; padding: 2px 0; color: var(--faint); font-size: var(--fs-meta); }
+.cm-attach-file {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  cursor: pointer;
+  transition: background 120ms var(--ease);
+}
+.cm-attach-file:hover { background: rgba(255, 255, 255, 0.09); }
+.cm-attach-file svg { color: var(--faint); }
 .cm-editor.mod-held .cm-wikilink,
 .cm-editor.mod-held .cm-tag { text-decoration: underline; cursor: pointer; }
 /* Markdown notes: prose font, no line numbers, live look (src/notes/livePreview.ts classes). */

@@ -17,6 +17,7 @@ import { linkExtensions } from "../notes/editorLinks";
 import { slashExtension } from "../notes/slashCommands";
 import { livePreview } from "../notes/livePreview";
 import { notesMarkdown } from "../notes/listEditing";
+import { attachments } from "../notes/attachments";
 import { isMarkdownPath } from "../notes/links";
 import { autosave } from "../notes/autosave";
 import { Connections } from "../notes/Connections";
@@ -218,7 +219,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               editorTheme,
               syntaxHighlighting(darkHighlight),
               language.of([]),
-              isMarkdownPath(path) ? [notesMarkdown(), slashExtension(), livePreview()] : [],
+              isMarkdownPath(path) ? [notesMarkdown(), slashExtension(), livePreview(), attachments(path)] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
                     openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),

@@ -45,6 +45,34 @@ export function errorText(e: unknown): string {
   return String(e);
 }
 
+// Attachments (src-tauri/src/attachments.rs). Paths and names go in percent-encoded headers.
+export interface Attached {
+  lines: string[];
+  errors: string[];
+}
+/** ⌘V: sends the file's bytes; images get a "Pasted image …" name, other files keep theirs. */
+export const attachBytes = async (note: string, file: File): Promise<string> =>
+  invoke<string>("attach_bytes", new Uint8Array(await file.arrayBuffer()), {
+    headers: {
+      "x-note": encodeURIComponent(note),
+      "x-mime": encodeURIComponent(file.type),
+      ...(!file.type.startsWith("image/") && file.name && { "x-name": encodeURIComponent(file.name) }),
+    },
+  });
+export const attachDrop = (ticket: number, note: string) => invoke<Attached>("attach_drop", { ticket, note });
+export const attachPick = (note: string) => invoke<Attached>("attach_pick", { note });
+export const attachmentData = (note: string, link: string) => invoke<string>("attachment_data", { note, link });
+export const openAttachment = (note: string, link: string) => invoke<void>("open_attachment", { note, link });
+/** A Finder drop on the window; x and y are physical pixels. Nothing is copied until attachDrop. */
+export interface Dropped {
+  ticket: number;
+  x: number;
+  y: number;
+  count: number;
+}
+export const onAttachDropped = (cb: (d: Dropped) => void): Promise<UnlistenFn> =>
+  listen<Dropped>("attach://dropped", (e) => cb(e.payload));
+
 /** Moves a note (a .md file in the notes folder) to the macOS Trash. */
 export const trashNote = (path: string) => invoke<void>("trash_note", { path });
 
