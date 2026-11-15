@@ -5,6 +5,8 @@ import { openPane } from "../shell/panes";
 import { openProjectFolder } from "../shell/actions";
 import { refreshTree } from "./codeTree";
 import { on } from "../lib/events";
+import { Icon } from "../shell/Icon";
+import { fileBadge } from "./fileBadge";
 
 function TreeRow(props: {
   entry: api.Entry;
@@ -16,6 +18,7 @@ function TreeRow(props: {
 }) {
   const { entry, depth, children, expanded, onToggle, onOpen } = props;
   const kids = children[entry.path];
+  const badge = entry.is_dir ? null : fileBadge(entry.name);
   return (
     <div>
       <div
@@ -23,9 +26,13 @@ function TreeRow(props: {
         style={{ paddingLeft: 8 + depth * 12 }}
         onClick={() => (entry.is_dir ? onToggle(entry) : onOpen(entry.path))}
       >
-        <span className="tree-glyph">
-          {entry.is_dir ? (expanded.has(entry.path) ? "▾" : "▸") : "·"}
-        </span>
+        {badge ? (
+          <span className="tree-badge" style={{ color: badge.color }}>
+            {badge.label}
+          </span>
+        ) : (
+          <span className="tree-glyph">{expanded.has(entry.path) ? "▾" : "▸"}</span>
+        )}
         {entry.name}
       </div>
       {entry.is_dir &&
@@ -151,8 +158,8 @@ export function CodeSidebar() {
     <div className="sidebar-panel">
       <div className="sidebar-header">
         <span>Code</span>
-        <button className="primary" onClick={() => void pickFolder()}>
-          Open folder…
+        <button className="icon-btn" aria-label="Open folder" title="Open folder…" onClick={() => void pickFolder()}>
+          <Icon name="folder" />
         </button>
       </div>
       {error && (
@@ -161,7 +168,14 @@ export function CodeSidebar() {
         </div>
       )}
       {!project ? (
-        <div className="sidebar-empty">No project folder open.</div>
+        <div className="tree">
+          <div className="tree-row tree-open" onClick={() => void pickFolder()}>
+            <span className="tree-glyph">
+              <Icon name="folder" size={12} />
+            </span>
+            Open a folder…
+          </div>
+        </div>
       ) : (
         <div className="tree">
           {(children[project] ?? []).map((e) => (
