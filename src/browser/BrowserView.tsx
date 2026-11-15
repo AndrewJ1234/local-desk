@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { browserGo, browserNav, browserOpen, browserPlace, onBrowserPage, type Rect } from "../lib/api";
 import { displayAddress, sealOf } from "./address";
+import { takePendingUrl } from "./open";
+import { on } from "../lib/events";
 
 // ponytail: one tab with a fixed id; phase 2 adds the tab row, spaces and sleeping tabs.
 const TAB = 1;
@@ -112,6 +114,16 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       setError(String(e));
     }
   };
+
+  // A headline from Today waits as a pending URL; load it through the same path as the address field.
+  useEffect(() => {
+    const take = () => {
+      const u = takePendingUrl();
+      if (u) void go(u);
+    };
+    take();
+    return on("browser-open", take);
+  });
 
   const nav = (action: "back" | "forward" | "reload") =>
     void browserNav(TAB, action).catch((e) => setError(String(e)));
