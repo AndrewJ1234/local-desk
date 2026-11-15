@@ -3,7 +3,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 export type CardVariant = "panel" | "group";
 
 /** One Today card: a panel (compact view) or a titled group (list view). Children are `<li>` rows. */
-export function Card({ variant, title, meta, children }: { variant: CardVariant; title: string; meta?: ReactNode; children: ReactNode }) {
+export function Card({ variant, title, meta, children }: { variant: CardVariant; title: ReactNode; meta?: ReactNode; children: ReactNode }) {
   const head = (
     <>
       {title} {meta !== undefined && <span className="card-meta">{meta}</span>}
