@@ -16,6 +16,8 @@ pub struct Settings {
     pub nudge_time: String,
     /// Screen-time recording paused by the owner.
     pub screen_time_paused: bool,
+    /// City for the Today weather card (coordinates rounded to 1 decimal).
+    pub weather_city: Option<crate::markets::weather::City>,
 }
 
 impl Default for Settings {
@@ -28,6 +30,7 @@ impl Default for Settings {
             nudge_enabled: true,
             nudge_time: "21:00".to_string(),
             screen_time_paused: false,
+            weather_city: None,
         }
     }
 }
@@ -134,8 +137,23 @@ mod tests {
             nudge_enabled: false,
             nudge_time: "07:30".into(),
             screen_time_paused: true,
+            weather_city: Some(crate::markets::weather::City {
+                label: "Brooklyn, New York, US".into(),
+                lat: 40.7,
+                lon: -73.9,
+            }),
         };
         save_settings(&f, &s).unwrap();
         assert_eq!(load_settings(&f), s);
+    }
+
+    #[test]
+    fn old_file_without_weather_city_still_loads() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("settings.json");
+        std::fs::write(&f, r#"{"capture_shortcut":"Alt+X"}"#).unwrap();
+        let s = load_settings(&f);
+        assert_eq!(s.capture_shortcut, "Alt+X");
+        assert_eq!(s.weather_city, None);
     }
 }
