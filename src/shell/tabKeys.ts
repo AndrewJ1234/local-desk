@@ -2,10 +2,10 @@
 import type { MenuItemId } from "../lib/api";
 import type { WorkspaceId } from "../workspaces";
 
-export type TabAction = "new-terminal" | "ask-note-name" | "close-active";
+export type TabAction = "new-terminal" | "new-blank-tab" | "close-active";
 
 export function tabAction(ws: WorkspaceId, item: MenuItemId): TabAction | null {
   if (ws !== "code" && ws !== "notes") return null;
   if (item === "close-tab") return "close-active";
-  return ws === "code" ? "new-terminal" : "ask-note-name";
+  return ws === "code" ? "new-terminal" : "new-blank-tab";
 }

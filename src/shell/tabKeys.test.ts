@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { tabAction } from "./tabKeys";
 
 describe("tabAction", () => {
-  it("⌘T opens a terminal in Code and asks a note name in Notes", () => {
+  it("⌘T opens a terminal in Code and an empty New tab in Notes", () => {
     expect(tabAction("code", "new-tab")).toBe("new-terminal");
-    expect(tabAction("notes", "new-tab")).toBe("ask-note-name");
+    expect(tabAction("notes", "new-tab")).toBe("new-blank-tab");
   });
 
   it("⌘W closes the active tab in Code and Notes", () => {
