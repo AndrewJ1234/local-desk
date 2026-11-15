@@ -22,8 +22,7 @@ function savePinned(pinned: string[]): void {
   globalThis.localStorage.setItem(PINNED_KEY, JSON.stringify(pinned));
 }
 
-/** `askName`: ⌘T asked for a new note; show the name field, then call `onAsked`. */
-export function NotesSidebar(props: { askName?: boolean; onAsked?: () => void }) {
+export function NotesSidebar() {
   const [notes, setNotes] = useState<api.NoteMeta[]>([]);
   const [query, setQuery] = useState("");
   const [pinned, setPinned] = useState<string[]>(loadPinned);
@@ -50,14 +49,6 @@ export function NotesSidebar(props: { askName?: boolean; onAsked?: () => void })
       offs.forEach((f) => f());
     };
   }, [reload]);
-
-  const { askName, onAsked } = props;
-  useEffect(() => {
-    if (!askName) return;
-    setError("");
-    setNaming("");
-    onAsked?.();
-  }, [askName, onAsked]);
 
   const setPins = (next: string[]) => {
     setPinned(next);

@@ -27,6 +27,7 @@ import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
 import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
+import { NewTabPane } from "../notes/NewTabPane";
 import { CodeSidebar } from "../sidebars/CodeSidebar";
 import { NotesSidebar } from "../sidebars/NotesSidebar";
 import { Today } from "../today/Today";
@@ -48,7 +49,13 @@ type SearchProps = {
 import { IconBar } from "./IconBar";
 import { iconBarClick, type SidebarPanel } from "./iconBarClick";
 
-const COMPONENTS = { terminal: TerminalPane, editor: EditorPane, graph: GraphPane, timeline: TimelinePane };
+const COMPONENTS = {
+  terminal: TerminalPane,
+  editor: EditorPane,
+  graph: GraphPane,
+  timeline: TimelinePane,
+  newtab: NewTabPane,
+};
 
 /** Closes a pane; an editor with unsaved changes asks first. Used by the tab's × and by ⌘W. */
 async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknown): Promise<void> {
@@ -133,16 +140,13 @@ function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
     />;
 }
 
-type NewNoteProps = { askName: boolean; onAsked(): void };
-
-function Sidebar(props: { ws: WorkspaceId; panel?: SidebarPanel; search: SearchProps; newNote: NewNoteProps }) {
-  const { ws, panel, search } = props;
+function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel; search: SearchProps }) {
   if (panel === "search") return <SearchPanel {...search} />;
   switch (ws) {
     case "code":
       return <CodeSidebar />;
     case "notes":
-      return <NotesSidebar {...props.newNote} />;
+      return <NotesSidebar />;
     default:
       return null;
   }
@@ -156,8 +160,6 @@ export function Shell() {
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
-  // ⌘T in Notes: the Notes sidebar shows its new-note name field, then clears this.
-  const [askNoteName, setAskNoteName] = useState(false);
   const [panels, setPanels] = useState<Record<"code" | "notes", SidebarPanel>>({
     code: "files",
     notes: "files",
@@ -264,10 +266,8 @@ export function Shell() {
         case "new-terminal":
           openPane("code", { kind: "terminal" });
           break;
-        case "ask-note-name":
-          setPanels((prev) => ({ ...prev, notes: "files" }));
-          setSidebarOpen("notes", () => true);
-          setAskNoteName(true);
+        case "new-blank-tab":
+          openPane("notes", { kind: "newtab" });
           break;
         case "close-active": {
           const p = workspaceApi(ws)?.activePanel;
@@ -329,12 +329,7 @@ export function Shell() {
         {showsSidebar && (
           <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
             <div className="sidebar-content">
-              <Sidebar
-                ws={active}
-                panel={panel}
-                search={searchProps}
-                newNote={{ askName: askNoteName, onAsked: () => setAskNoteName(false) }}
-              />
+              <Sidebar ws={active} panel={panel} search={searchProps} />
             </div>
             <div
               className="sidebar-resizer"
