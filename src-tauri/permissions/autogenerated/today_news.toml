@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-today-news"
+description = "Enables the today_news command without any pre-configured scope."
+commands.allow = ["today_news"]
+
+[[permission]]
+identifier = "deny-today-news"
+description = "Denies the today_news command without any pre-configured scope."
+commands.deny = ["today_news"]

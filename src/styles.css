@@ -529,7 +529,7 @@ body.resizing {
 /* Compact: two panels that fit their content, "later" as a row of pills. */
 .today-panels {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: start;
   gap: 12px;
   margin-bottom: 16px;
@@ -1336,3 +1336,28 @@ body.resizing {
 .git-dot.faint.hollow { fill: transparent; }
 .git-subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .git-age { margin-left: 8px; color: var(--faint); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
+
+/* Today cards */
+.today-col { display: grid; gap: 12px; min-width: 0; }
+.card-rows { list-style: none; margin: 0; padding: 0; }
+.card-meta { margin-left: 6px; font-weight: 400; }
+.card-link { padding: 0; background: none; color: inherit; font: inherit; }
+.card-link:hover { background: none; color: var(--text); }
+.card-grow { flex: 1; min-width: 0; }
+.card-ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-faint { color: var(--faint); }
+.card-src { flex: none; color: var(--faint); font-size: 12px; }
+.card-num { flex: none; font-variant-numeric: tabular-nums; }
+.card-pct { width: 54px; text-align: right; }
+.card-pct.up { color: var(--ok); }
+.card-pct.down { color: var(--danger-text); }
+.card-temp { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; }
+.card-input { flex: 1; min-width: 0; }
+.card-pick { cursor: pointer; }
+.card-rows li:has(.card-input):hover { background: none; }
+.card-dot { flex: none; align-self: center; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--pressed); }
+.card-dot:hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.card-dot.on { background: var(--accent); }
+h2 .segmented { display: inline-flex; padding: 1px; }
+h2 .segmented button { padding: 1px 8px; font-size: 11.5px; font-weight: 500; }
+.card-rows li.card-pick:hover { background: var(--hover); }

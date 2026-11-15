@@ -5,6 +5,10 @@ import { CaptureInput } from "./CaptureInput";
 import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
 import { Icon } from "../shell/Icon";
+import { HabitsTodayCard } from "./HabitsTodayCard";
+import { WeatherCard } from "./WeatherCard";
+import { StocksCard } from "./StocksCard";
+import { NewsCard } from "./NewsCard";
 import { loadTodayView, saveTodayView, type TodayView } from "../shell/layoutStore";
 
 const LATER = [
@@ -120,6 +124,8 @@ export function Today() {
           </header>
           <CaptureInput onSaved={refresh} autoFocus voice />
 
+          <HabitsTodayCard variant="group" />
+
           <h2 className="group-title">
             Captured today <span className="label-count">· {captures.length}</span>
           </h2>
@@ -133,6 +139,10 @@ export function Today() {
           <ul className="group note-touch-list">
             {touched.length ? noteRows : <li className="group-empty">No notes changed today.</li>}
           </ul>
+
+          <WeatherCard variant="group" />
+          <StocksCard variant="group" />
+          <NewsCard variant="group" />
 
           <h2 className="group-title">Coming later</h2>
           <ul className="group later-list">
@@ -164,24 +174,32 @@ export function Today() {
         </h1>
         {switcher}
       </header>
-      <CaptureInput onSaved={refresh} autoFocus voice />
       <div className="today-panels">
-        <section className="panel">
-          <h2>Captured today</h2>
-          {captures.length ? (
-            <ul className="capture-list">{captureRows}</ul>
-          ) : (
-            <p className="muted">Nothing captured yet. ⌘⇧N to start.</p>
-          )}
-        </section>
-        <section className="panel">
-          <h2>Notes touched</h2>
-          {touched.length ? (
-            <ul className="note-touch-list">{noteRows}</ul>
-          ) : (
-            <p className="muted">No notes changed today.</p>
-          )}
-        </section>
+        <div className="today-col">
+          <CaptureInput onSaved={refresh} autoFocus voice />
+          <HabitsTodayCard variant="panel" />
+          <section className="panel">
+            <h2>Captured today</h2>
+            {captures.length ? (
+              <ul className="capture-list">{captureRows}</ul>
+            ) : (
+              <p className="muted">Nothing captured yet. ⌘⇧N to start.</p>
+            )}
+          </section>
+          <section className="panel">
+            <h2>Notes touched</h2>
+            {touched.length ? (
+              <ul className="note-touch-list">{noteRows}</ul>
+            ) : (
+              <p className="muted">No notes changed today.</p>
+            )}
+          </section>
+        </div>
+        <div className="today-col">
+          <WeatherCard variant="panel" />
+          <StocksCard variant="panel" />
+          <NewsCard variant="panel" />
+        </div>
       </div>
       <div className="later-row">
         <span className="later-label">Later</span>

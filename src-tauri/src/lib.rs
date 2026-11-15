@@ -31,6 +31,8 @@ pub fn run() {
         .manage(dictation::ModelState::default())
         .manage(dictation::Dictation::default())
         .manage(habits::ScreenState::default())
+        .manage(markets::weather::TodayState::default())
+        .manage(markets::news::NewsState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -157,6 +159,10 @@ pub fn run() {
             money::invest_add,
             money::invest_delete,
             money::invest_refresh,
+            markets::weather::weather_find_city,
+            markets::weather::weather_set_city,
+            markets::weather::today_weather,
+            markets::news::today_news,
             browser::browser_open,
             browser::browser_place,
             browser::browser_go,

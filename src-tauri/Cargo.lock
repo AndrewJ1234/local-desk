@@ -143,6 +143,7 @@ dependencies = [
  "objc2-core-graphics",
  "objc2-foundation",
  "portable-pty",
+ "quick-xml",
  "rusqlite",
  "serde",
  "serde_json",

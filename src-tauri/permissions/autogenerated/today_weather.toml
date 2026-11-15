@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-today-weather"
+description = "Enables the today_weather command without any pre-configured scope."
+commands.allow = ["today_weather"]
+
+[[permission]]
+identifier = "deny-today-weather"
+description = "Denies the today_weather command without any pre-configured scope."
+commands.deny = ["today_weather"]

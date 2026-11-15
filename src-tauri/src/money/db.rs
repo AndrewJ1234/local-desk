@@ -58,6 +58,8 @@ pub struct NewTrade {
 pub struct Price {
     pub ticker: String,
     pub cents: i64,
+    /// The previous trading day's close, for "today's change"; `None` if Yahoo did not send it.
+    pub prev_cents: Option<i64>,
     /// `YYYY-MM-DD HH:MM:SS`, local time.
     pub fetched_at: String,
 }
@@ -86,6 +88,11 @@ CREATE TABLE trades(id INTEGER PRIMARY KEY, at TEXT NOT NULL, kind TEXT NOT NULL
   ticker TEXT NOT NULL, shares_e4 INTEGER NOT NULL, price_cents INTEGER NOT NULL, account TEXT NOT NULL DEFAULT '');
 CREATE TABLE prices(ticker TEXT PRIMARY KEY, cents INTEGER NOT NULL, fetched_at TEXT NOT NULL);
 PRAGMA user_version = 2;
+";
+
+const SCHEMA_V3: &str = "
+ALTER TABLE prices ADD COLUMN prev_cents INTEGER;
+PRAGMA user_version = 3;
 ";
 
 /// 10,000,000 shares, in 1/10,000ths.
@@ -173,6 +180,9 @@ impl MoneyDb {
         }
         if version < 2 {
             conn.execute_batch(SCHEMA_V2).map_err(err)?;
+        }
+        if version < 3 {
+            conn.execute_batch(SCHEMA_V3).map_err(err)?;
         }
         Ok(MoneyDb { conn })
     }
@@ -374,13 +384,14 @@ impl MoneyDb {
     pub fn prices(&self) -> R<Vec<Price>> {
         let mut st = self
             .conn
-            .prepare("SELECT ticker, cents, fetched_at FROM prices ORDER BY ticker")
+            .prepare("SELECT ticker, cents, prev_cents, fetched_at FROM prices ORDER BY ticker")
             .map_err(err)?;
         st.query_map([], |r| {
             Ok(Price {
                 ticker: r.get(0)?,
                 cents: r.get(1)?,
-                fetched_at: r.get(2)?,
+                prev_cents: r.get(2)?,
+                fetched_at: r.get(3)?,
             })
         })
         .map_err(err)?
@@ -391,8 +402,8 @@ impl MoneyDb {
     pub fn set_price(&self, p: &Price) -> R<()> {
         self.conn
             .execute(
-                "INSERT OR REPLACE INTO prices(ticker, cents, fetched_at) VALUES (?1, ?2, ?3)",
-                rusqlite::params![p.ticker, p.cents, p.fetched_at],
+                "INSERT OR REPLACE INTO prices(ticker, cents, prev_cents, fetched_at) VALUES (?1, ?2, ?3, ?4)",
+                rusqlite::params![p.ticker, p.cents, p.prev_cents, p.fetched_at],
             )
             .map(|_| ())
             .map_err(err)
@@ -566,12 +577,14 @@ mod tests {
         db.set_price(&Price {
             ticker: "AAPL".into(),
             cents: 22987,
+            prev_cents: None,
             fetched_at: "2026-11-08 15:40:00".into(),
         })
         .unwrap();
         db.set_price(&Price {
             ticker: "VOO".into(),
             cents: 54000,
+            prev_cents: Some(53500),
             fetched_at: "2026-11-08 15:00:00".into(),
         })
         .unwrap();
@@ -589,6 +602,38 @@ mod tests {
             .unwrap();
         let db = MoneyDb::open(&path).unwrap();
         assert!(db.trades().unwrap().is_empty());
+    }
+
+    #[test]
+    fn version_2_file_keeps_prices_and_gains_prev_close() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("money.sqlite");
+        let c = rusqlite::Connection::open(&path).unwrap();
+        c.execute_batch(SCHEMA).unwrap();
+        c.execute_batch(SCHEMA_V2).unwrap();
+        c.execute(
+            "INSERT INTO prices(ticker, cents, fetched_at) VALUES ('VOO', 54000, '2026-11-08 15:00:00')",
+            [],
+        )
+        .unwrap();
+        drop(c);
+        let db = MoneyDb::open(&path).unwrap();
+        let p = &db.prices().unwrap()[0];
+        assert_eq!(
+            (p.ticker.as_str(), p.cents, p.prev_cents),
+            ("VOO", 54000, None)
+        );
+        let v: i64 = db
+            .conn
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, 3);
+        db.set_price(&Price {
+            prev_cents: Some(53000),
+            ..p.clone()
+        })
+        .unwrap();
+        assert_eq!(db.prices().unwrap()[0].prev_cents, Some(53000));
     }
 
     #[test]
