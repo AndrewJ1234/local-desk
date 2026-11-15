@@ -312,6 +312,169 @@ impl Tickets {
     }
 }
 
+// ---------------------------------------------------------------------------------------------
+// Commands (main webview only, see capabilities/main.json) and the Finder drop handler.
+
+/// What an attach returns: the Markdown lines to insert, and a message per file that failed.
+#[derive(serde::Serialize, Debug, Default)]
+pub struct Attached {
+    pub lines: Vec<String>,
+    pub errors: Vec<String>,
+}
+
+fn message(e: PathError) -> String {
+    match e {
+        PathError::Forbidden(m) => m,
+        e => e.to_string(),
+    }
+}
+
+/// Copies each path in; a file that fails is reported and the others still go in.
+fn attach_paths(notes: &Path, note: &Path, paths: &[PathBuf]) -> Result<Attached, PathError> {
+    note_rel_dir(notes, note)?; // a bad note fails before anything is copied
+    let mut out = Attached::default();
+    for p in paths {
+        match copy_in(notes, p).and_then(|f| markdown_line(notes, note, &f)) {
+            Ok(line) => out.lines.push(line),
+            Err(e) => out.errors.push(message(e)),
+        }
+    }
+    Ok(out)
+}
+
+fn header(request: &tauri::ipc::Request<'_>, name: &str) -> Option<String> {
+    let v = request.headers().get(name)?.to_str().ok()?;
+    decode(v)
+}
+
+/// ⌘V: the raw request body is the file. Headers (percent-encoded): `x-note` the note path,
+/// `x-mime` the type, and `x-name` when the clipboard gave a file name (a file copied in Finder).
+#[tauri::command]
+pub fn attach_bytes(request: tauri::ipc::Request<'_>) -> Result<String, PathError> {
+    let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+        return Err(PathError::Forbidden("expected the file's bytes".into()));
+    };
+    let notes = crate::paths::notes_dir();
+    let note = PathBuf::from(header(&request, "x-note").ok_or(PathError::NotFound)?);
+    note_rel_dir(&notes, &note)?;
+    let name = match header(&request, "x-name") {
+        Some(n) => clean_name(&n),
+        None => pasted_name(
+            &header(&request, "x-mime").unwrap_or_default(),
+            chrono::Local::now(),
+        )
+        .ok_or(PathError::Forbidden("only images can be pasted".into()))?,
+    };
+    let file = save_bytes(&notes, &name, bytes)?;
+    markdown_line(&notes, &note, &file)
+}
+
+/// The UI found that drop `ticket` landed on `note`: copy the dropped files in.
+#[tauri::command]
+pub fn attach_drop(
+    tickets: tauri::State<'_, Tickets>,
+    ticket: u64,
+    note: String,
+) -> Result<Attached, PathError> {
+    let paths = tickets
+        .take(ticket, Instant::now())
+        .ok_or(PathError::Forbidden(
+            "the drop has expired; drop the files again".into(),
+        ))?;
+    attach_paths(&crate::paths::notes_dir(), Path::new(&note), &paths)
+}
+
+/// "/" → File…: the macOS picker runs here, so the UI never names a source path.
+#[tauri::command]
+pub async fn attach_pick(app: tauri::AppHandle, note: String) -> Result<Attached, PathError> {
+    use tauri_plugin_dialog::DialogExt;
+    let notes = crate::paths::notes_dir();
+    note_rel_dir(&notes, Path::new(&note))?;
+    let picked = app
+        .dialog()
+        .file()
+        .blocking_pick_files()
+        .unwrap_or_default();
+    let paths: Vec<PathBuf> = picked
+        .into_iter()
+        .filter_map(|f| f.into_path().ok())
+        .collect();
+    attach_paths(&notes, Path::new(&note), &paths)
+}
+
+#[tauri::command]
+pub fn attachment_data(note: String, link: String) -> Result<String, PathError> {
+    let notes = crate::paths::notes_dir();
+    data_url(&resolve_link(&notes, Path::new(&note), &link)?)
+}
+
+#[tauri::command]
+pub fn open_attachment(note: String, link: String) -> Result<(), PathError> {
+    let file = resolve_link(&crate::paths::notes_dir(), Path::new(&note), &link)?;
+    match open_with(&file) {
+        OpenWith::App => mac::open(&file),
+        OpenWith::Finder => mac::reveal(&file),
+    }
+}
+
+#[derive(serde::Serialize, Clone)]
+struct Dropped {
+    ticket: u64,
+    /// Physical pixels in the window; the UI divides by devicePixelRatio.
+    x: f64,
+    y: f64,
+    count: usize,
+}
+
+/// A Finder drop on the main window: keep the paths behind a ticket and tell the UI where it
+/// landed. Nothing is copied unless the UI then calls `attach_drop` for a note.
+pub fn on_drop(window: &tauri::Window, paths: &[PathBuf], position: tauri::PhysicalPosition<f64>) {
+    use tauri::{Emitter, Manager};
+    if window.label() != "main" || paths.is_empty() {
+        return;
+    }
+    let ticket = window
+        .state::<Tickets>()
+        .issue(paths.to_vec(), Instant::now());
+    let _ = window.emit_to(
+        "main",
+        "attach://dropped",
+        Dropped {
+            ticket,
+            x: position.x,
+            y: position.y,
+            count: paths.len(),
+        },
+    );
+}
+
+/// macOS only (see the "Windows later" note): open in the default app, or select in Finder.
+mod mac {
+    use crate::paths::PathError;
+    use objc2_app_kit::NSWorkspace;
+    use objc2_foundation::{NSString, NSURL};
+    use std::path::Path;
+
+    pub fn open(p: &Path) -> Result<(), PathError> {
+        let url = NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()));
+        if NSWorkspace::sharedWorkspace().openURL(&url) {
+            Ok(())
+        } else {
+            Err(PathError::Io("no app could open the file".into()))
+        }
+    }
+
+    pub fn reveal(p: &Path) -> Result<(), PathError> {
+        let file = NSString::from_str(&p.to_string_lossy());
+        let root = NSString::from_str("");
+        if NSWorkspace::sharedWorkspace().selectFile_inFileViewerRootedAtPath(Some(&file), &root) {
+            Ok(())
+        } else {
+            Err(PathError::Io("Finder could not show the file".into()))
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -496,6 +659,24 @@ mod tests {
         ] {
             assert_eq!(open_with(Path::new(finder)), OpenWith::Finder, "{finder}");
         }
+    }
+
+    #[test]
+    fn attach_paths_reports_each_failure_and_keeps_the_rest() {
+        let (t, n) = setup();
+        let a = t.path().join("a.pdf");
+        fs::write(&a, "x").unwrap();
+        let got = attach_paths(
+            &n,
+            &n.join("Trip.md"),
+            &[a.clone(), t.path().join("gone.png"), t.path().to_path_buf()],
+        )
+        .unwrap();
+        assert_eq!(got.lines, ["[a.pdf](attachments/a.pdf)"]);
+        assert_eq!(got.errors.len(), 2);
+        // A bad note copies nothing.
+        assert!(attach_paths(&n, &t.path().join("outside.md"), &[a]).is_err());
+        assert_eq!(names(&n.join(DIR)), ["a.pdf"]);
     }
 
     #[test]
