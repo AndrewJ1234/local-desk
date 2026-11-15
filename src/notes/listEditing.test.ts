@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { deleteMarkupBackward } from "@codemirror/lang-markdown";
-import { checkboxFrom, continueList, notesMarkdown } from "./listEditing";
+import { checkboxFrom, checkboxOnInput, continueList, notesMarkdown } from "./listEditing";
 
 /** The text after pressing Enter at the end of `doc` in a note. */
 function enter(doc: string): string {
@@ -53,5 +53,25 @@ describe("checkboxFrom", () => {
     expect(checkboxFrom("- buy [")).toBeNull();
     expect(checkboxFrom("[[")).toBeNull();
     expect(checkboxFrom("")).toBeNull();
+  });
+});
+
+describe("checkboxOnInput", () => {
+  it("makes a to-do when a space is typed inside the auto-closed '[]'", () => {
+    expect(checkboxOnInput(" ", "- [", "]")).toBe("- [ ] ");
+    expect(checkboxOnInput(" ", "[", "]")).toBe("- [ ] ");
+    expect(checkboxOnInput(" ", "  - [", "]")).toBe("  - [ ] ");
+  });
+
+  it("still makes a to-do on ']'", () => {
+    expect(checkboxOnInput("]", "- [", "")).toBe("- [ ] ");
+    expect(checkboxOnInput("]", "- [ ", "]")).toBe("- [ ]");
+  });
+
+  it("leaves other spaces alone", () => {
+    expect(checkboxOnInput(" ", "- [", "")).toBeNull();
+    expect(checkboxOnInput(" ", "see [", "]")).toBeNull();
+    expect(checkboxOnInput(" ", "- milk", "")).toBeNull();
+    expect(checkboxOnInput("x", "- [", "]")).toBeNull();
   });
 });
