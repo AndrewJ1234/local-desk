@@ -215,6 +215,8 @@ export type NewTrade = Omit<Trade, "id">;
 export interface Price {
   ticker: string;
   cents: number;
+  /** Previous trading day's close; null if unknown. */
+  prev_cents: number | null;
   fetched_at: string;
 }
 export interface InvestData {
