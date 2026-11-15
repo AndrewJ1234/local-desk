@@ -68,7 +68,7 @@ fn capabilities_grant_no_network() {
 
 /// The one network call in the app is the owner-started model download (vision §6 exception).
 /// Only `ureq` may be in the build, and only these files may use it, each with its own hosts:
-/// the owner-started Whisper download, stock prices by ticker, and weather by city (vision §6.2).
+/// the owner-started Whisper download, stock prices by ticker, weather by city, and news feeds (vision §6.2).
 /// `Some(prefixes)`: every `https://` in the file must start with one of them. The model download follows
 /// CDN redirects, so its hosts are checked by `host_allowed` and that module's own tests.
 const ALLOWED_HTTP: &[&str] = &["ureq"];
@@ -83,6 +83,16 @@ const HTTP_MODULES: &[(&str, Option<&[&str]>)] = &[
         Some(&[
             "https://geocoding-api.open-meteo.com/v1/search",
             "https://api.open-meteo.com/v1/forecast",
+        ]),
+    ),
+    (
+        "src/markets/news.rs",
+        Some(&[
+            "https://www.cnbc.com/id/20409666/device/rss/rss.html",
+            "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+            "https://www.theverge.com/rss/index.xml",
+            "https://feeds.arstechnica.com/arstechnica/index",
+            "https://news.ycombinator.com/rss",
         ]),
     ),
 ];
@@ -226,6 +236,8 @@ const MAIN_PERMS: &[&str] = &[
     "allow-weather-find-city",
     "allow-weather-set-city",
     "allow-today-weather",
+    // News: public RSS/Atom feeds fetched in Rust from fixed addresses (no personal data in a request).
+    "allow-today-news",
     // Browser: open/place/navigate the child webview; pages themselves get no grants.
     "allow-browser-open",
     "allow-browser-place",
