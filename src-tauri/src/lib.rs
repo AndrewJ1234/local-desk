@@ -138,6 +138,7 @@ pub fn run() {
             habits::habits_list,
             habits::habit_save,
             habits::habit_archive,
+            habits::habit_delete,
             habits::habit_mark,
             habits::habits_data,
             habits::screen_pause,

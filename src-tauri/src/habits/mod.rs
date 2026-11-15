@@ -76,6 +76,11 @@ pub fn habit_archive(st: State<HabitsState>, id: i64) -> Result<(), String> {
 }
 
 #[tauri::command]
+pub fn habit_delete(st: State<HabitsState>, id: i64) -> Result<(), String> {
+    with_db(&st, |db| db.delete(id))
+}
+
+#[tauri::command]
 pub fn habit_mark(st: State<HabitsState>, id: i64, day: String, on: bool) -> Result<(), String> {
     let day = parse_day(&day)?;
     with_db(&st, |db| db.mark(id, day, on, Local::now().date_naive()))
