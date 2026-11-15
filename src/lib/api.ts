@@ -35,6 +35,18 @@ export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
 export const createNote = (name: string) => invoke<string>("create_note", { name });
+/** A Rust command error as text: `{ Forbidden: "…" }` → "…"; strings and Errors as they are. */
+export function errorText(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (e && typeof e === "object") {
+    const values = Object.values(e);
+    if (values.length === 1 && typeof values[0] === "string") return values[0];
+  }
+  return String(e);
+}
+
+/** Moves a note (a .md file in the notes folder) to the macOS Trash. */
+export const trashNote = (path: string) => invoke<void>("trash_note", { path });
 
 export interface Capture {
   time: string;

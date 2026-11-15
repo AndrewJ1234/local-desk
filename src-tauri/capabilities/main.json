@@ -17,6 +17,7 @@
     "allow-read-text",
     "allow-write-text",
     "allow-create-note",
+    "allow-trash-note",
     "allow-list-files",
     "allow-search-thoughts",
     "allow-note-connections",

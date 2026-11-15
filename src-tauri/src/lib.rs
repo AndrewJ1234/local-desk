@@ -96,6 +96,7 @@ pub fn run() {
             notes::read_text,
             notes::write_text,
             notes::create_note,
+            notes::trash_note,
             search::list_files,
             index::commands::search_thoughts,
             index::commands::note_connections,
