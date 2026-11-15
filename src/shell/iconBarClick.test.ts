@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { iconBarClick } from "./iconBarClick";
+import { iconBarClick, iconsFor } from "./iconBarClick";
 
 describe("iconBarClick", () => {
   it("shows an inactive panel and opens the sidebar", () => {
@@ -13,5 +13,12 @@ describe("iconBarClick", () => {
 
   it("reopens a hidden sidebar when the active icon is clicked", () => {
     expect(iconBarClick("files", "files", false)).toEqual({ panel: "files", open: true });
+  });
+});
+
+describe("iconsFor", () => {
+  it("shows Git in Code only", () => {
+    expect(iconsFor("code")).toEqual(["files", "search", "git"]);
+    expect(iconsFor("notes")).toEqual(["files", "search"]);
   });
 });

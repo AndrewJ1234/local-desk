@@ -3,12 +3,13 @@ import type { SidebarPanel } from "./iconBarClick";
 const ICONS: { panel: SidebarPanel; label: string; title: string; path: string }[] = [
   { panel: "files", label: "Files", title: "Files", path: "M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z" },
   { panel: "search", label: "Search", title: "Search (⌘P)", path: "M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L21 21" },
+  { panel: "git", label: "Git", title: "Git", path: "M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9" },
 ];
 
-export function IconBar(props: { active: SidebarPanel | null; onClick: (panel: SidebarPanel) => void }) {
+export function IconBar(props: { panels: SidebarPanel[]; active: SidebarPanel | null; onClick: (panel: SidebarPanel) => void }) {
   return (
     <nav className="icon-bar" aria-label="Sidebar panels">
-      {ICONS.map((i) => (
+      {ICONS.filter((i) => props.panels.includes(i.panel)).map((i) => (
         <button
           key={i.panel}
           className={i.panel === props.active ? "icon-btn active" : "icon-btn"}
