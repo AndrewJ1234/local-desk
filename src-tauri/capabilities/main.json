@@ -67,6 +67,9 @@
     "allow-browser-open",
     "allow-browser-place",
     "allow-browser-go",
-    "allow-browser-nav"
+    "allow-browser-nav",
+    "allow-git-status",
+    "allow-git-log",
+    "allow-git-ignored"
   ]
 }
