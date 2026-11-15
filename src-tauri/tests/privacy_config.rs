@@ -68,7 +68,7 @@ fn capabilities_grant_no_network() {
 
 /// The one network call in the app is the owner-started model download (vision §6 exception).
 /// Only `ureq` may be in the build, and only these files may use it, each with its own hosts:
-/// the owner-started Whisper download, and stock prices by ticker (vision §6.2 markets).
+/// the owner-started Whisper download, stock prices by ticker, and weather by city (vision §6.2).
 /// `Some(prefixes)`: every `https://` in the file must start with one of them. The model download follows
 /// CDN redirects, so its hosts are checked by `host_allowed` and that module's own tests.
 const ALLOWED_HTTP: &[&str] = &["ureq"];
@@ -222,11 +222,11 @@ const MAIN_PERMS: &[&str] = &[
     "allow-invest-add",
     "allow-invest-delete",
     "allow-invest-refresh",
-    // Browser: open/place/navigate the child webview; pages themselves get no grants.
     // Weather: city search and forecast fetched in Rust (city name / rounded coordinates only).
     "allow-weather-find-city",
     "allow-weather-set-city",
     "allow-today-weather",
+    // Browser: open/place/navigate the child webview; pages themselves get no grants.
     "allow-browser-open",
     "allow-browser-place",
     "allow-browser-go",

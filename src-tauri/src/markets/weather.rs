@@ -134,8 +134,11 @@ fn hour_words(h: usize) -> String {
 }
 
 /// `fetched_at` is left empty; the command stamps it.
-pub fn parse_forecast(body: &str, city: &City, now_hour: u32) -> Option<Weather> {
+pub fn parse_forecast(body: &str, city: &City) -> Option<Weather> {
     let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    // The hour now in the city ("2026-11-15T16:45", timezone=auto), not on this Mac:
+    // the hourly array is in city time too.
+    let now_hour: usize = v["current"]["time"].as_str()?.get(11..13)?.parse().ok()?;
     let rounded = |x: &serde_json::Value| {
         x.as_f64()
             .filter(|t| t.is_finite())
@@ -146,7 +149,7 @@ pub fn parse_forecast(body: &str, city: &City, now_hour: u32) -> Option<Weather>
     let rain = probs.and_then(|p| {
         p.iter()
             .enumerate()
-            .skip(now_hour as usize)
+            .skip(now_hour)
             .find(|(_, x)| x.as_f64().is_some_and(|x| x >= 50.0))
             .map(|(h, _)| format!("Rain after {}", hour_words(h)))
     });
@@ -227,9 +230,7 @@ pub fn today_weather(
     }
     let now = chrono::Local::now();
     let fresh = get(&forecast_url(&city)).and_then(|body| {
-        use chrono::Timelike;
-        parse_forecast(&body, &city, now.hour())
-            .ok_or_else(|| "weather: unexpected answer".to_string())
+        parse_forecast(&body, &city).ok_or_else(|| "weather: unexpected answer".to_string())
     });
     match fresh {
         Ok(mut w) => {
@@ -258,9 +259,9 @@ mod tests {
         }
     }
 
-    fn forecast(probs: &str) -> String {
+    fn forecast(hour: u32, probs: &str) -> String {
         format!(
-            r#"{{"current":{{"temperature_2m":55.6,"weather_code":2}},
+            r#"{{"current":{{"time":"2026-11-15T{hour:02}:45","temperature_2m":55.6,"weather_code":2}},
             "daily":{{"temperature_2m_max":[61.4],"temperature_2m_min":[47.5]}},
             "hourly":{{"precipitation_probability":{probs}}}}}"#
         )
@@ -319,20 +320,18 @@ mod tests {
         p[6] = "40";
         p[18] = "70";
         p[20] = "90";
-        let body = forecast(&format!("[{}]", p.join(",")));
-        let w = parse_forecast(&body, &nyc(), 9).unwrap();
+        let probs = format!("[{}]", p.join(","));
+        let at = |hour| parse_forecast(&forecast(hour, &probs), &nyc());
+        let w = at(9).unwrap();
         assert_eq!((w.temp_f, w.high_f, w.low_f), (56, 61, 48));
         assert_eq!(w.condition, "Partly cloudy");
         assert_eq!(w.rain.as_deref(), Some("Rain after 6 pm"));
         // The 6 pm hour has passed: the next one is 8 pm.
-        assert_eq!(
-            parse_forecast(&body, &nyc(), 19).unwrap().rain.as_deref(),
-            Some("Rain after 8 pm")
-        );
-        assert_eq!(parse_forecast(&body, &nyc(), 21).unwrap().rain, None);
+        assert_eq!(at(19).unwrap().rain.as_deref(), Some("Rain after 8 pm"));
+        assert_eq!(at(21).unwrap().rain, None);
         assert_eq!(hour_words(0), "12 am");
         assert_eq!(hour_words(12), "12 pm");
-        assert_eq!(parse_forecast("{}", &nyc(), 0), None);
+        assert_eq!(parse_forecast("{}", &nyc()), None);
     }
 
     #[test]
