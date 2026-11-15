@@ -82,3 +82,9 @@ describe("slash apply on a real document", () => {
     expect(run("a\nbuy milk /to", 14, "To-do")).toEqual({ text: "a\n- [ ] buy milk", cursor: 16 });
   });
 });
+
+describe("File…", () => {
+  it("removes the typed /query and leaves the cursor there", () => {
+    expect(applyCommand("notes /fil", 6, 10, cmd("File…"))).toEqual({ text: "notes ", cursor: 6 });
+  });
+});

@@ -31,12 +31,13 @@ tauri-plugin-dialog = "2.8.4"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 ureq = "3"
 sha2 = "0.11"
+base64 = "0.23"
 cpal = "0.18"
 whisper-rs = { version = "0.16", features = ["metal"] }
 mac-notification-sys = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGEventSource", "CGEventTypes"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError", "NSFileManager", "NSURL"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

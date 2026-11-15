@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmClose, isPanelDirty, openPane, registerWorkspaceApi, setPanelDirty, workspaceOf } from "./panes";
+import { closeEditors, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, setPanelDirty, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -66,5 +66,73 @@ describe("openPane", () => {
     openPane("notes", { kind: "terminal" });
     expect(added[0].position).toEqual({ direction: "right" });
     expect(added[1].position).toBeUndefined();
+  });
+});
+
+describe("openPane from an empty New tab", () => {
+  type Added = { id: string; component: string; position?: unknown };
+  const fake = (active: { id: string; params: PaneParams } | undefined, others: { params: PaneParams }[] = []) => {
+    const added: Added[] = [];
+    const closed: string[] = [];
+    const activePanel = active && { ...active, api: { close: () => closed.push(active.id) } };
+    const api = {
+      activePanel,
+      panels: [...(activePanel ? [activePanel] : []), ...others.map((o, i) => ({ id: `o${i}`, params: o.params, api: { setActive: () => closed.push("activated") } }))],
+      addPanel: (o: Added) => void added.push(o),
+    } as unknown as DockviewApi;
+    return { api, added, closed };
+  };
+
+  it("opens a note in the empty tab's place and closes the empty tab", () => {
+    const f = fake({ id: "blank", params: { kind: "newtab" } });
+    registerWorkspaceApi("notes", f.api);
+    openPane("notes", { kind: "editor", path: "/n/a.md" });
+    expect(f.added[0]).toEqual(expect.objectContaining({ component: "editor", position: { referencePanel: "blank" } }));
+    expect(f.closed).toEqual(["blank"]);
+  });
+
+  it("closes the empty tab when the note is already open elsewhere", () => {
+    const f = fake({ id: "blank", params: { kind: "newtab" } }, [{ params: { kind: "editor", path: "/n/a.md" } }]);
+    registerWorkspaceApi("notes", f.api);
+    openPane("notes", { kind: "editor", path: "/n/a.md" });
+    expect(f.added).toEqual([]);
+    expect(f.closed).toEqual(["activated", "blank"]);
+  });
+
+  it("keeps other tabs, and keeps the empty tab for non-notes or a split", () => {
+    const f = fake({ id: "ed", params: { kind: "editor", path: "/n/b.md" } });
+    registerWorkspaceApi("notes", f.api);
+    openPane("notes", { kind: "editor", path: "/n/a.md" });
+    expect(f.added[0].position).toBeUndefined();
+
+    const g = fake({ id: "blank", params: { kind: "newtab" } });
+    registerWorkspaceApi("notes", g.api);
+    openPane("notes", { kind: "graph" });
+    openPane("notes", { kind: "editor", path: "/n/a.md" }, "right");
+    expect(g.added.map((a) => a.position)).toEqual([undefined, { direction: "right" }]);
+    expect(g.closed).toEqual([]);
+  });
+
+  it("titles the empty tab New tab", () => {
+    const f = fake(undefined);
+    registerWorkspaceApi("notes", f.api);
+    openPane("notes", { kind: "newtab" });
+    expect(f.added[0]).toEqual(expect.objectContaining({ component: "newtab", title: "New tab" }));
+  });
+});
+
+describe("closeEditors", () => {
+  it("closes every editor of the path in every workspace, and nothing else", () => {
+    const closed: string[] = [];
+    const panel = (id: string, params: PaneParams) => ({ id, params, api: { close: () => closed.push(id) } });
+    const fake = (panels: ReturnType<typeof panel>[]) => ({ panels }) as unknown as DockviewApi;
+    registerWorkspaceApi("notes", fake([
+      panel("a", { kind: "editor", path: "/n/x.md" }),
+      panel("b", { kind: "editor", path: "/n/y.md" }),
+      panel("c", { kind: "timeline", subject: "/n/x.md" }),
+    ]));
+    registerWorkspaceApi("code", fake([panel("d", { kind: "editor", path: "/n/x.md" })]));
+    closeEditors("/n/x.md");
+    expect(closed.sort()).toEqual(["a", "d"]);
   });
 });
