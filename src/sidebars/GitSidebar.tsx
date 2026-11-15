@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
+import { on } from "../lib/events";
+import { pushLines } from "../git/pushLines";
 import { layout, stripPrefix, type Seg } from "../git/lanes";
 
-const LOG_LIMIT = 60;
+const LOG_LIMIT = 200;
 const X = [7, 19];
 
 /** Short age: "now", "25m", "3h", "2d". */
@@ -43,14 +45,9 @@ function LaneCell({ row }: { row: ReturnType<typeof layout>[number] }) {
 }
 
 function PushBox({ s }: { s: api.GitStatus }) {
-  if (!s.upstream) {
-    return <div className="git-push"><span>Not on GitHub yet · {s.on_branch} commits on this branch</span></div>;
-  }
   return (
     <div className="git-push">
-      {s.ahead > 0 ? <strong>↑ {s.ahead} to push</strong> : <strong>Up to date</strong>}
-      <span>→ {s.upstream}</span>
-      {s.behind > 0 && <span>↓ {s.behind} behind</span>}
+      {pushLines(s).map((l) => (l.startsWith("↑") || l === "Up to date" ? <strong key={l}>{l}</strong> : <span key={l}>{l}</span>))}
     </div>
   );
 }
@@ -80,9 +77,11 @@ export function GitSidebar() {
       window.clearTimeout(timer.current);
       timer.current = window.setTimeout(() => void load(), 500);
     }).then((u) => (disposed ? u() : (off = u)));
+    const offProject = on("project-changed", () => void load());
     return () => {
       disposed = true;
       off?.();
+      offProject();
       window.clearTimeout(timer.current);
     };
   }, [load]);
