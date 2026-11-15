@@ -110,11 +110,12 @@ pub fn invest_refresh(st: State<'_, MoneyState>) -> Result<Vec<Price>, String> {
     })?;
     let mut failed = vec![];
     for t in stale {
-        match prices::fetch_cents(&t) {
-            Ok(cents) => with_db(&st, |db| {
+        match prices::fetch(&t) {
+            Ok((cents, prev_cents)) => with_db(&st, |db| {
                 db.set_price(&Price {
                     ticker: t.clone(),
                     cents,
+                    prev_cents,
                     fetched_at: Local::now().format("%Y-%m-%d %H:%M:%S").to_string(),
                 })
             })?,

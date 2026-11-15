@@ -23,15 +23,23 @@ pub fn quote_url(ticker: &str) -> Option<String> {
     valid_ticker(ticker).then(|| format!("{BASE}{ticker}?range=1d&interval=1d"))
 }
 
-/// `chart.result[0].meta.regularMarketPrice` in cents.
-pub fn parse_chart(body: &str) -> Option<i64> {
-    let v: serde_json::Value = serde_json::from_str(body).ok()?;
-    let price = v["chart"]["result"][0]["meta"]["regularMarketPrice"].as_f64()?;
-    (price.is_finite() && price > 0.0).then(|| (price * 100.0).round() as i64)
+fn cents(v: &serde_json::Value) -> Option<i64> {
+    let x = v.as_f64()?;
+    (x.is_finite() && x > 0.0).then(|| (x * 100.0).round() as i64)
 }
 
-/// Blocking; call off the main thread.
-pub fn fetch_cents(ticker: &str) -> Result<i64, String> {
+/// `meta.regularMarketPrice` and `meta.chartPreviousClose` in cents (the previous close is optional).
+pub fn parse_chart(body: &str) -> Option<(i64, Option<i64>)> {
+    let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    let meta = &v["chart"]["result"][0]["meta"];
+    Some((
+        cents(&meta["regularMarketPrice"])?,
+        cents(&meta["chartPreviousClose"]),
+    ))
+}
+
+/// Price and previous close in cents. Blocking; call off the main thread.
+pub fn fetch(ticker: &str) -> Result<(i64, Option<i64>), String> {
     let url = quote_url(ticker).ok_or_else(|| format!("not a ticker: {ticker:?}"))?;
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .max_redirects(0) // the host stays exactly query1.finance.yahoo.com
@@ -83,7 +91,9 @@ mod tests {
     #[test]
     fn reads_the_price_or_nothing() {
         let body = r#"{"chart":{"result":[{"meta":{"currency":"USD","symbol":"AAPL","regularMarketPrice":229.87}}],"error":null}}"#;
-        assert_eq!(parse_chart(body), Some(22987));
+        assert_eq!(parse_chart(body), Some((22987, None)));
+        let with_prev = r#"{"chart":{"result":[{"meta":{"regularMarketPrice":101.5,"chartPreviousClose":100}}]}}"#;
+        assert_eq!(parse_chart(with_prev), Some((10150, Some(10000))));
         assert_eq!(
             parse_chart(r#"{"chart":{"result":null,"error":{"code":"Not Found"}}}"#),
             None

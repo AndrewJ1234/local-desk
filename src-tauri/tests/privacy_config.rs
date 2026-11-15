@@ -68,22 +68,39 @@ fn capabilities_grant_no_network() {
 
 /// The one network call in the app is the owner-started model download (vision §6 exception).
 /// Only `ureq` may be in the build, and only these files may use it, each with its own hosts:
-/// the owner-started Whisper download, and stock prices by ticker (vision §6.2 markets).
-/// `Some(prefix)`: every `https://` in the file must start with it. The model download follows
+/// the owner-started Whisper download, stock prices by ticker, weather by city, and news feeds (vision §6.2).
+/// `Some(prefixes)`: every `https://` in the file must start with one of them. The model download follows
 /// CDN redirects, so its hosts are checked by `host_allowed` and that module's own tests.
 const ALLOWED_HTTP: &[&str] = &["ureq"];
-const HTTP_MODULES: &[(&str, Option<&str>)] = &[
+const HTTP_MODULES: &[(&str, Option<&[&str]>)] = &[
     ("src/dictation/model.rs", None),
     (
         "src/markets/prices.rs",
-        Some("https://query1.finance.yahoo.com/v8/finance/chart/"),
+        Some(&["https://query1.finance.yahoo.com/v8/finance/chart/"]),
+    ),
+    (
+        "src/markets/weather.rs",
+        Some(&[
+            "https://geocoding-api.open-meteo.com/v1/search",
+            "https://api.open-meteo.com/v1/forecast",
+        ]),
+    ),
+    (
+        "src/markets/news.rs",
+        Some(&[
+            "https://www.cnbc.com/id/20409666/device/rss/rss.html",
+            "https://feeds.content.dowjones.io/public/rss/mw_topstories",
+            "https://www.theverge.com/rss/index.xml",
+            "https://feeds.arstechnica.com/arstechnica/index",
+            "https://news.ycombinator.com/rss",
+        ]),
     ),
 ];
 
 /// Cargo.lock lists crates for every platform (tauri pulls reqwest only for Windows/Android),
 /// so check the dependency graph resolved for the macOS targets this app ships on.
 #[test]
-fn macos_build_http_only_in_model_and_price_modules() {
+fn macos_build_http_only_in_allowed_modules() {
     for target in ["aarch64-apple-darwin", "x86_64-apple-darwin"] {
         let out = std::process::Command::new(env!("CARGO"))
             .args([
@@ -138,11 +155,11 @@ fn macos_build_http_only_in_model_and_price_modules() {
                 match HTTP_MODULES.iter().find(|(m, _)| *m == rel) {
                     None => assert!(!src.contains("ureq"), "{rel} uses the HTTP client"),
                     Some((_, None)) => {}
-                    Some((_, Some(prefix))) => {
+                    Some((_, Some(prefixes))) => {
                         for (i, _) in src.match_indices("https://") {
                             assert!(
-                                src[i..].starts_with(prefix),
-                                "{rel} names a URL outside {prefix}"
+                                prefixes.iter().any(|p| src[i..].starts_with(p)),
+                                "{rel} names a URL outside {prefixes:?}"
                             );
                         }
                     }
@@ -222,6 +239,12 @@ const MAIN_PERMS: &[&str] = &[
     "allow-invest-add",
     "allow-invest-delete",
     "allow-invest-refresh",
+    // Weather: city search and forecast fetched in Rust (city name / rounded coordinates only).
+    "allow-weather-find-city",
+    "allow-weather-set-city",
+    "allow-today-weather",
+    // News: public RSS/Atom feeds fetched in Rust from fixed addresses (no personal data in a request).
+    "allow-today-news",
     // Browser: open/place/navigate the child webview; pages themselves get no grants.
     "allow-browser-open",
     "allow-browser-place",
