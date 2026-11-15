@@ -40,7 +40,7 @@ Owner decisions (2026-11-08):
 4. **Address field.**
    - When it does not have focus, it shows the host, or the search words for a search.
    - When it has focus (⌘L, or `/` while the focus is in the app's own controls), it shows the full URL.
-   - Text that is not an address goes to a DuckDuckGo search.
+   - Text that is not an address goes to a Google search (owner choice, 2026-11-15).
 5. **Safety seal.**
    - **Check:** `https` with a valid certificate.
    - **"Not Secure":** `http`.
@@ -131,7 +131,7 @@ Owner decisions (2026-11-08):
   - the browser data commands (below).
 - **Checks:**
   - Ids match `^browser-[0-9]+$`.
-  - `to_url`: a full `http(s)` URL is used as it is; text with no spaces and a dot gets `https://`; everything else becomes `https://duckduckgo.com/?q=<encoded>`.
+  - `to_url`: a full `http(s)` URL is used as it is; text with no spaces and a dot gets `https://`; everything else becomes `https://www.google.com/search?q=<encoded>`.
   - `on_navigation` allows only web content: `http`, `https`, and the `about:`, `blob:` and `data:` schemes that iframes use (WebKit asks for every frame). App, asset and file URLs are refused.
   - `on_download` returns false.
   - `on_new_window` opens the link in the same tab.
@@ -185,7 +185,7 @@ It has a schema version and migration tests, in the same pattern as `money.sqlit
 - 4 recent tabs stay awake, and the idle time for cleanup is 1 hour.
 - Duplicates are counted within one space, not across spaces.
 - The Save box puts the last-used folder first. Saving to a folder closes the tab; saving to the note beside keeps it open.
-- Search is DuckDuckGo.
+- Search is Google (owner choice, 2026-11-15; was DuckDuckGo).
 - Tiles are letters, with no favicons.
 - The ad lists are bundled and updated only with app updates.
 - Private tabs never sleep and are never cleaned up automatically. Each has its own session, and all of them close at quit.

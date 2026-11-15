@@ -131,7 +131,7 @@ pub fn label(id: u32) -> String {
 }
 
 /// Address-field text to a URL: a full http(s) URL as it is; text with a dot and no spaces
-/// gets `https://`; anything else is a DuckDuckGo search. `None` for blank input.
+/// gets `https://`; anything else is a Google search. `None` for blank input.
 pub fn to_url(input: &str) -> Option<Url> {
     let text = input.trim();
     if text.is_empty() {
@@ -148,7 +148,7 @@ pub fn to_url(input: &str) -> Option<Url> {
     {
         return Some(url);
     }
-    Url::parse_with_params("https://duckduckgo.com/", &[("q", text)]).ok()
+    Url::parse_with_params("https://www.google.com/search", &[("q", text)]).ok()
 }
 
 /// Pages may only load web content, never app, asset or file URLs. WebKit asks this for every
@@ -172,11 +172,11 @@ mod tests {
         assert_eq!(u("  example.com/x  "), Some("https://example.com/x".into()));
         assert_eq!(
             u("rust lang"),
-            Some("https://duckduckgo.com/?q=rust+lang".into())
+            Some("https://www.google.com/search?q=rust+lang".into())
         );
         assert_eq!(
             u("a&b=c"),
-            Some("https://duckduckgo.com/?q=a%26b%3Dc".into())
+            Some("https://www.google.com/search?q=a%26b%3Dc".into())
         );
         for s in [
             "localhost:3000",
@@ -185,7 +185,7 @@ mod tests {
             "about:blank",
         ] {
             assert!(
-                u(s).unwrap().starts_with("https://duckduckgo.com/?q="),
+                u(s).unwrap().starts_with("https://www.google.com/search?q="),
                 "{s}"
             );
         }
