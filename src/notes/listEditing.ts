@@ -1,5 +1,5 @@
 // List keys for Markdown notes: Enter continues a bullet or to-do and ends the list on an
-// empty item, Backspace removes the marker, and typing "[]" at a line start makes a to-do.
+// empty item, Backspace removes the marker, and typing "[]" or "[ " at a line start makes a to-do.
 import { Prec, type Extension } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { deleteMarkupBackward, insertNewlineContinueMarkupCommand, markdown } from "@codemirror/lang-markdown";
@@ -17,15 +17,27 @@ export function checkboxFrom(before: string): string | null {
   return m[2] ? `${m[1]}- [ ]` : `${m[1]}- [ ] `;
 }
 
+/**
+ * The line start that replaces `before` when `text` is typed with `next` after the cursor, else null.
+ * "]" uses checkboxFrom. A space inside the "[]" that closeBrackets made ("- [|]") also gives
+ * "- [ ] ", so the cursor ends outside the brackets.
+ */
+export function checkboxOnInput(text: string, before: string, next: string): string | null {
+  if (text === "]") return checkboxFrom(before);
+  if (text === " " && next === "]" && before.endsWith("[")) return checkboxFrom(before);
+  return null;
+}
+
 // High precedence: closeBrackets would otherwise take the "]" and only step over its own "]".
 const checkboxShortcut = Prec.high(
   EditorView.inputHandler.of((view, from, to, text) => {
-    if (text !== "]" || from !== to) return false;
+    if (from !== to) return false;
     const line = view.state.doc.lineAt(from);
-    const start = checkboxFrom(line.text.slice(0, from - line.from));
+    const next = view.state.sliceDoc(from, from + 1);
+    const start = checkboxOnInput(text, line.text.slice(0, from - line.from), next);
     if (start === null) return false;
     // closeBrackets may already have put a "]" after the cursor.
-    const end = view.state.sliceDoc(from, from + 1) === "]" ? from + 1 : from;
+    const end = next === "]" ? from + 1 : from;
     view.dispatch({
       changes: { from: line.from, to: end, insert: start },
       selection: { anchor: line.from + start.length },
