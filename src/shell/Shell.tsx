@@ -19,7 +19,8 @@ import {
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi } from "./panes";
+import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, workspaceApi } from "./panes";
+import { tabAction } from "./tabKeys";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
@@ -34,7 +35,7 @@ import { FilePalette } from "../palette/FilePalette";
 import { DictationBar, DictationButton } from "../dictation/Dictation";
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
-import { screenWorkspace } from "../lib/api";
+import { onMenuTab, screenWorkspace } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -49,22 +50,25 @@ import { iconBarClick, type SidebarPanel } from "./iconBarClick";
 
 const COMPONENTS = { terminal: TerminalPane, editor: EditorPane, graph: GraphPane, timeline: TimelinePane };
 
+/** Closes a pane; an editor with unsaved changes asks first. Used by the tab's × and by ⌘W. */
+async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknown): Promise<void> {
+  const ok = await confirmClose(isPanelDirty(api.id), async () => {
+    const { ask } = await import("@tauri-apps/plugin-dialog");
+    const path = (params as { path?: string } | undefined)?.path ?? api.title ?? "";
+    return ask(`${basename(path)} has unsaved changes. Close it and lose them?`, {
+      title: "Unsaved changes",
+      kind: "warning",
+      okLabel: "Close without saving",
+      cancelLabel: "Cancel",
+    });
+  });
+  if (ok) api.close();
+}
+
 /** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
 function GuardedTab(props: IDockviewPanelHeaderProps) {
   const marker = useRef<HTMLSpanElement>(null);
-  const close = async () => {
-    const ok = await confirmClose(isPanelDirty(props.api.id), async () => {
-      const { ask } = await import("@tauri-apps/plugin-dialog");
-      const path = (props.params as { path?: string }).path ?? props.api.title ?? "";
-      return ask(`${basename(path)} has unsaved changes. Close it and lose them?`, {
-        title: "Unsaved changes",
-        kind: "warning",
-        okLabel: "Close without saving",
-        cancelLabel: "Cancel",
-      });
-    });
-    if (ok) props.api.close();
-  };
+  const close = () => closeAsking(props.api, props.params);
   // dockview closes a focused tab on Delete/Backspace from a bubble listener on the tab list,
   // calling panel.api.close() directly. The focused element is the role="tab" element, an
   // ancestor of our content, so a React handler inside it never sees the event. Listen on the
@@ -129,13 +133,16 @@ function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
     />;
 }
 
-function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel; search: SearchProps }) {
+type NewNoteProps = { askName: boolean; onAsked(): void };
+
+function Sidebar(props: { ws: WorkspaceId; panel?: SidebarPanel; search: SearchProps; newNote: NewNoteProps }) {
+  const { ws, panel, search } = props;
   if (panel === "search") return <SearchPanel {...search} />;
   switch (ws) {
     case "code":
       return <CodeSidebar />;
     case "notes":
-      return <NotesSidebar />;
+      return <NotesSidebar {...props.newNote} />;
     default:
       return null;
   }
@@ -149,6 +156,8 @@ export function Shell() {
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [fileOpen, setFileOpen] = useState(false);
+  // ⌘T in Notes: the Notes sidebar shows its new-note name field, then clears this.
+  const [askNoteName, setAskNoteName] = useState(false);
   const [panels, setPanels] = useState<Record<"code" | "notes", SidebarPanel>>({
     code: "files",
     notes: "files",
@@ -245,6 +254,35 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // File → New Tab (⌘T) and Close Tab (⌘W), sent by the native menu (app_menu.rs).
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let disposed = false;
+    void onMenuTab((item) => {
+      const ws = activeRef.current;
+      switch (tabAction(ws, item)) {
+        case "new-terminal":
+          openPane("code", { kind: "terminal" });
+          break;
+        case "ask-note-name":
+          setPanels((prev) => ({ ...prev, notes: "files" }));
+          setSidebarOpen("notes", () => true);
+          setAskNoteName(true);
+          break;
+        case "close-active": {
+          const p = workspaceApi(ws)?.activePanel;
+          if (p) void closeAsking(p.api, p.params);
+          break;
+        }
+      }
+    }).then((u) => (disposed ? u() : (off = u)));
+    return () => {
+      disposed = true;
+      off?.();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (!(e.metaKey || e.ctrlKey)) return;
@@ -291,7 +329,12 @@ export function Shell() {
         {showsSidebar && (
           <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
             <div className="sidebar-content">
-              <Sidebar ws={active} panel={panel} search={searchProps} />
+              <Sidebar
+                ws={active}
+                panel={panel}
+                search={searchProps}
+                newNote={{ askName: askNoteName, onAsked: () => setAskNoteName(false) }}
+              />
             </div>
             <div
               className="sidebar-resizer"
