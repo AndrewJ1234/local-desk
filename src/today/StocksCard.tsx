@@ -1,0 +1,46 @@
+import { useMemo, useState } from "react";
+import * as api from "../lib/api";
+import { Card, useRefresh, type CardVariant } from "./Card";
+import { heldStocks, marketClosed } from "./cards";
+
+const dollars = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+export function StocksCard({ variant }: { variant: CardVariant }) {
+  const [data, setData] = useState<api.InvestData | null>(null);
+
+  // Show what is stored first, then refresh (Rust limits requests per ticker).
+  useRefresh(() => {
+    void api
+      .investData()
+      .then(setData)
+      .then(() => api.investRefresh())
+      .then(() => api.investData())
+      .then(setData)
+      .catch(() => {}); // keep the last data
+  }, 30 * 60_000);
+
+  const rows = useMemo(() => (data ? heldStocks(data.trades, data.prices) : []), [data]);
+  const latest = data?.prices.reduce((m, p) => (p.fetched_at > m ? p.fetched_at : m), "") ?? "";
+  const meta = !rows.length ? undefined : marketClosed(new Date()) ? "at close" : latest.slice(11, 16).replace(/^0/, "");
+
+  return (
+    <Card variant={variant} title="Stocks" meta={meta}>
+      {rows.length ? (
+        rows.map((r) => (
+          <li key={r.ticker}>
+            <span className="card-grow">{r.ticker}</span>
+            <span className="card-num">{dollars(r.cents)}</span>
+            {r.pct !== null && (
+              <span className={`card-num card-pct ${r.pct >= 0 ? "up" : "down"}`}>
+                {r.pct >= 0 ? "+" : "−"}
+                {Math.abs(r.pct).toFixed(1)}%
+              </span>
+            )}
+          </li>
+        ))
+      ) : (
+        <li className="card-faint">No stocks yet. Add them in Finance.</li>
+      )}
+    </Card>
+  );
+}
