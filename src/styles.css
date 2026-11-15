@@ -1108,7 +1108,7 @@ body.resizing {
 .habits-dots button.dot:not(:disabled):hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .habits-dots .dot.on { background: var(--accent); }
 .habits-dots .dot:disabled { opacity: 0.4; }
-.habits-value { width: 92px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.habits-value { min-width: 92px; white-space: nowrap; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .habits-value.needs, .habits-meter .needs { color: var(--danger-text); }
 .habits-meter { position: relative; width: 120px; height: 6px; border-radius: 3px; background: var(--pressed); overflow: hidden; }
 .habits-meter span { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--muted); }

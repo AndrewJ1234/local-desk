@@ -54,6 +54,12 @@ describe("markedRow", () => {
     const r = markedRow(habit({ rhythm: "weekly", goal: 1 }), marksOf(1, ["2026-11-05"]), "week", TODAY);
     expect([r.done, r.target, r.needsWork]).toEqual([1, 1, false]);
   });
+  it("month and year show a count, no dots", () => {
+    const m = marksOf(1, ["2026-11-02", "2026-11-04"]);
+    const month = markedRow(habit({}), m, "month", TODAY);
+    expect([month.dots, month.done, month.target]).toEqual([[], 2, 30]);
+    expect(markedRow(habit({ rhythm: "weekly", goal: 1 }), m, "year", TODAY).dots).toEqual([]);
+  });
 });
 
 describe("measuredRow", () => {
