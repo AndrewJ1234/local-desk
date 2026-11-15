@@ -137,13 +137,21 @@ pub fn parse_log(s: &str) -> Vec<Commit> {
         .collect()
 }
 
+fn locate() -> Option<PathBuf> {
+    #[cfg(test)]
+    if tests::NO_GIT.with(|c| c.get()) {
+        return None;
+    }
+    git_binary(|p| p.is_file())
+}
+
 /// The single place git is started. No shell, fixed args, 5 s timeout, 4 MiB output cap.
 fn run(repo: &Path, sub: &str, args: &[&str]) -> Result<String, String> {
     assert!(
         SUBCOMMANDS.contains(&sub),
         "git subcommand not allowed: {sub}"
     );
-    let bin = git_binary(|p| p.is_file()).ok_or(NOT_INSTALLED)?;
+    let bin = locate().ok_or(NOT_INSTALLED)?;
     let mut child = Command::new(bin)
         .args(["--no-pager", "-c", "core.fsmonitor=false"])
         .args(sub.split(' '))
@@ -277,8 +285,10 @@ pub fn status_in(repo: &Path) -> Result<Option<GitStatus>, String> {
 }
 
 pub fn log_in(repo: &Path, limit: u32) -> Result<Vec<Commit>, String> {
-    if ok(repo, "rev-parse", &["--verify", "--quiet", "HEAD"]).is_none() {
-        return Ok(vec![]); // empty repo (or not a repo)
+    match run(repo, "rev-parse", &["--verify", "--quiet", "HEAD"]) {
+        Ok(_) => {}
+        Err(e) if e == NOT_INSTALLED => return Err(e),
+        Err(_) => return Ok(vec![]), // empty repo (or not a repo)
     }
     let n = log_limit(limit).to_string();
     let mut commits = parse_log(&run(
@@ -393,6 +403,20 @@ pub fn git_ignored(state: State<'_, AppState>, dir: String) -> Result<Vec<String
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        pub static NO_GIT: Cell<bool> = const { Cell::new(false) };
+    }
+
+    #[test]
+    fn missing_binary_is_reported_by_all_commands() {
+        NO_GIT.with(|c| c.set(true));
+        let t = tempfile::tempdir().unwrap();
+        assert_eq!(status_in(t.path()).unwrap_err(), NOT_INSTALLED);
+        assert_eq!(log_in(t.path(), 5).unwrap_err(), NOT_INSTALLED);
+        assert_eq!(ignored_in(t.path()).unwrap_err(), NOT_INSTALLED);
+    }
 
     #[test]
     fn counts() {

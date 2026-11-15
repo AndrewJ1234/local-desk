@@ -439,7 +439,7 @@ fn git_runs_only_read_only_commands() {
         ]
     );
     // (c) no write or network subcommand appears as a string literal outside tests.
-    let code = &git[..git.find("#[cfg(test)]").expect("test module")];
+    let code = &git[..git.find("#[cfg(test)]\nmod tests").expect("test module")];
     for bad in [
         "fetch",
         "pull",
