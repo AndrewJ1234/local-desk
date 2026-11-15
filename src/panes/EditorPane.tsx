@@ -17,6 +17,7 @@ import { linkExtensions } from "../notes/editorLinks";
 import { slashExtension } from "../notes/slashCommands";
 import { livePreview } from "../notes/livePreview";
 import { isMarkdownPath } from "../notes/links";
+import { autosave } from "../notes/autosave";
 import { Connections } from "../notes/Connections";
 import { adjacentDaily, isDailyPath } from "../notes/daily";
 
@@ -181,7 +182,8 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
     try {
       await api.writeText(path, content);
       lastSaved.current = content;
-      markDirty(false);
+      // Text typed while the write ran is still unsaved.
+      markDirty(viewRef.current?.state.doc.toString() !== content);
     } catch (e) {
       setError(String(e));
     }
@@ -193,10 +195,13 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
     let view: EditorView | undefined;
     let off: (() => void) | undefined;
     let disposed = false;
+    // Notes save themselves when typing pauses; code files wait for ⌘S. A reload from disk
+    // clears `dirty`, so it does not save. The "Changed on disk" banner blocks every save.
+    const auto = isMarkdownPath(path) ? autosave(() => dirtyRef.current && void save()) : null;
 
     void (async () => {
       try {
-        // A missing file (today's page before the first capture) opens empty; ⌘S creates it.
+        // A missing file (today's page before the first capture) opens empty; the first save creates it.
         const text = await api.readText(path).catch((e: unknown) => {
           if (e === "NotFound") return "";
           throw e;
@@ -231,7 +236,10 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
                 },
               ]),
               EditorView.updateListener.of((u) => {
-                if (u.docChanged) markDirty(true);
+                if (u.docChanged) {
+                  markDirty(true);
+                  auto?.changed();
+                }
               }),
             ],
           }),
@@ -279,6 +287,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
 
     return () => {
       disposed = true;
+      auto?.cancel();
       off?.();
       viewRef.current = null;
       view?.destroy();
