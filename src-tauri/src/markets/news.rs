@@ -12,7 +12,7 @@ use tauri::State;
 
 const MAX_BODY: u64 = 2 << 20;
 const CACHE: Duration = Duration::from_secs(30 * 60);
-const PER_GROUP: usize = 30;
+const PER_GROUP: usize = 5; // spec §3: five newest per group
 
 /// (group, source, feed address)
 pub const FEEDS: &[(&str, &str, &str)] = &[
@@ -127,7 +127,13 @@ pub fn parse_feed(xml: &str, source: &str) -> Vec<Headline> {
             Event::End(e) => {
                 let name = e.local_name();
                 match (field.take(), name.as_ref()) {
-                    (Some(Field::Title), _) => title = text.trim().to_string(),
+                    (Some(Field::Title), _) => {
+                        // Some feeds escape twice ("&amp;#038;"): decode the leftover once more.
+                        let t = text.trim();
+                        title = quick_xml::escape::unescape(t)
+                            .map(|c| c.into_owned())
+                            .unwrap_or_else(|_| t.to_string());
+                    }
                     (Some(Field::Link), _) => link = text.trim().to_string(),
                     (Some(Field::Pub), "pubDate") => {
                         published = DateTime::parse_from_rfc2822(text.trim())
@@ -281,6 +287,12 @@ mod tests {
         assert_eq!(v[0].published, Some(1_794_744_000));
         assert_eq!(v[1].title, "Second");
         assert_eq!(v[1].published, Some(1_794_749_400));
+    }
+
+    #[test]
+    fn double_escaped_title() {
+        let xml = r#"<rss><channel><item><title>Snakes &amp;#038; Ladders</title><link>http://a.test/s</link></item></channel></rss>"#;
+        assert_eq!(parse_feed(xml, "s")[0].title, "Snakes & Ladders");
     }
 
     #[test]
