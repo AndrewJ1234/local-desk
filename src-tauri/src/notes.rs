@@ -147,6 +147,29 @@ pub fn create_note_in(guard: &PathGuard, notes: &Path, name: &str) -> Result<Pat
     Ok(p)
 }
 
+/// The canonical path of a note that may go to the Trash: an existing `.md` file inside `notes`.
+/// Only the notes folder is allowed, so files in the project folder are never deleted from here.
+pub fn note_to_trash(notes: &Path, path: &Path) -> Result<PathBuf, PathError> {
+    let p = PathGuard::new(vec![notes.to_path_buf()]).check(path)?;
+    let meta = fs::symlink_metadata(&p).map_err(|_| PathError::NotFound)?;
+    let is_md = p.extension().is_some_and(|e| e.eq_ignore_ascii_case("md"));
+    if !meta.is_file() || !is_md {
+        return Err(PathError::Forbidden(
+            "only a note (.md file) can be deleted".into(),
+        ));
+    }
+    Ok(p)
+}
+
+/// Moves `p` to the macOS Trash, so the owner can put it back from Finder.
+fn move_to_trash(p: &Path) -> Result<(), PathError> {
+    use objc2_foundation::{NSFileManager, NSString, NSURL};
+    let url = NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()));
+    NSFileManager::defaultManager()
+        .trashItemAtURL_resultingItemURL_error(&url, None)
+        .map_err(|e| PathError::Io(e.localizedDescription().to_string()))
+}
+
 #[tauri::command]
 pub fn get_settings(state: State<AppState>) -> Result<crate::settings::Settings, PathError> {
     Ok(state
@@ -223,6 +246,11 @@ pub fn write_text(state: State<AppState>, path: String, content: String) -> Resu
 pub fn create_note(state: State<AppState>, name: String) -> Result<String, PathError> {
     let p = create_note_in(&state.guard()?, &notes_dir(), &name)?;
     Ok(p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn trash_note(path: String) -> Result<(), PathError> {
+    move_to_trash(&note_to_trash(&notes_dir(), Path::new(&path))?)
 }
 
 #[cfg(test)]
@@ -369,6 +397,55 @@ mod tests {
             Err(PathError::OutsideAllowed)
         ));
         assert!(!f.exists());
+    }
+
+    #[test]
+    fn trash_accepts_only_notes() {
+        let (t, n, _g) = setup();
+        fs::create_dir_all(n.join("daily")).unwrap();
+        fs::write(n.join("daily/2026-11-15.md"), "x").unwrap();
+        fs::write(n.join("Idea.MD"), "x").unwrap();
+        assert_eq!(
+            note_to_trash(&n, &n.join("daily/2026-11-15.md")).unwrap(),
+            n.join("daily/2026-11-15.md")
+        );
+        assert!(note_to_trash(&n, &n.join("Idea.MD")).is_ok());
+
+        // Outside the notes folder (a project file, a traversal, a symlink out): refused.
+        let outside = t.path().join("project/main.md");
+        fs::create_dir_all(outside.parent().unwrap()).unwrap();
+        fs::write(&outside, "code").unwrap();
+        std::os::unix::fs::symlink(&outside, n.join("link.md")).unwrap();
+        for p in [
+            outside.clone(),
+            n.join("../project/main.md"),
+            n.join("link.md"),
+        ] {
+            assert!(
+                matches!(note_to_trash(&n, &p), Err(PathError::OutsideAllowed)),
+                "{p:?}"
+            );
+        }
+
+        // Not a note: other file types, folders, missing files.
+        fs::write(n.join("photo.png"), "x").unwrap();
+        assert!(matches!(
+            note_to_trash(&n, &n.join("photo.png")),
+            Err(PathError::Forbidden(_))
+        ));
+        assert!(matches!(
+            note_to_trash(&n, &n.join("daily")),
+            Err(PathError::Forbidden(_))
+        ));
+        assert!(matches!(
+            note_to_trash(&n, &n),
+            Err(PathError::Forbidden(_))
+        ));
+        assert!(matches!(
+            note_to_trash(&n, &n.join("gone.md")),
+            Err(PathError::NotFound)
+        ));
+        assert!(outside.exists());
     }
 
     #[test]
