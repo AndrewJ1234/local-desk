@@ -49,6 +49,7 @@ function previousDays(p: Period, today: Date): string[] {
 const has = (marks: Marks, h: Habit, day: string) => marks.has(`${h.id}:${day}`);
 
 export interface MarkedRow {
+  /** One per day in the week view; empty in month and year (they show a count). */
   dots: boolean[];
   done: number;
   target: number;
@@ -80,7 +81,7 @@ export function markedRow(h: Habit, marks: Marks, p: Period, today: Date): Marke
   if (h.rhythm === "weekly") {
     const weeks = chunkWeeks(days);
     const pastWeeks = weeks.filter((w) => w[0] <= t);
-    dots = p === "week" ? [] : weeks.map((w) => w.some((d) => has(marks, h, d)));
+    dots = [];
     done = pastWeeks.filter((w) => w.some((d) => has(marks, h, d))).length;
     target = weeks.length;
     // The current week only counts once it is done.
@@ -88,9 +89,7 @@ export function markedRow(h: Habit, marks: Marks, p: Period, today: Date): Marke
     pace = pastWeeks.length - (thisWeekDone ? 0 : 1);
   } else {
     const perDay = h.goal / 7;
-    if (p === "week") dots = days.map((d) => has(marks, h, d));
-    else if (p === "month") dots = chunkWeeks(days).map((w) => w.filter((d) => has(marks, h, d)).length >= h.goal);
-    else dots = chunkMonths(days).map((mo) => mo.filter((d) => has(marks, h, d)).length >= Math.round(perDay * mo.length));
+    dots = p === "week" ? days.map((d) => has(marks, h, d)) : [];
     done = doneDays;
     target = Math.round(perDay * days.length);
     pace = perDay * Math.max(0, elapsed);
@@ -108,12 +107,6 @@ function chunkWeeks(days: string[]): string[][] {
     out[out.length - 1].push(d);
   }
   return out;
-}
-
-function chunkMonths(days: string[]): string[][] {
-  const out = new Map<string, string[]>();
-  for (const d of days) out.set(d.slice(0, 7), [...(out.get(d.slice(0, 7)) ?? []), d]);
-  return [...out.values()];
 }
 
 const matches = (h: Habit, r: UsageRow) => h.targets.includes(r.domain || r.app);

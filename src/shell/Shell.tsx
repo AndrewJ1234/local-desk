@@ -19,13 +19,15 @@ import {
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi } from "./panes";
+import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, workspaceApi } from "./panes";
+import { tabAction } from "./tabKeys";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
 import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
+import { NewTabPane } from "../notes/NewTabPane";
 import { CodeSidebar } from "../sidebars/CodeSidebar";
 import { NotesSidebar } from "../sidebars/NotesSidebar";
 import { Today } from "../today/Today";
@@ -35,7 +37,7 @@ import { DictationBar, DictationButton, useDictationBarShown } from "../dictatio
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
-import { screenWorkspace } from "../lib/api";
+import { onMenuTab, screenWorkspace } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -48,24 +50,33 @@ type SearchProps = {
 import { IconBar } from "./IconBar";
 import { iconBarClick, type SidebarPanel } from "./iconBarClick";
 
-const COMPONENTS = { terminal: TerminalPane, editor: EditorPane, graph: GraphPane, timeline: TimelinePane };
+const COMPONENTS = {
+  terminal: TerminalPane,
+  editor: EditorPane,
+  graph: GraphPane,
+  timeline: TimelinePane,
+  newtab: NewTabPane,
+};
+
+/** Closes a pane; an editor with unsaved changes asks first. Used by the tab's × and by ⌘W. */
+async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknown): Promise<void> {
+  const ok = await confirmClose(isPanelDirty(api.id), async () => {
+    const { ask } = await import("@tauri-apps/plugin-dialog");
+    const path = (params as { path?: string } | undefined)?.path ?? api.title ?? "";
+    return ask(`${basename(path)} has unsaved changes. Close it and lose them?`, {
+      title: "Unsaved changes",
+      kind: "warning",
+      okLabel: "Close without saving",
+      cancelLabel: "Cancel",
+    });
+  });
+  if (ok) api.close();
+}
 
 /** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
 function GuardedTab(props: IDockviewPanelHeaderProps) {
   const marker = useRef<HTMLSpanElement>(null);
-  const close = async () => {
-    const ok = await confirmClose(isPanelDirty(props.api.id), async () => {
-      const { ask } = await import("@tauri-apps/plugin-dialog");
-      const path = (props.params as { path?: string }).path ?? props.api.title ?? "";
-      return ask(`${basename(path)} has unsaved changes. Close it and lose them?`, {
-        title: "Unsaved changes",
-        kind: "warning",
-        okLabel: "Close without saving",
-        cancelLabel: "Cancel",
-      });
-    });
-    if (ok) props.api.close();
-  };
+  const close = () => closeAsking(props.api, props.params);
   // dockview closes a focused tab on Delete/Backspace from a bubble listener on the tab list,
   // calling panel.api.close() directly. The focused element is the role="tab" element, an
   // ancestor of our content, so a React handler inside it never sees the event. Listen on the
@@ -244,6 +255,33 @@ export function Shell() {
         openPane(target, { kind: "terminal" }, direction);
       },
     });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // File → New Tab (⌘T) and Close Tab (⌘W), sent by the native menu (app_menu.rs).
+  useEffect(() => {
+    let off: (() => void) | undefined;
+    let disposed = false;
+    void onMenuTab((item) => {
+      const ws = activeRef.current;
+      switch (tabAction(ws, item)) {
+        case "new-terminal":
+          openPane("code", { kind: "terminal" });
+          break;
+        case "new-blank-tab":
+          openPane("notes", { kind: "newtab" });
+          break;
+        case "close-active": {
+          const p = workspaceApi(ws)?.activePanel;
+          if (p) void closeAsking(p.api, p.params);
+          break;
+        }
+      }
+    }).then((u) => (disposed ? u() : (off = u)));
+    return () => {
+      disposed = true;
+      off?.();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

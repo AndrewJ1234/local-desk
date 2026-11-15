@@ -35,6 +35,46 @@ export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
 export const createNote = (name: string) => invoke<string>("create_note", { name });
+/** A Rust command error as text: `{ Forbidden: "…" }` → "…"; strings and Errors as they are. */
+export function errorText(e: unknown): string {
+  if (e instanceof Error) return e.message;
+  if (e && typeof e === "object") {
+    const values = Object.values(e);
+    if (values.length === 1 && typeof values[0] === "string") return values[0];
+  }
+  return String(e);
+}
+
+// Attachments (src-tauri/src/attachments.rs). Paths and names go in percent-encoded headers.
+export interface Attached {
+  lines: string[];
+  errors: string[];
+}
+/** ⌘V: sends the file's bytes; images get a "Pasted image …" name, other files keep theirs. */
+export const attachBytes = async (note: string, file: File): Promise<string> =>
+  invoke<string>("attach_bytes", new Uint8Array(await file.arrayBuffer()), {
+    headers: {
+      "x-note": encodeURIComponent(note),
+      "x-mime": encodeURIComponent(file.type),
+      ...(!file.type.startsWith("image/") && file.name && { "x-name": encodeURIComponent(file.name) }),
+    },
+  });
+export const attachDrop = (ticket: number, note: string) => invoke<Attached>("attach_drop", { ticket, note });
+export const attachPick = (note: string) => invoke<Attached>("attach_pick", { note });
+export const attachmentData = (note: string, link: string) => invoke<string>("attachment_data", { note, link });
+export const openAttachment = (note: string, link: string) => invoke<void>("open_attachment", { note, link });
+/** A Finder drop on the window; x and y are physical pixels. Nothing is copied until attachDrop. */
+export interface Dropped {
+  ticket: number;
+  x: number;
+  y: number;
+  count: number;
+}
+export const onAttachDropped = (cb: (d: Dropped) => void): Promise<UnlistenFn> =>
+  listen<Dropped>("attach://dropped", (e) => cb(e.payload));
+
+/** Moves a note (a .md file in the notes folder) to the macOS Trash. */
+export const trashNote = (path: string) => invoke<void>("trash_note", { path });
 
 export interface Capture {
   time: string;
@@ -140,6 +180,16 @@ export interface DictationStopped {
 export const onDictationStopped = (cb: (s: DictationStopped) => void): Promise<UnlistenFn> =>
   listen<DictationStopped>("dictation://stopped", (e) => cb(e.payload));
 export const onNudgeOpen = (cb: () => void): Promise<UnlistenFn> => listen("nudge://open", () => cb());
+/** The File menu's New Tab (⌘T) and Close Tab (⌘W) items. */
+export type MenuItemId = "new-tab" | "close-tab";
+/** Calls `cb` with the item id when New Tab or Close Tab is chosen. */
+export const onMenuTab = async (cb: (item: MenuItemId) => void): Promise<UnlistenFn> => {
+  const offs = await Promise.all([
+    listen("menu://new-tab", () => cb("new-tab")),
+    listen("menu://close-tab", () => cb("close-tab")),
+  ]);
+  return () => offs.forEach((off) => off());
+};
 
 // Habits (step 4). Screen time is measured in Rust; only daily totals per app/site arrive here.
 export interface Habit {
@@ -167,6 +217,7 @@ export interface HabitsData {
 export const habitsList = () => invoke<Habit[]>("habits_list");
 export const habitSave = (habit: Habit) => invoke<number>("habit_save", { habit });
 export const habitArchive = (id: number) => invoke<void>("habit_archive", { id });
+export const habitDelete = (id: number) => invoke<void>("habit_delete", { id });
 export const habitMark = (id: number, day: string, on: boolean) => invoke<void>("habit_mark", { id, day, on });
 export const habitsData = (from: string, to: string) => invoke<HabitsData>("habits_data", { from, to });
 export const screenPause = (on: boolean) => invoke<void>("screen_pause", { on });

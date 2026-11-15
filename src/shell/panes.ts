@@ -5,7 +5,8 @@ export type PaneParams =
   | { kind: "terminal"; cwd?: string }
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
-  | { kind: "timeline"; subject: string };
+  | { kind: "timeline"; subject: string }
+  | { kind: "newtab" }; // ⌘T in Notes: an empty tab; the next note opened takes its place
 
 const apis = new Map<WorkspaceId, DockviewApi>();
 
@@ -59,6 +60,18 @@ function paneTitle(p: PaneParams): string {
       return "Thought map";
     case "timeline":
       return p.subject;
+    case "newtab":
+      return "New tab";
+  }
+}
+
+/** Closes every editor of `path` in every workspace, without asking (the note is being trashed). */
+export function closeEditors(path: string): void {
+  for (const api of apis.values()) {
+    for (const p of [...api.panels]) {
+      const x = p.params as PaneParams | undefined;
+      if (x?.kind === "editor" && x.path === path) p.api.close();
+    }
   }
 }
 
@@ -66,6 +79,12 @@ function paneTitle(p: PaneParams): string {
 export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): void {
   const api = apis.get(ws);
   if (!api) return;
+  // A note opened while an empty New tab is active goes in its place (like Obsidian).
+  const active = api.activePanel;
+  const blank =
+    params.kind === "editor" && !position && (active?.params as PaneParams | undefined)?.kind === "newtab"
+      ? active
+      : undefined;
   if (params.kind === "editor") {
     const existing = api.panels.find((p) => {
       const x = p.params as PaneParams | undefined;
@@ -74,6 +93,7 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
     if (existing) {
       existing.api.setActive();
       if (params.line !== undefined) existing.api.updateParameters(params);
+      blank?.api.close();
       return;
     }
   }
@@ -83,5 +103,7 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
     title: paneTitle(params),
     params,
     ...(position && { position: { direction: position } }),
+    ...(blank && { position: { referencePanel: blank.id } }),
   });
+  blank?.api.close();
 }

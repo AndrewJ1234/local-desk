@@ -109,7 +109,7 @@ Both views are new **pane types**, so they can open in any workspace and sit bes
 
 ## 9. Data and index
 
-- Notes remain plain `.md` files, readable by any tool. The app never rewrites a note except when the owner saves it or a capture is appended.
+- Notes remain plain `.md` files, readable by any tool. The app never rewrites a note except to save the owner's own edits (⌘S, or auto-save 1 s after typing pauses) or to append a capture.
 - A **local index** (SQLite with full-text search) holds: thoughts (§3), links, tags, word statistics for similarity, and dates. It is **derived data**: it can be deleted and rebuilt from the files at any time, and is rebuilt automatically if missing or from an older format.
 - Location: `~/big-app-data/index.sqlite` (vision §6.1: structured personal data lives in the data folder). Not synced, not backed up specially (it is rebuildable).
 - Kept in sync via the step 1 file watcher; a full rebuild of 5,000 notes must finish fast enough not to block the UI (runs in the background; search shows "Indexing…" until ready).

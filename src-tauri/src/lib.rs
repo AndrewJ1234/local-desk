@@ -1,3 +1,5 @@
+pub mod app_menu;
+pub mod attachments;
 pub mod browser;
 pub mod capture_window;
 pub mod daily;
@@ -23,6 +25,7 @@ use tauri_plugin_global_shortcut::ShortcutState;
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(terminal::Terminals::default())
+        .manage(attachments::Tickets::default())
         .manage(watcher::Watchers::default())
         .manage(dictation::ModelState::default())
         .manage(dictation::Dictation::default())
@@ -43,6 +46,8 @@ pub fn run() {
                 })
                 .build(),
         )
+        .menu(app_menu::build)
+        .on_menu_event(app_menu::on_event)
         .setup(|app| {
             // Must run before any PathGuard is built: guards drop roots that don't exist.
             paths::ensure_data_dirs(&paths::data_dir())?;
@@ -84,6 +89,11 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
+            if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, position }) =
+                event
+            {
+                attachments::on_drop(window, paths, *position);
+            }
             if let tauri::WindowEvent::CloseRequested { api, .. } = event
                 && (window.label() == "main" || window.label() == capture_window::LABEL)
             {
@@ -99,6 +109,12 @@ pub fn run() {
             notes::read_text,
             notes::write_text,
             notes::create_note,
+            notes::trash_note,
+            attachments::attach_bytes,
+            attachments::attach_drop,
+            attachments::attach_pick,
+            attachments::attachment_data,
+            attachments::open_attachment,
             search::list_files,
             index::commands::search_thoughts,
             index::commands::note_connections,
@@ -125,6 +141,7 @@ pub fn run() {
             habits::habits_list,
             habits::habit_save,
             habits::habit_archive,
+            habits::habit_delete,
             habits::habit_mark,
             habits::habits_data,
             habits::screen_pause,

@@ -1,4 +1,4 @@
-// Add or edit one habit. A sheet over the Habits view; archive keeps the history.
+// Add or edit one habit. A sheet over the Habits view; archive keeps the history, delete removes it.
 import { useState } from "react";
 import * as api from "../lib/api";
 import type { Habit } from "../lib/api";
@@ -31,6 +31,7 @@ export function HabitEdit(props: { habit: Habit | null; onClose: (changed: boole
   const [h, setH] = useState<Habit>(props.habit ?? BLANK);
   const [targets, setTargets] = useState(h.targets.join(", "));
   const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const set = (patch: Partial<Habit>) => setH((prev) => ({ ...prev, ...patch }));
 
   const save = async () => {
@@ -53,9 +54,9 @@ export function HabitEdit(props: { habit: Habit | null; onClose: (changed: boole
     }
   };
 
-  const archive = async () => {
+  const remove = async (how: "archive" | "delete") => {
     try {
-      await api.habitArchive(h.id);
+      await (how === "archive" ? api.habitArchive(h.id) : api.habitDelete(h.id));
       props.onClose(true);
     } catch (e) {
       setError(String(e));
@@ -144,11 +145,23 @@ export function HabitEdit(props: { habit: Habit | null; onClose: (changed: boole
           </>
         )}
         {error && <p className="habits-error">{error}</p>}
+        {h.id > 0 && (
+          <p className="habits-note">Archive hides the habit and keeps its history. Delete removes both for good.</p>
+        )}
         <div className="sheet-actions">
           {h.id ? (
-            <button type="button" className="sheet-danger" onClick={() => void archive()}>
-              Archive
-            </button>
+            <span>
+              <button type="button" onClick={() => void remove("archive")}>
+                Archive
+              </button>
+              <button
+                type="button"
+                className="sheet-danger"
+                onClick={() => (confirmDelete ? void remove("delete") : setConfirmDelete(true))}
+              >
+                {confirmDelete ? "Delete for good" : "Delete"}
+              </button>
+            </span>
           ) : (
             <span />
           )}

@@ -16,7 +16,10 @@ import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from 
 import { linkExtensions } from "../notes/editorLinks";
 import { slashExtension } from "../notes/slashCommands";
 import { livePreview } from "../notes/livePreview";
+import { notesMarkdown } from "../notes/listEditing";
+import { attachments } from "../notes/attachments";
 import { isMarkdownPath } from "../notes/links";
+import { autosave } from "../notes/autosave";
 import { Connections } from "../notes/Connections";
 import { adjacentDaily, isDailyPath } from "../notes/daily";
 
@@ -181,7 +184,8 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
     try {
       await api.writeText(path, content);
       lastSaved.current = content;
-      markDirty(false);
+      // Text typed while the write ran is still unsaved.
+      markDirty(viewRef.current?.state.doc.toString() !== content);
     } catch (e) {
       setError(String(e));
     }
@@ -193,10 +197,13 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
     let view: EditorView | undefined;
     let off: (() => void) | undefined;
     let disposed = false;
+    // Notes save themselves when typing pauses; code files wait for ⌘S. A reload from disk
+    // clears `dirty`, so it does not save. The "Changed on disk" banner blocks every save.
+    const auto = isMarkdownPath(path) ? autosave(() => dirtyRef.current && void save()) : null;
 
     void (async () => {
       try {
-        // A missing file (today's page before the first capture) opens empty; ⌘S creates it.
+        // A missing file (today's page before the first capture) opens empty; the first save creates it.
         const text = await api.readText(path).catch((e: unknown) => {
           if (e === "NotFound") return "";
           throw e;
@@ -212,7 +219,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               editorTheme,
               syntaxHighlighting(darkHighlight),
               language.of([]),
-              isMarkdownPath(path) ? [slashExtension(), livePreview()] : [],
+              isMarkdownPath(path) ? [notesMarkdown(), slashExtension(), livePreview(), attachments(path)] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
                     openNote: (p) => openPane(workspaceOf(props.api.id) ?? "notes", { kind: "editor", path: p }),
@@ -231,7 +238,10 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
                 },
               ]),
               EditorView.updateListener.of((u) => {
-                if (u.docChanged) markDirty(true);
+                if (u.docChanged) {
+                  markDirty(true);
+                  auto?.changed();
+                }
               }),
             ],
           }),
@@ -240,7 +250,8 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
         viewRef.current = view;
         if (params.line !== undefined) jumpToLine(view, params.line);
 
-        const desc = LanguageDescription.matchFilename(languages, path);
+        // Notes load Markdown above, with its list keys; other files load their language here.
+        const desc = isMarkdownPath(path) ? null : LanguageDescription.matchFilename(languages, path);
         if (desc) {
           void desc
             .load()
@@ -279,6 +290,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
 
     return () => {
       disposed = true;
+      auto?.cancel();
       off?.();
       viewRef.current = null;
       view?.destroy();

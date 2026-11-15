@@ -138,8 +138,8 @@ export function HabitsView() {
 
         <div className="habits-label">
           Body and care
-          <button className="habits-add" onClick={() => setEditing(null)}>
-            New habit
+          <button className="habits-add" title="New habit" aria-label="New habit" onClick={() => setEditing(null)}>
+            +
           </button>
         </div>
         <ul className="habits-card">
@@ -151,24 +151,24 @@ export function HabitsView() {
               {h.rhythm === "weekly" && period === "week" ? (
                 <span className="habits-note">weekly</span>
               ) : (
-                <span className="habits-dots">
-                  {r.dots.map((on, i) => {
-                    const day = period === "week" ? days[i] : period === "today" ? t : null;
-                    return day ? (
-                      <button
-                        key={i}
-                        className={on ? "dot on" : "dot"}
-                        disabled={day > t}
-                        aria-pressed={on}
-                        title={period === "week" ? WEEKDAYS[i] : "Today"}
-                        aria-label={`${h.name}, ${period === "week" ? WEEKDAYS[i] : "today"}`}
-                        onClick={() => void toggle(h, day)}
-                      />
-                    ) : (
-                      <i key={i} className={on ? "dot on" : "dot"} />
-                    );
-                  })}
-                </span>
+                r.dots.length > 0 && (
+                  <span className="habits-dots">
+                    {r.dots.map((on, i) => {
+                      const day = period === "week" ? days[i] : t;
+                      return (
+                        <button
+                          key={i}
+                          className={on ? "dot on" : "dot"}
+                          disabled={day > t}
+                          aria-pressed={on}
+                          title={period === "week" ? WEEKDAYS[i] : "Today"}
+                          aria-label={`${h.name}, ${period === "week" ? WEEKDAYS[i] : "today"}`}
+                          onClick={() => void toggle(h, day)}
+                        />
+                      );
+                    })}
+                  </span>
+                )
               )}
               <span className={r.needsWork ? "habits-value needs" : "habits-value"}>
                 {h.rhythm === "weekly" && period === "week" ? (
@@ -177,8 +177,10 @@ export function HabitsView() {
                   </button>
                 ) : period === "today" ? (
                   r.done ? "Done" : "Not yet"
-                ) : (
+                ) : period === "week" ? (
                   `${r.done} of ${r.target}`
+                ) : (
+                  `${r.done} / ${r.target} ${h.rhythm === "weekly" ? "weeks" : "days"}`
                 )}
               </span>
             </li>

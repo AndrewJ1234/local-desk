@@ -231,6 +231,14 @@ impl HabitsDb {
         Ok(())
     }
 
+    /// Removes a habit and all its marks for good.
+    pub fn delete(&self, id: i64) -> R<()> {
+        let tx = self.conn.unchecked_transaction().map_err(err)?;
+        tx.execute("DELETE FROM marks WHERE habit = ?1", [id]).map_err(err)?;
+        tx.execute("DELETE FROM habits WHERE id = ?1", [id]).map_err(err)?;
+        tx.commit().map_err(err)
+    }
+
     pub fn mark(&self, id: i64, day: NaiveDate, on: bool, today: NaiveDate) -> R<()> {
         if day > today {
             return Err("future day".into());
@@ -455,6 +463,22 @@ mod tests {
         db.archive(id).unwrap();
         assert!(db.habits().unwrap().iter().all(|h| h.id != id));
         assert_eq!(db.marks(d("2026-11-01"), today).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn delete_removes_the_habit_and_its_marks() {
+        let (_t, db) = open();
+        let hs = db.habits().unwrap();
+        let (gone, kept) = (hs[0].id, hs[1].id);
+        let today = d("2026-11-08");
+        db.mark(gone, today, true, today).unwrap();
+        db.mark(kept, today, true, today).unwrap();
+        db.delete(gone).unwrap();
+        assert!(db.habits().unwrap().iter().all(|h| h.id != gone));
+        assert_eq!(
+            db.marks(d("2026-11-01"), today).unwrap(),
+            vec![(kept, "2026-11-08".to_string())]
+        );
     }
 
     #[test]

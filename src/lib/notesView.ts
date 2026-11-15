@@ -17,3 +17,8 @@ export function pinnedNotes(notes: NoteMeta[], pinned: string[]): NoteMeta[] {
     return n ? [n] : [];
   });
 }
+
+/** The name typed for a new note, trimmed and without a ".md" ending ("" means nothing to create). */
+export function newNoteName(typed: string): string {
+  return typed.trim().replace(/\.md$/i, "").trim();
+}
