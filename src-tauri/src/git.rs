@@ -145,6 +145,20 @@ fn locate() -> Option<PathBuf> {
     git_binary(|p| p.is_file())
 }
 
+/// Fixed leading args: no pager, no fsmonitor daemon, no signature check (would start gpg),
+/// and unquoted non-ASCII paths.
+fn base_args() -> Vec<&'static str> {
+    vec![
+        "--no-pager",
+        "-c",
+        "core.fsmonitor=false",
+        "-c",
+        "log.showSignature=false",
+        "-c",
+        "core.quotePath=false",
+    ]
+}
+
 /// The single place git is started. No shell, fixed args, 5 s timeout, 4 MiB output cap.
 fn run(repo: &Path, sub: &str, args: &[&str]) -> Result<String, String> {
     assert!(
@@ -153,12 +167,13 @@ fn run(repo: &Path, sub: &str, args: &[&str]) -> Result<String, String> {
     );
     let bin = locate().ok_or(NOT_INSTALLED)?;
     let mut child = Command::new(bin)
-        .args(["--no-pager", "-c", "core.fsmonitor=false"])
+        .args(base_args())
         .args(sub.split(' '))
         .args(args)
         .current_dir(repo)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "0")
+        .env("GIT_NO_LAZY_FETCH", "1")
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -295,6 +310,7 @@ pub fn log_in(repo: &Path, limit: u32) -> Result<Vec<Commit>, String> {
         repo,
         "log",
         &[
+            "--date-order",
             "--format=%H%x00%P%x00%s%x00%an%x00%at%x1e",
             "-n",
             &n,
@@ -313,10 +329,14 @@ pub fn log_in(repo: &Path, limit: u32) -> Result<Vec<Commit>, String> {
     };
     if let Some(base) = base {
         let excl = format!("^{base}");
-        let unpushed: HashSet<String> = run(repo, "rev-list", &["--max-count", &n, "HEAD", &excl])?
-            .lines()
-            .map(String::from)
-            .collect();
+        let unpushed: HashSet<String> = run(
+            repo,
+            "rev-list",
+            &["--date-order", "--max-count", &n, "HEAD", &excl],
+        )?
+        .lines()
+        .map(String::from)
+        .collect();
         for c in &mut commits {
             c.pushed = !unpushed.contains(&c.hash);
         }
@@ -611,5 +631,25 @@ mod tests {
         assert!(ig.contains(&"dist".to_string()) && ig.contains(&"a.log".to_string()));
         assert!(!ig.contains(&"src".to_string()));
         assert_eq!(ignored_in(&p.join("src")).unwrap(), ["b.log"]);
+    }
+
+    #[test]
+    fn base_args_disable_signature_check() {
+        let a = base_args();
+        assert!(a.contains(&"log.showSignature=false"));
+        assert!(a.contains(&"core.quotePath=false"));
+    }
+
+    #[test]
+    fn ignored_non_ascii_folder() {
+        if !have_git() {
+            return;
+        }
+        let t = repo_with(0);
+        let p = t.path();
+        std::fs::write(p.join(".gitignore"), "r\u{e9}sum\u{e9}/\n").unwrap();
+        std::fs::create_dir(p.join("r\u{e9}sum\u{e9}")).unwrap();
+        std::fs::write(p.join("r\u{e9}sum\u{e9}/x"), "").unwrap();
+        assert_eq!(ignored_in(p).unwrap(), ["r\u{e9}sum\u{e9}"]);
     }
 }
