@@ -1097,6 +1097,7 @@ body.resizing {
 .habits-error { color: var(--danger-text); }
 .habits-label { display: flex; justify-content: space-between; margin: 0 4px 8px; color: var(--faint); font-size: 12px; font-weight: 600; }
 .habits-add, .habits-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 400; }
+.habits-add { font-size: 18px; line-height: 1; }
 .habits-card { margin: 0 0 24px; padding: 4px 20px; list-style: none; background: var(--raised); border: 1px solid var(--border); border-radius: 18px; }
 .habits-card li { display: flex; align-items: center; gap: 16px; min-height: 56px; }
 .habits-card li + li { border-top: 1px solid var(--border); }

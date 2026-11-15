@@ -138,8 +138,8 @@ export function HabitsView() {
 
         <div className="habits-label">
           Body and care
-          <button className="habits-add" onClick={() => setEditing(null)}>
-            New habit
+          <button className="habits-add" title="New habit" aria-label="New habit" onClick={() => setEditing(null)}>
+            +
           </button>
         </div>
         <ul className="habits-card">
