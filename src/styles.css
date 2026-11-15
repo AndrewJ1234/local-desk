@@ -364,11 +364,21 @@ body.resizing {
   text-overflow: ellipsis;
 }
 .tree-row:hover { background: var(--hover); }
-.tree-glyph {
+.tree-glyph,
+.tree-badge {
   display: inline-block;
-  width: 14px;
+  width: 24px;
   color: var(--faint);
+  vertical-align: middle;
 }
+/* Type badge: a short label in its family's hue, like an editor's file icons. */
+.tree-badge {
+  font: 700 9px/18px var(--font-mono);
+  letter-spacing: -0.2px;
+}
+.tree-glyph { line-height: 18px; }
+.tree-glyph svg { vertical-align: -1px; }
+.tree-open { color: var(--muted); }
 
 .note-filter {
   margin: 2px 10px 6px;
