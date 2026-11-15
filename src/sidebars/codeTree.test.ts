@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Entry } from "../lib/api";
-import { refreshTree } from "./codeTree";
+import { isIgnored, loadIgnored, refreshTree } from "./codeTree";
 
 const entry = (path: string): Entry => ({ name: path, path, is_dir: false, modified_ms: 0 });
 
@@ -17,5 +17,21 @@ describe("refreshTree", () => {
     const got = await refreshTree("/p", new Set(["/p/src", "/p/old"]), list);
     expect(got.children).toEqual({ "/p": disk["/p"], "/p/src": disk["/p/src"] });
     expect(got.gone).toEqual(["/p/old"]);
+  });
+});
+
+describe("ignored sets", () => {
+  it("fades named entries, inherits from ignored parents, treats missing sets as not ignored", async () => {
+    const asked: string[] = [];
+    const map = await loadIgnored(["/p/node_modules/x", "/p", "/p/src"], async (dir) => {
+      asked.push(dir);
+      if (dir === "/p/src") throw new Error("not a repo");
+      return ["node_modules"];
+    });
+    expect(asked).toEqual(["/p", "/p/src"]);
+    expect(isIgnored(map, "/p/node_modules")).toBe(true);
+    expect(isIgnored(map, "/p/node_modules/x/y.js")).toBe(true);
+    expect(isIgnored(map, "/p/src/a.ts")).toBe(false);
+    expect(isIgnored({}, "/p/a.ts")).toBe(false);
   });
 });

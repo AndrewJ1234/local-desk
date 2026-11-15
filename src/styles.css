@@ -364,6 +364,7 @@ body.resizing {
   text-overflow: ellipsis;
 }
 .tree-row:hover { background: var(--hover); }
+.tree-row.ignored { opacity: 0.45; }
 .tree-glyph,
 .tree-badge {
   display: inline-block;

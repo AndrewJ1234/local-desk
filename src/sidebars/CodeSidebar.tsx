@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
 import { openProjectFolder } from "../shell/actions";
-import { refreshTree } from "./codeTree";
+import { isIgnored, loadIgnored, refreshTree, type IgnoredMap } from "./codeTree";
 import { on } from "../lib/events";
 import { Icon } from "../shell/Icon";
 import { fileBadge } from "./fileBadge";
@@ -12,17 +12,18 @@ function TreeRow(props: {
   entry: api.Entry;
   depth: number;
   children: Record<string, api.Entry[]>;
+  ignored: IgnoredMap;
   expanded: Set<string>;
   onToggle: (entry: api.Entry) => void;
   onOpen: (path: string) => void;
 }) {
-  const { entry, depth, children, expanded, onToggle, onOpen } = props;
+  const { entry, depth, children, ignored, expanded, onToggle, onOpen } = props;
   const kids = children[entry.path];
   const badge = entry.is_dir ? null : fileBadge(entry.name);
   return (
     <div>
       <div
-        className="tree-row"
+        className={isIgnored(ignored, entry.path) ? "tree-row ignored" : "tree-row"}
         style={{ paddingLeft: 8 + depth * 12 }}
         onClick={() => (entry.is_dir ? onToggle(entry) : onOpen(entry.path))}
       >
@@ -43,6 +44,7 @@ function TreeRow(props: {
             entry={k}
             depth={depth + 1}
             children={children}
+            ignored={ignored}
             expanded={expanded}
             onToggle={onToggle}
             onOpen={onOpen}
@@ -55,6 +57,7 @@ function TreeRow(props: {
 export function CodeSidebar() {
   const [project, setProject] = useState<string | null>(null);
   const [children, setChildren] = useState<Record<string, api.Entry[]>>({});
+  const [ignored, setIgnored] = useState<IgnoredMap>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const projectRef = useRef(project);
@@ -68,6 +71,7 @@ export function CodeSidebar() {
       setChildren({ [dir]: entries });
       setExpanded(new Set());
       setError(null);
+      setIgnored(await loadIgnored([dir], api.gitIgnored));
     } catch (e) {
       setError(String(e));
     }
@@ -99,6 +103,8 @@ export function CodeSidebar() {
         setExpanded((prev) => new Set([...prev].filter((d) => !gone.includes(d))));
       }
       setError(null);
+      const open = [root, ...[...expandedRef.current].filter((d) => !gone.includes(d))];
+      setIgnored(await loadIgnored(open, api.gitIgnored));
     } catch (e) {
       setError(String(e));
     }
@@ -130,6 +136,8 @@ export function CodeSidebar() {
       try {
         const entries = await api.listDir(entry.path);
         setChildren((prev) => ({ ...prev, [entry.path]: entries }));
+        const sets = await loadIgnored([entry.path], api.gitIgnored, { ...ignored });
+        if (sets[entry.path]) setIgnored((prev) => ({ ...prev, [entry.path]: sets[entry.path] }));
       } catch (e) {
         setError(String(e));
       }
@@ -184,6 +192,7 @@ export function CodeSidebar() {
               entry={e}
               depth={0}
               children={children}
+              ignored={ignored}
               expanded={expanded}
               onToggle={(entry) => void toggle(entry)}
               onOpen={(p) => void openFile(p)}
