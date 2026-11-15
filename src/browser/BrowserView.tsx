@@ -125,10 +125,18 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         </div>
         <div className="browser-address" title={title}>
           {!editing && <Seal url={url} />}
+          {!editing && !opened && (
+            <span className="browser-hint" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 16 16">
+                <circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+                <path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+              Search Google or enter website
+            </span>
+          )}
           <input
             ref={field}
             value={editing ? text : displayAddress(url)}
-            placeholder="Search Google or enter website"
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
@@ -150,16 +158,18 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               }
             }}
           />
-          <button className="browser-icon small" title="Reload" aria-label="Reload" onClick={() => nav("reload")} disabled={!opened}>
-            <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </button>
+          {opened && (
+            <button className="browser-icon small" title="Reload" aria-label="Reload" onClick={() => nav("reload")}>
+              <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
         </div>
         <div />
       </div>
       <div className="browser-page" ref={page}>
-        {error ? <p className="browser-note">{error}</p> : !opened && <p className="browser-note">Type a website address, or any words to search Google</p>}
+        {error && <p className="browser-note">{error}</p>}
       </div>
     </div>
   );
