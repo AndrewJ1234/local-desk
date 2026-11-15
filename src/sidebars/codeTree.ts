@@ -38,7 +38,7 @@ export function isIgnored(map: IgnoredMap, path: string): boolean {
 }
 
 /**
- * Asks git which names are ignored in each dir. Parents go first; dirs inside an ignored
+ * Asks git which names are ignored in each dir. Parents go first (levels in parallel); dirs inside an ignored
  * folder are skipped (they inherit). Any failure means nothing is ignored in that dir.
  */
 export async function loadIgnored(
@@ -46,13 +46,14 @@ export async function loadIgnored(
   fetch: (dir: string) => Promise<string[]>,
   into: IgnoredMap = {},
 ): Promise<IgnoredMap> {
-  for (const dir of [...dirs].sort((a, b) => a.length - b.length)) {
-    if (isIgnored(into, dir)) continue;
-    try {
-      into[dir] = new Set(await fetch(dir));
-    } catch {
-      into[dir] = new Set();
-    }
+  const depth = (d: string) => d.split("/").length;
+  const levels = new Map<number, string[]>();
+  for (const d of dirs) levels.set(depth(d), [...(levels.get(depth(d)) ?? []), d]);
+  for (const level of [...levels.keys()].sort((a, b) => a - b)) {
+    // Dirs on one level cannot ignore each other, so ask git for them in parallel.
+    const todo = levels.get(level)!.filter((d) => !isIgnored(into, d));
+    const sets = await Promise.all(todo.map((d) => fetch(d).then((n) => new Set(n), () => new Set<string>())));
+    todo.forEach((d, i) => (into[d] = sets[i]));
   }
   return into;
 }

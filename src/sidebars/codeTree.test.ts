@@ -34,4 +34,16 @@ describe("ignored sets", () => {
     expect(isIgnored(map, "/p/src/a.ts")).toBe(false);
     expect(isIgnored({}, "/p/a.ts")).toBe(false);
   });
+
+  it("asks one depth level in parallel, parents before children", async () => {
+    const log: string[] = [];
+    const fetch = async (dir: string) => {
+      log.push(`start ${dir}`);
+      await Promise.resolve();
+      log.push(`end ${dir}`);
+      return dir === "/p" ? ["skip"] : [];
+    };
+    await loadIgnored(["/p/skip/deep", "/p/a", "/p/b", "/p"], fetch);
+    expect(log).toEqual(["start /p", "end /p", "start /p/a", "start /p/b", "end /p/a", "end /p/b"]);
+  });
 });

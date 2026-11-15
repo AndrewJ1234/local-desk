@@ -64,6 +64,8 @@ export function CodeSidebar() {
   projectRef.current = project;
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
+  // Only the newest ignored load may write the map; older ones are stale.
+  const ignoredSeq = useRef(0);
 
   const loadRoot = useCallback(async (dir: string) => {
     try {
@@ -71,7 +73,9 @@ export function CodeSidebar() {
       setChildren({ [dir]: entries });
       setExpanded(new Set());
       setError(null);
-      setIgnored(await loadIgnored([dir], api.gitIgnored));
+      const seq = ++ignoredSeq.current;
+      const sets = await loadIgnored([dir], api.gitIgnored);
+      if (seq === ignoredSeq.current) setIgnored(sets);
     } catch (e) {
       setError(String(e));
     }
@@ -104,7 +108,15 @@ export function CodeSidebar() {
       }
       setError(null);
       const open = [root, ...[...expandedRef.current].filter((d) => !gone.includes(d))];
-      setIgnored(await loadIgnored(open, api.gitIgnored));
+      const seq = ++ignoredSeq.current;
+      const sets = await loadIgnored(open, api.gitIgnored);
+      if (seq !== ignoredSeq.current) return;
+      // Folders opened during the await keep the set toggle gave them.
+      setIgnored((prev) => {
+        const next = { ...sets };
+        for (const d of expandedRef.current) if (!gone.includes(d)) next[d] ??= prev[d];
+        return next;
+      });
     } catch (e) {
       setError(String(e));
     }
