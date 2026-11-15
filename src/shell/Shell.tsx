@@ -47,6 +47,7 @@ type SearchProps = {
   onOpenThought(hit: Hit): void;
   onOpenSubject(subject: string): void;
 };
+import { GitSidebar } from "../sidebars/GitSidebar";
 import { IconBar } from "./IconBar";
 import { iconBarClick, iconsFor, type SidebarPanel } from "./iconBarClick";
 
@@ -145,7 +146,7 @@ function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel;
   if (panel === "search") return <SearchPanel {...search} />;
   switch (ws) {
     case "code":
-      return <CodeSidebar />;
+      return panel === "git" ? <GitSidebar /> : <CodeSidebar />;
     case "notes":
       return <NotesSidebar />;
     default:
