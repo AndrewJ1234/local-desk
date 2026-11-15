@@ -217,6 +217,7 @@ export interface HabitsData {
 export const habitsList = () => invoke<Habit[]>("habits_list");
 export const habitSave = (habit: Habit) => invoke<number>("habit_save", { habit });
 export const habitArchive = (id: number) => invoke<void>("habit_archive", { id });
+export const habitDelete = (id: number) => invoke<void>("habit_delete", { id });
 export const habitMark = (id: number, day: string, on: boolean) => invoke<void>("habit_mark", { id, day, on });
 export const habitsData = (from: string, to: string) => invoke<HabitsData>("habits_data", { from, to });
 export const screenPause = (on: boolean) => invoke<void>("screen_pause", { on });

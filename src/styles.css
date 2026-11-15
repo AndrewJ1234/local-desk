@@ -1110,6 +1110,7 @@ body.resizing {
 .habits-error { color: var(--danger-text); }
 .habits-label { display: flex; justify-content: space-between; margin: 0 4px 8px; color: var(--faint); font-size: 12px; font-weight: 600; }
 .habits-add, .habits-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 400; }
+.habits-add { font-size: 18px; line-height: 1; }
 .habits-card { margin: 0 0 24px; padding: 4px 20px; list-style: none; background: var(--raised); border: 1px solid var(--border); border-radius: 18px; }
 .habits-card li { display: flex; align-items: center; gap: 16px; min-height: 56px; }
 .habits-card li + li { border-top: 1px solid var(--border); }
@@ -1120,7 +1121,7 @@ body.resizing {
 .habits-dots button.dot:not(:disabled):hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
 .habits-dots .dot.on { background: var(--accent); }
 .habits-dots .dot:disabled { opacity: 0.4; }
-.habits-value { width: 92px; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.habits-value { min-width: 92px; white-space: nowrap; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 .habits-value.needs, .habits-meter .needs { color: var(--danger-text); }
 .habits-meter { position: relative; width: 120px; height: 6px; border-radius: 3px; background: var(--pressed); overflow: hidden; }
 .habits-meter span { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: var(--muted); }
@@ -1162,7 +1163,8 @@ body.resizing {
 .sheet-actions button { margin-left: 8px; padding: 5px 14px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); color: var(--text); }
 .sheet-actions .sheet-primary { border-color: transparent; background: var(--accent); color: var(--on-accent); }
 .sheet-actions .sheet-primary:disabled { opacity: 0.5; }
-.sheet-actions .sheet-danger { margin-left: 0; color: var(--danger-text); }
+.sheet-actions span > button:first-child { margin-left: 0; }
+.sheet-actions .sheet-danger { color: var(--danger-text); }
 
 /* Finance (step 5, part 1): reuses the Habits column, cards and sheet. */
 .sheet textarea { padding: 6px 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--raised); color: var(--text); font: 13px var(--font-ui); resize: vertical; }

@@ -203,6 +203,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-habits-list",
     "allow-habit-save",
     "allow-habit-archive",
+    "allow-habit-delete",
     "allow-habit-mark",
     "allow-habits-data",
     "allow-screen-pause",

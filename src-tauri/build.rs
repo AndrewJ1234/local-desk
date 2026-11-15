@@ -40,6 +40,7 @@ const COMMANDS: &[&str] = &[
     "habits_list",
     "habit_save",
     "habit_archive",
+    "habit_delete",
     "habit_mark",
     "habits_data",
     "screen_pause",
