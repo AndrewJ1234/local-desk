@@ -128,7 +128,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           <input
             ref={field}
             value={editing ? text : displayAddress(url)}
-            placeholder="Search or enter website"
+            placeholder="Search Google or enter website"
             spellCheck={false}
             autoCorrect="off"
             autoCapitalize="off"
@@ -159,7 +159,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         <div />
       </div>
       <div className="browser-page" ref={page}>
-        {error ? <p className="browser-note">{error}</p> : !opened && <p className="browser-note">Type an address or search</p>}
+        {error ? <p className="browser-note">{error}</p> : !opened && <p className="browser-note">Type a website address, or any words to search Google</p>}
       </div>
     </div>
   );
