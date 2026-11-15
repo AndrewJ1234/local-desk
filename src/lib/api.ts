@@ -279,6 +279,33 @@ export const investAdd = (trades: NewTrade[]) => invoke<void>("invest_add", { tr
 export const investDelete = (id: number) => invoke<void>("invest_delete", { id });
 export const investRefresh = () => invoke<Price[]>("invest_refresh");
 
+// Today cards. Rust fetches public data only (city name or city coordinates; fixed news feeds).
+export interface City {
+  label: string;
+  lat: number;
+  lon: number;
+}
+export interface Weather {
+  city: string;
+  temp_f: number;
+  condition: string;
+  high_f: number;
+  low_f: number;
+  rain: string | null;
+  fetched_at: string;
+}
+export interface Headline {
+  title: string;
+  link: string;
+  source: string;
+  /** Unix seconds. */
+  published: number | null;
+}
+export const todayWeather = () => invoke<Weather | null>("today_weather");
+export const weatherFindCity = (name: string) => invoke<City[]>("weather_find_city", { name });
+export const weatherSetCity = (city: City) => invoke<void>("weather_set_city", { city });
+export const todayNews = (group: "markets" | "tech") => invoke<Headline[]>("today_news", { group });
+
 // Browser workspace: child webviews in the main window, placed over the page area (CSS px).
 export interface Rect {
   x: number;

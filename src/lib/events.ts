@@ -5,7 +5,8 @@ export type AppEvent =
   | "settings-changed" // settings were saved
   | "habits-changed" // habits or screen-time data changed outside the Habits view
   | "habit-new" // open the new-habit sheet
-  | "money-log"; // open Finance → Spending with the field focused
+  | "money-log" // open Finance → Spending with the field focused
+  | "browser-open"; // a pending URL waits in browser/open.ts
 
 const name = (e: AppEvent) => `big-app://${e}`;
 
