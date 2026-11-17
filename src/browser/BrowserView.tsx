@@ -187,7 +187,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     const t = dataRef.current?.tabs.find((x) => x.id === id);
     if (!t) return;
     await tabMenu(t, (a: TabAct) => {
-      if (a === "keep") run(async () => apply(await browserTabKeep(id, !t.keep_awake), visibleRef.current));
+      if (a === "keep")
+        run(async () => {
+          const cur = dataRef.current?.tabs.find((x) => x.id === id);
+          if (cur) await apply(await browserTabKeep(id, !cur.keep_awake), visibleRef.current);
+        });
       else if (a === "duplicate") duplicateTab(id);
       else if (a === "close") closeTab(id);
       else closeOthers(id);
@@ -197,7 +201,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const onSpaceAct = async (a: SpaceAct) => {
     const d = dataRef.current;
     if (!d) return;
-    if (a.kind === "switch") run(() => switchTo(visibleTabId(d, a.id)));
+    if (a.kind === "switch")
+      run(async () => {
+        const cur = dataRef.current;
+        if (cur) await switchTo(visibleTabId(cur, a.id));
+      });
     else if (a.kind === "new" || a.kind === "rename") {
       setBoxError(null);
       setBox(a.kind);
@@ -206,7 +214,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       if (!sp) return;
       const n = d.tabs.filter((t) => t.space === sp.id).length;
       const { ask } = await import("@tauri-apps/plugin-dialog");
-      const ok = await ask(`Delete “${sp.name}”? Its ${n} tab${n === 1 ? "" : "s"} are closed. Logins stay.`, {
+      const ok = await ask(`Delete “${sp.name}”? Its ${n} ${n === 1 ? "tab is" : "tabs are"} closed. Logins stay.`, {
         kind: "warning",
         okLabel: "Delete",
       });
@@ -372,8 +380,6 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     <div className="browser">
       <div className="browser-toolbar">
         <div className="browser-nav">
-          <Chevron d="M10 3L5 8l5 5" label="Back" onClick={() => nav("back")} disabled={!live} />
-          <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!live} />
           {data && currentSpace && (
             <button
               className={`space-btn${box ? " open" : ""}`}
@@ -387,6 +393,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               </svg>
             </button>
           )}
+          <Chevron d="M10 3L5 8l5 5" label="Back" onClick={() => nav("back")} disabled={!live} />
+          <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!live} />
         </div>
         <div className="browser-address" title={tab?.title}>
           {!editing && <Seal url={url} />}
@@ -447,7 +455,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       )}
       {box && currentSpace && (
         <SpaceBox
+          key={`${box}-${visibleSpace}`}
           mode={box}
+          defaultColor={(Object.keys(SPACE_COLORS) as SpaceColor[])[data!.spaces.length % 6]}
           name={box === "rename" ? currentSpace.name : ""}
           error={boxError}
           onDone={boxDone}

@@ -25,7 +25,9 @@ export async function spaceMenu(spaces: Space[], current: number, act: (a: Space
       ? [await MenuItem.new({ text: `Delete “${name}”…`, action: () => act({ kind: "delete" }) })]
       : []),
   ];
-  await (await Menu.new({ items })).popup();
+  const menu = await Menu.new({ items });
+  await menu.popup();
+  await menu.close();
 }
 
 export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
@@ -36,5 +38,7 @@ export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
     await MenuItem.new({ text: "Close Tab", action: () => act("close") }),
     await MenuItem.new({ text: "Close Other Tabs", action: () => act("close-others") }),
   ];
-  await (await Menu.new({ items })).popup();
+  const menu = await Menu.new({ items });
+  await menu.popup();
+  await menu.close();
 }
