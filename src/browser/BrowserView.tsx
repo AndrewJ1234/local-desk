@@ -383,6 +383,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Card menus: Remove from Folder, Rename…, Delete Folder…
   const [renaming, setRenaming] = useState<number | null>(null);
   const [renameError, setRenameError] = useState<string | null>(null);
+  useEffect(() => setRenaming(null), [visible, visibleSpace]);
   const onCardMenu = (t: CardTarget) =>
     void cardMenu(t, async (a) => {
       const d = dataRef.current;

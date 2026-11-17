@@ -17,7 +17,6 @@ type Props = {
 
 /** Folder cards: shown in the page area of an empty tab (it has no webview, so the DOM is visible). */
 export function FolderCards(p: Props) {
-  const [name, setName] = useState("");
   if (p.folders.length === 0)
     return <p className="browser-note">No folders yet. Press ⌘S on a page to save it to one.</p>;
   return (
@@ -29,26 +28,17 @@ export function FolderCards(p: Props) {
           return (
             <div className="card" key={f.id}>
               {p.renaming === f.id ? (
-                <div className="card-rename">
-                  <input
-                    autoFocus
-                    value={name}
-                    aria-label="Folder name"
-                    onChange={(e) => setName(e.target.value)}
-                    onFocus={(e) => e.currentTarget.select()}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") p.onRename(f.id, name);
-                      else if (e.key === "Escape") p.onCancelRename();
-                    }}
-                  />
-                  {p.renameError && <p>{p.renameError}</p>}
-                </div>
+                <RenameBox
+                  initial={f.name}
+                  error={p.renameError}
+                  onRename={(n) => p.onRename(f.id, n)}
+                  onCancel={p.onCancelRename}
+                />
               ) : (
                 <div
                   className="card-name"
                   onContextMenu={(e) => {
                     e.preventDefault();
-                    setName(f.name);
                     p.onMenu({ kind: "folder", id: f.id });
                   }}
                 >
@@ -79,6 +69,27 @@ export function FolderCards(p: Props) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+// Mounts with the folder's current name, so each rename starts from it.
+function RenameBox(p: { initial: string; error: string | null; onRename(name: string): void; onCancel(): void }) {
+  const [name, setName] = useState(p.initial);
+  return (
+    <div className="card-rename">
+      <input
+        autoFocus
+        value={name}
+        aria-label="Folder name"
+        onChange={(e) => setName(e.target.value)}
+        onFocus={(e) => e.currentTarget.select()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") p.onRename(name);
+          else if (e.key === "Escape") p.onCancel();
+        }}
+      />
+      {p.error && <p>{p.error}</p>}
     </div>
   );
 }
