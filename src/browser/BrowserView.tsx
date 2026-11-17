@@ -88,6 +88,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const dataRef = useRef<BrowserData | null>(null);
   const visibleRef = useRef(-1);
   const open = useRef(new Set<number>());
+  // Mirror of `open` for the tab tiles: a tab is awake when its webview is really open.
+  const [openIds, setOpenIds] = useState<Set<number>>(new Set());
   const run = (fn: () => Promise<unknown>) => {
     queue.current = queue.current.then(fn).catch((e) => setError(String(e)));
   };
@@ -121,6 +123,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       open.current.add(plan.open);
       if (!shownRef.current) await browserPlace(plan.open, null);
     }
+    setOpenIds(new Set(open.current));
   };
 
   const switchTo = async (id: number) => {
@@ -266,6 +269,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       } else {
         await browserOpen(id, input, rectOf(page.current!));
         open.current.add(id);
+        setOpenIds(new Set(open.current));
         if (!shownRef.current) await browserPlace(id, null);
       }
       setError(null);
@@ -337,7 +341,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     return () => window.removeEventListener("keydown", onKey);
   }, [active]);
 
-  // Browser menu (⌘L, ⌘R, ⌘[, ⌘], ⌘1-⌘9 in the Spaces menu) and ⌘T / ⌘W: only while the Browser shows.
+  // Browser menu (⌘L, ⌘R, ⌘[, ⌘], ⌃1–⌃9 in the Spaces menu) and ⌘T / ⌘W: only while the Browser shows.
   useEffect(() => {
     const unlisten = onMenuBrowser((id) => {
       if (!activeRef.current) return;
@@ -446,7 +450,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           tabs={data.tabs.filter((t) => t.space === tab.space)}
           visible={visible}
           fresh={fresh}
-          awake={awakeIds(data.tabs, visible)}
+          awake={new Set([...openIds, ...data.tabs.filter((t) => t.keep_awake).map((t) => t.id)])}
           onPick={pick}
           onClose={closeTab}
           onNew={() => addTab("")}
