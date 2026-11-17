@@ -182,9 +182,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         count++;
       }
       if (last === undefined) return;
+      // Several restored tabs leave the current tab in place; it must stay the newest seen tab.
+      if (count > 1 && d.tabs.some((t) => t.id === visibleRef.current)) d = await browserTabSeen(visibleRef.current);
       dataRef.current = d;
       setData(d);
-      // One restored tab shows; several leave the current tab in place.
+      // One restored tab shows.
       if (count === 1) await switchTo(last);
     });
 
