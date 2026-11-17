@@ -243,3 +243,39 @@ These keys are menu items in phase 2, so they work while a web page has focus. T
 ### 7.7 Open (watch in daily use)
 - **Many tabs:** the owner keeps many tabs open. At about 25 tabs in a space, each tab shows only its letter, and letters repeat. Phase 2 keeps the §2.3 rule. If this is a problem in daily use, the palette tab search (phase 4) or a change to the tab row is the next step.
 - **Phase 1 hand check:** the owner has not yet reported whether the page view stays in place on resize, workspace switch and palette open. Phase 2 starts more page views, so this check must be done before the phase 2 hand check.
+
+## 8. Phase 3a addendum (2026-11-16)
+
+**Approved prototype:** `.superpowers/brainstorm/18469-1794879150/content/browser-phase3.html` (the owner said "go ahead with 3a" after trying it).
+
+Phase 3 (§4 item 3) is split into two PRs (owner decision, 2026-11-16):
+- **3a (this section):** the ⌘S Save box, folders, the new-tab folder cards, the folder part of the saved badge, Undo, and cleanup.
+- **3b (later):** Note beside, saving to the note beside, and the "1 note" part of the badge.
+
+If this section and §1–§7 do not agree, this section is correct.
+
+### 8.1 What 3a builds (from §2)
+- §2.6 Save box, without the note row. Saving to a folder stores the title, URL and thought, then closes the tab.
+- §2.7 Folders: the Folders button, the new-tab folder cards, Remove a page, Rename and Delete a folder.
+- §2.8 Saved badge, folders only: "In Rust" or "In 2 folders". It shows when the current URL (without `#fragment`) is in a folder of any space.
+- §2.3 Undo after closing tabs (×, ⌘W, Close Other Tabs), after saving to a folder, and after cleanup.
+- §2.11 Cleanup, with the rules as written there.
+
+### 8.2 Calls the assistant made (owner to check)
+1. **The Folders button and the badge open native macOS menus**, the same as the tab and space menus in phase 2. Each folder is a submenu that lists its pages and "Open All in Tabs". Native menus draw above the page, so the page does not have to hide.
+   - Because a native menu item cannot be right-clicked, **Remove, Rename and Delete are on the folder cards** of a new tab. Right-click a card or a page on a card to get them. Rename edits the folder name in place on the card.
+2. **The Save box is an app popover** (it has text fields), so the page hides while it is open, the same as the palette.
+3. **⌘S is a Browser-only menu item**, like ⌘L. It opens the Save box only when the visible tab has a page.
+4. **Folders belong to a space.** The Save box and the cards show the current space's folders. The badge looks in all spaces.
+5. **"Last-used folder first"** uses a `used_ms` column that is set each time a page is saved to the folder.
+6. **Undo is one toast in a thin strip between the tab row and the page** (the native page view draws above the app's own UI, so a toast over the page would be hidden). It stays for 6 seconds. A new toast replaces the old one. Undo reopens a closed tab at its old place with the same address, as a new tab (it loads again). Undo of a save also removes the saved page, and it removes the folder if the save created it.
+7. **Delete Folder asks first** with a native dialog, and it removes the folder's pages. It has no Undo.
+8. **Cleanup runs** when the Browser starts and then each hour, and it shows a toast with Undo only when it closed something.
+9. **Folder pages in Open All in Tabs** open after the visible tab, in the folder's order (newest first).
+
+### 8.3 Storage
+`browser.sqlite` schema version 2 adds:
+- `folders(id, space, name, ord, used_ms)`
+- `pages(id, folder, title, url, thought, added_ms)`
+
+Delete Space also deletes the space's folders and their pages (§2.2).
