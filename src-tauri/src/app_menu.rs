@@ -1,7 +1,9 @@
 //! The menu bar. Tauri's default menu, except File holds New Tab (⌘T) and Close Tab (⌘W) in place
-//! of Close Window, so ⌘W closes a pane and not the whole window. A menu accelerator takes the key
-//! before any webview (terminal, editor) sees it. Each tab item sends one event to the main webview,
-//! which acts on the active workspace. Accelerators use CmdOrCtrl (⌘ on macOS, Ctrl elsewhere).
+//! of Close Window, so ⌘W closes a pane and not the whole window (`menu://tab`). View also holds
+//! the app-wide items (`menu://app`). A Browser submenu holds the page keys (`menu://browser`); its
+//! items are built disabled and `menu_browser_keys` enables them only in the Browser workspace, so
+//! the keys reach other panes. A menu accelerator takes the key before any webview sees it. Each
+//! item sends one event to the main webview. Accelerators use CmdOrCtrl (⌘ on macOS, Ctrl elsewhere).
 use tauri::menu::{
     AboutMetadata, Menu, MenuEvent, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
 };
