@@ -83,8 +83,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const [error, setError] = useState<string | null>(null);
   const [box, setBox] = useState<"new" | "rename" | null>(null);
   const [boxError, setBoxError] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
-  const say = (text: string, undo?: () => void) => setToast({ text, undo });
+  const [toast, setToast] = useState<{ id: number; text: string; undo?: () => void } | null>(null);
+  const say = (text: string, undo?: () => void) => setToast({ id: Date.now(), text, undo });
 
   // All webview work runs one step at a time, so fast clicks cannot open a view twice.
   // `data`, `visible` and `open` are only written inside the chain; the refs hold the latest values.
@@ -180,8 +180,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       const mates = d0.tabs.filter((x) => x.space === t.space);
       const i = mates.findIndex((x) => x.id === id);
       const closed = closedOf(d0, [id]);
-      say("Closed tab", () => reopen(closed));
       const d1 = await browserTabDelete(id);
+      say("Closed tab", () => reopen(closed));
       open.current.delete(id);
       if (id !== visibleRef.current) return apply(d1, visibleRef.current);
       const next = mates[i + 1] ?? mates[i - 1];
@@ -209,14 +209,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       const t = d0.tabs.find((x) => x.id === id);
       if (!t) return;
       const others = d0.tabs.filter((x) => x.space === t.space && x.id !== id);
-      if (others.length) {
-        const closed = closedOf(d0, others.map((o) => o.id));
-        say(`Closed ${others.length} tabs`, () => reopen(closed));
-      }
+      const closed = closedOf(d0, others.map((o) => o.id));
       for (const o of others) {
         await browserTabDelete(o.id);
         open.current.delete(o.id);
       }
+      if (others.length) say(others.length === 1 ? "Closed tab" : `Closed ${others.length} tabs`, () => reopen(closed));
       setFresh(undefined);
       await apply(await browserTabSeen(id), id);
     });
@@ -517,7 +515,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           onMenu={(id) => void onTabMenu(id)}
         />
       )}
-      {toast && <Toast text={toast.text} onUndo={toast.undo} onDone={() => setToast(null)} />}
+      {toast && <Toast key={toast.id} text={toast.text} onUndo={toast.undo} onDone={() => setToast(null)} />}
       {box && currentSpace && (
         <SpaceBox
           key={`${box}-${visibleSpace}`}
