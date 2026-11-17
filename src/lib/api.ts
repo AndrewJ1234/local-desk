@@ -349,6 +349,12 @@ export const browserTabDelete = (id: number) => invoke<BrowserData>("browser_tab
 export const browserTabSeen = (id: number) => invoke<BrowserData>("browser_tab_seen", { id });
 export const browserTabKeep = (id: number, keep: boolean) =>
   invoke<BrowserData>("browser_tab_keep", { id, keep });
+export const browserSave = (tab: number, folder: number | null, newFolder: string | null, thought: string) =>
+  invoke<BrowserData>("browser_save", { tab, folder, newFolder, thought });
+export const browserPageDelete = (id: number) => invoke<BrowserData>("browser_page_delete", { id });
+export const browserFolderRename = (id: number, name: string) =>
+  invoke<BrowserData>("browser_folder_rename", { id, name });
+export const browserFolderDelete = (id: number) => invoke<BrowserData>("browser_folder_delete", { id });
 export const browserClose = (id: number) => invoke<void>("browser_close", { id });
 export const browserFocusMain = () => invoke<void>("browser_focus_main");
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>

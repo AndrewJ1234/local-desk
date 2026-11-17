@@ -1,5 +1,5 @@
 //! Tab and space commands (privacy-critical: the only caller of `BrowserDb`). No network.
-use super::db::{BrowserData, BrowserDb};
+use super::db::{BrowserData, BrowserDb, SaveTo};
 use super::{label, to_url};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
@@ -118,6 +118,58 @@ pub fn browser_tab_keep(
 ) -> Result<BrowserData, String> {
     with_db(&st, |db| {
         db.set_keep(id, keep)?;
+        db.data()
+    })
+}
+
+/// Saves a tab's page to a folder (`folder`) or to a new one (`new_folder`), with a thought, and closes the tab's page.
+#[tauri::command]
+pub fn browser_save(
+    app: AppHandle,
+    st: State<BrowserState>,
+    tab: u32,
+    folder: Option<u32>,
+    new_folder: Option<String>,
+    thought: String,
+) -> Result<BrowserData, String> {
+    let to = match (folder, new_folder) {
+        (Some(id), None) => SaveTo::Folder(id),
+        (None, Some(name)) => SaveTo::New(name),
+        _ => return Err("Choose a folder.".into()),
+    };
+    // Close the page after the db lock is released: page callbacks lock it on the main thread.
+    let data = with_db(&st, |db| {
+        db.save_tab(tab, to, &thought, now_ms())?;
+        db.data()
+    })?;
+    let _ = close_webview(&app, tab);
+    Ok(data)
+}
+
+#[tauri::command]
+pub fn browser_page_delete(st: State<BrowserState>, id: u32) -> Result<BrowserData, String> {
+    with_db(&st, |db| {
+        db.delete_page(id)?;
+        db.data()
+    })
+}
+
+#[tauri::command]
+pub fn browser_folder_rename(
+    st: State<BrowserState>,
+    id: u32,
+    name: String,
+) -> Result<BrowserData, String> {
+    with_db(&st, |db| {
+        db.rename_folder(id, &name)?;
+        db.data()
+    })
+}
+
+#[tauri::command]
+pub fn browser_folder_delete(st: State<BrowserState>, id: u32) -> Result<BrowserData, String> {
+    with_db(&st, |db| {
+        db.delete_folder(id)?;
         db.data()
     })
 }

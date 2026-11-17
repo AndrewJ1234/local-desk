@@ -1,8 +1,9 @@
-import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem } from "@tauri-apps/api/menu";
-import type { Space, Tab } from "./tabs";
+import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import { menuTitle } from "./folders";
+import type { Folder, Page, Space, Tab } from "./tabs";
 
 export type SpaceAct = { kind: "switch"; id: number } | { kind: "new" } | { kind: "rename" } | { kind: "delete" };
-export type TabAct = "keep" | "duplicate" | "close" | "close-others";
+export type TabAct = "save" | "keep" | "duplicate" | "close" | "close-others";
 
 // The accelerator text is display only: a popup menu registers no key; the real keys are the Browser menu's.
 export async function spaceMenu(spaces: Space[], current: number, act: (a: SpaceAct) => void) {
@@ -31,12 +32,56 @@ export async function spaceMenu(spaces: Space[], current: number, act: (a: Space
 
 export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
   const items = [
+    await MenuItem.new({ text: "Save to Folder…", enabled: tab.url !== "", action: () => act("save") }),
+    await PredefinedMenuItem.new({ item: "Separator" }),
     await MenuItem.new({ text: tab.keep_awake ? "Let It Sleep" : "Keep Awake", action: () => act("keep") }),
     await MenuItem.new({ text: "Duplicate Tab", action: () => act("duplicate") }),
     await PredefinedMenuItem.new({ item: "Separator" }),
     await MenuItem.new({ text: "Close Tab", action: () => act("close") }),
     await MenuItem.new({ text: "Close Other Tabs", action: () => act("close-others") }),
   ];
+  // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
+  await (await Menu.new({ items })).popup();
+}
+
+export type FolderAct = { kind: "open"; url: string } | { kind: "open-all"; folder: number };
+export type CardTarget = { kind: "page"; id: number } | { kind: "folder"; id: number };
+export type CardAct = "remove" | "rename" | "delete";
+
+export async function foldersMenu(folders: Folder[], pages: Page[], act: (a: FolderAct) => void) {
+  const items = folders.length
+    ? await Promise.all(
+        folders.map(async (f) => {
+          const mine = pages.filter((p) => p.folder === f.id);
+          return Submenu.new({
+            text: f.name,
+            items: mine.length
+              ? [
+                  ...(await Promise.all(
+                    mine.map((p) =>
+                      MenuItem.new({ text: menuTitle(p.title || p.url), action: () => act({ kind: "open", url: p.url }) }),
+                    ),
+                  )),
+                  await PredefinedMenuItem.new({ item: "Separator" }),
+                  await MenuItem.new({ text: "Open All in Tabs", action: () => act({ kind: "open-all", folder: f.id }) }),
+                ]
+              : [await MenuItem.new({ text: "No pages", enabled: false })],
+          });
+        }),
+      )
+    : [await MenuItem.new({ text: "No folders yet. Press ⌘S on a page.", enabled: false })];
+  // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
+  await (await Menu.new({ items })).popup();
+}
+
+export async function cardMenu(target: CardTarget, act: (a: CardAct) => void) {
+  const items =
+    target.kind === "page"
+      ? [await MenuItem.new({ text: "Remove from Folder", action: () => act("remove") })]
+      : [
+          await MenuItem.new({ text: "Rename…", action: () => act("rename") }),
+          await MenuItem.new({ text: "Delete Folder…", action: () => act("delete") }),
+        ];
   // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
   await (await Menu.new({ items })).popup();
 }

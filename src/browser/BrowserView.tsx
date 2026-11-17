@@ -4,7 +4,11 @@ import {
   browserData,
   browserGo,
   browserNav,
+  browserFolderDelete,
+  browserFolderRename,
   browserOpen,
+  browserPageDelete,
+  browserSave,
   browserPlace,
   browserSpaceAdd,
   browserSpaceDelete,
@@ -18,8 +22,13 @@ import {
   type Rect,
 } from "../lib/api";
 import { TabRow } from "./TabRow";
+import { Toast } from "./Toast";
+import { throwawayIds } from "./cleanup";
 import { SpaceBox } from "./SpaceBox";
-import { spaceMenu, tabMenu, type SpaceAct, type TabAct } from "./menus";
+import { SaveBox } from "./SaveBox";
+import { addedId, badgeText, foldersWith, spaceFolders } from "./folders";
+import { FolderCards } from "./FolderCards";
+import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
 import { displayAddress, sealOf } from "./address";
 import { takePendingUrl } from "./open";
@@ -80,7 +89,10 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [box, setBox] = useState<"new" | "rename" | null>(null);
+  const [saving, setSaving] = useState(false);
   const [boxError, setBoxError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ id: number; text: string; undo?: () => void } | null>(null);
+  const say = (text: string, undo?: () => void) => setToast({ id: Date.now(), text, undo });
 
   // All webview work runs one step at a time, so fast clicks cannot open a view twice.
   // `data`, `visible` and `open` are only written inside the chain; the refs hold the latest values.
@@ -97,7 +109,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const tab = data?.tabs.find((t) => t.id === visible);
   const visibleSpace = tab?.space ?? -1;
   const url = tab?.url ?? "";
-  const shown = active && !covered && box === null;
+  const shown = active && !covered && box === null && !saving;
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const activeRef = useRef(active);
@@ -106,6 +118,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Makes `vis` the visible tab, then closes webviews that should sleep and opens the visible one.
   const apply = async (next: BrowserData, vis: number) => {
     const prev = visibleRef.current;
+    // The tab being left counts as seen now; then `vis` is seen last, so it stays the newest.
+    if (prev !== vis && next.tabs.some((x) => x.id === prev) && next.tabs.some((x) => x.id === vis)) {
+      await browserTabSeen(prev);
+      next = await browserTabSeen(vis);
+    }
     dataRef.current = next;
     visibleRef.current = vis;
     setData(next);
@@ -144,6 +161,35 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       await apply(d1, id);
     });
 
+  type Closed = { space: number; at: number; url: string };
+  const closedOf = (d: BrowserData, ids: number[]): Closed[] =>
+    d.tabs.flatMap((t) =>
+      ids.includes(t.id)
+        ? [{ space: t.space, at: d.tabs.filter((x) => x.space === t.space).findIndex((x) => x.id === t.id), url: t.url }]
+        : [],
+    );
+  // Re-adds closed tabs at their old places (ascending, so earlier places stay right); the last one shows.
+  const reopen = (closed: Closed[]) =>
+    run(async () => {
+      let d = dataRef.current!;
+      let last: number | undefined;
+      let count = 0;
+      for (const c of [...closed].sort((a, b) => a.at - b.at)) {
+        if (!d.spaces.some((s) => s.id === c.space)) continue;
+        const known = new Set(d.tabs.map((t) => t.id));
+        d = await browserTabAdd(c.space, c.at, c.url);
+        last = d.tabs.find((t) => !known.has(t.id))!.id;
+        count++;
+      }
+      if (last === undefined) return;
+      // Several restored tabs leave the current tab in place; it must stay the newest seen tab.
+      if (count > 1 && d.tabs.some((t) => t.id === visibleRef.current)) d = await browserTabSeen(visibleRef.current);
+      dataRef.current = d;
+      setData(d);
+      // One restored tab shows.
+      if (count === 1) await switchTo(last);
+    });
+
   const closeTab = (id: number) =>
     run(async () => {
       const d0 = dataRef.current!;
@@ -151,7 +197,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       if (!t) return;
       const mates = d0.tabs.filter((x) => x.space === t.space);
       const i = mates.findIndex((x) => x.id === id);
+      const closed = closedOf(d0, [id]);
       const d1 = await browserTabDelete(id);
+      say("Closed tab", () => reopen(closed));
       open.current.delete(id);
       if (id !== visibleRef.current) return apply(d1, visibleRef.current);
       const next = mates[i + 1] ?? mates[i - 1];
@@ -178,10 +226,13 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       const d0 = dataRef.current!;
       const t = d0.tabs.find((x) => x.id === id);
       if (!t) return;
-      for (const o of d0.tabs.filter((x) => x.space === t.space && x.id !== id)) {
+      const others = d0.tabs.filter((x) => x.space === t.space && x.id !== id);
+      const closed = closedOf(d0, others.map((o) => o.id));
+      for (const o of others) {
         await browserTabDelete(o.id);
         open.current.delete(o.id);
       }
+      if (others.length) say(others.length === 1 ? "Closed tab" : `Closed ${others.length} tabs`, () => reopen(closed));
       setFresh(undefined);
       await apply(await browserTabSeen(id), id);
     });
@@ -194,6 +245,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         run(async () => {
           const cur = dataRef.current?.tabs.find((x) => x.id === id);
           if (cur) await apply(await browserTabKeep(id, !cur.keep_awake), visibleRef.current);
+        });
+      else if (a === "save")
+        run(async () => {
+          await switchTo(id);
+          setBox(null);
+          setSaving(true);
         });
       else if (a === "duplicate") duplicateTab(id);
       else if (a === "close") closeTab(id);
@@ -211,6 +268,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       });
     else if (a.kind === "new" || a.kind === "rename") {
       setBoxError(null);
+      setSaving(false);
       setBox(a.kind);
     } else {
       const sp = d.spaces.find((s) => s.id === visibleSpace);
@@ -254,6 +312,110 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       }
     });
 
+  const openSave = () => {
+    const cur = dataRef.current?.tabs.find((t) => t.id === visibleRef.current);
+    if (!cur || cur.url === "") return;
+    setBox(null);
+    setSaving((s) => !s);
+  };
+
+  // Saves the visible page and closes its tab. Resolves to an error sentence for the box, or null.
+  const doSave = (to: { folder: number } | { name: string }, thought: string) =>
+    new Promise<string | null>((resolve) =>
+      run(async () => {
+       try {
+        const d0 = dataRef.current!;
+        const id = visibleRef.current;
+        const t = d0.tabs.find((x) => x.id === id);
+        if (!t) return resolve("There is no page to save.");
+        const mates = d0.tabs.filter((x) => x.space === t.space);
+        const i = mates.findIndex((x) => x.id === id);
+        const closed = closedOf(d0, [id]);
+        let d1: BrowserData;
+        try {
+          d1 = await browserSave(id, "folder" in to ? to.folder : null, "name" in to ? to.name : null, thought);
+        } catch (e) {
+          return resolve(String(e));
+        }
+        resolve(null);
+        setSaving(false);
+        const pageId = addedId(d0.pages, d1.pages);
+        const newFolder = addedId(d0.folders, d1.folders);
+        const folder = d1.folders.find((f) => f.id === d1.pages.find((p) => p.id === pageId)?.folder);
+        say(`Saved to ${folder?.name ?? "folder"}`, () => {
+          run(async () => {
+            let d = pageId === undefined ? dataRef.current! : await browserPageDelete(pageId);
+            if (newFolder !== undefined) d = await browserFolderDelete(newFolder);
+            dataRef.current = d;
+            setData(d);
+          });
+          reopen(closed);
+        });
+        open.current.delete(id);
+        const next = mates[i + 1] ?? mates[i - 1];
+        if (!next) return apply(d1, visibleTabId(d1, t.space));
+        return apply(await browserTabSeen(next.id), next.id);
+       } catch (e) {
+        resolve(String(e)); // a no-op when already resolved: the box never stays busy
+        throw e;
+       }
+      }),
+    );
+
+  const openAll = (folder: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const cur = d0.tabs.find((t) => t.id === visibleRef.current)!;
+      const at = d0.tabs.filter((t) => t.space === cur.space).findIndex((t) => t.id === cur.id) + 1;
+      let d = d0;
+      let first: number | undefined;
+      let n = 0;
+      for (const p of d0.pages.filter((x) => x.folder === folder)) {
+        const known = new Set(d.tabs.map((t) => t.id));
+        d = await browserTabAdd(cur.space, at + n++, p.url);
+        first ??= d.tabs.find((t) => !known.has(t.id))!.id;
+      }
+      if (first === undefined) return;
+      setFresh(undefined);
+      await apply(d, first);
+    });
+
+  const onFolderAct = (a: FolderAct) => (a.kind === "open" ? addTab(a.url) : openAll(a.folder));
+
+  // Card menus: Remove from Folder, Rename…, Delete Folder…
+  const [renaming, setRenaming] = useState<number | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  useEffect(() => setRenaming(null), [visible, visibleSpace]);
+  const onCardMenu = (t: CardTarget) =>
+    void cardMenu(t, async (a) => {
+      const d = dataRef.current;
+      if (!d) return;
+      if (a === "remove") run(async () => apply(await browserPageDelete(t.id), visibleRef.current));
+      else if (a === "rename") {
+        setRenameError(null);
+        setRenaming(t.id);
+      } else {
+        const f = d.folders.find((x) => x.id === t.id);
+        if (!f) return;
+        const n = d.pages.filter((p) => p.folder === f.id).length;
+        const { ask } = await import("@tauri-apps/plugin-dialog");
+        const ok = await ask(`Delete “${f.name}”? Its ${n} ${n === 1 ? "page is" : "pages are"} removed.`, {
+          kind: "warning",
+          okLabel: "Delete",
+        });
+        if (ok) run(async () => apply(await browserFolderDelete(f.id), visibleRef.current));
+      }
+    });
+  const renameFolder = (id: number, name: string) =>
+    run(async () => {
+      try {
+        await apply(await browserFolderRename(id, name), visibleRef.current);
+        setRenaming(null);
+      } catch (e) {
+        setRenameError(String(e));
+      }
+    });
+
   const nav = (action: "back" | "forward" | "reload") =>
     run(async () => {
       const id = visibleRef.current;
@@ -282,6 +444,31 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Hourly cleanup of throwaway tabs: once after the first load, then every hour.
+  const loadedOnce = data !== null;
+  useEffect(() => {
+    if (!loadedOnce) return;
+    const clean = () =>
+      run(async () => {
+        const d0 = dataRef.current;
+        if (!d0) return;
+        const ids = throwawayIds(d0.tabs, visibleRef.current, Date.now());
+        if (!ids.length) return;
+        const closed = closedOf(d0, ids);
+        let d1 = d0;
+        for (const id of ids) {
+          d1 = await browserTabDelete(id);
+          open.current.delete(id);
+        }
+        await apply(d1, visibleRef.current);
+        say(`Closed ${ids.length} throwaway ${ids.length === 1 ? "tab" : "tabs"}`, () => reopen(closed));
+      });
+    clean();
+    const timer = setInterval(clean, 3_600_000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedOnce]);
 
   useEffect(() => {
     const unlisten = onBrowserPage((p) => {
@@ -345,7 +532,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   useEffect(() => {
     const unlisten = onMenuBrowser((id) => {
       if (!activeRef.current) return;
-      if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
+      if (id === "save") openSave();
+      else if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
       else if (id === "reload" || id === "back" || id === "forward") nav(id);
       else if (id.startsWith("space-")) {
         const n = Number(id.slice(6)) - 1;
@@ -435,6 +623,14 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               }
             }}
           />
+          {live && !editing && data && badgeText(foldersWith(data, url)) !== "" && (
+            <button
+              className="browser-badge"
+              onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct)}
+            >
+              {badgeText(foldersWith(data, url))}
+            </button>
+          )}
           {live && (
             <button className="browser-icon small" title="Reload" aria-label="Reload" onClick={() => nav("reload")}>
               <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
@@ -443,7 +639,24 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
             </button>
           )}
         </div>
-        <div />
+        <div className="browser-nav" style={{ justifyContent: "flex-end" }}>
+          <button className="browser-icon browser-save" title="Save to Folder (⌘S)" onClick={openSave} disabled={!live}>
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+            Save
+          </button>
+          <button
+            className="browser-icon browser-folders"
+            title="Folders"
+            onClick={() => data && void foldersMenu(spaceFolders(data, visibleSpace), data.pages, onFolderAct)}
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M1.8 4.2c0-.8.6-1.4 1.4-1.4h3l1.5 1.6h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+            Folders
+          </button>
+        </div>
       </div>
       {data && tab && (
         <TabRow
@@ -457,6 +670,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           onMenu={(id) => void onTabMenu(id)}
         />
       )}
+      {toast && <Toast key={toast.id} text={toast.text} onUndo={toast.undo} onDone={() => setToast(null)} />}
       {box && currentSpace && (
         <SpaceBox
           key={`${box}-${visibleSpace}`}
@@ -468,7 +682,30 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           onCancel={() => setBox(null)}
         />
       )}
-      <div className="browser-page" ref={page}>
+      {saving && tab && data && (
+        <SaveBox
+          title={tab.title || displayAddress(tab.url)}
+          folders={spaceFolders(data, tab.space)}
+          pages={data.pages}
+          onSave={doSave}
+          onCancel={() => setSaving(false)}
+        />
+      )}
+      <div className={`browser-page${data && tab && !live ? " has-cards" : ""}`} ref={page}>
+        {data && tab && !live && (
+          <FolderCards
+            space={currentSpace?.name ?? ""}
+            folders={spaceFolders(data, visibleSpace)}
+            pages={data.pages}
+            onOpen={addTab}
+            onOpenAll={openAll}
+            onMenu={onCardMenu}
+            renaming={renaming}
+            renameError={renameError}
+            onRename={renameFolder}
+            onCancelRename={() => setRenaming(null)}
+          />
+        )}
         {error && <p className="browser-note">{error}</p>}
       </div>
     </div>
