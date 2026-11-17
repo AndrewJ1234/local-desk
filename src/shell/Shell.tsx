@@ -37,7 +37,7 @@ import { DictationBar, DictationButton, useDictationBarShown } from "../dictatio
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
-import { onMenuTab, screenWorkspace } from "../lib/api";
+import { menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -191,6 +191,7 @@ export function Shell() {
   // Screen time counts time in big-app per workspace (e.g. "big-app · Code").
   useEffect(() => {
     void screenWorkspace(WORKSPACES.find((w) => w.id === active)?.label ?? active);
+    void menuBrowserKeys(active === "browser");
   }, [active]);
 
   const setSidebarOpen = (ws: WorkspaceId, open: (prev: boolean) => boolean) => {
@@ -286,32 +287,22 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // View items (⌘1–6, ⌘K, ⌘P, ⌘B, ⌘⇧F), sent by the native menu so they work while a web page has focus.
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey)) return;
-      const n = Number(e.key);
-      // Workspaces switch with ⌘ only: ⌃1–9 is for browser spaces, and the terminal needs ⌃.
-      if (e.metaKey && n >= 1 && n <= WORKSPACES.length) {
-        e.preventDefault();
-        switchTo(WORKSPACES[n - 1].id);
-        return;
-      }
-      if (e.key.toLowerCase() === "b") {
-        e.preventDefault();
-        toggleSidebar();
-      } else if (e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        setPaletteOpen(true);
-      } else if (e.key.toLowerCase() === "f" && e.shiftKey) {
-        e.preventDefault();
-        searchNotes();
-      } else if (e.key.toLowerCase() === "p") {
-        e.preventDefault();
-        setFileOpen(true);
-      }
+    let off: (() => void) | undefined;
+    let disposed = false;
+    void onMenuApp((id) => {
+      const n = Number(id.replace("ws-", ""));
+      if (id.startsWith("ws-") && n >= 1 && n <= WORKSPACES.length) switchTo(WORKSPACES[n - 1].id);
+      else if (id === "sidebar") toggleSidebar();
+      else if (id === "palette") setPaletteOpen(true);
+      else if (id === "search-notes") searchNotes();
+      else if (id === "go-to-file") setFileOpen(true);
+    }).then((u) => (disposed ? u() : (off = u)));
+    return () => {
+      disposed = true;
+      off?.();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

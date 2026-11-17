@@ -191,6 +191,15 @@ export const onMenuTab = async (cb: (item: MenuItemId) => void): Promise<Unliste
   return () => offs.forEach((off) => off());
 };
 
+/** App-wide View items (ws-1..ws-6, palette, go-to-file, sidebar, search-notes). */
+export const onMenuApp = (cb: (id: string) => void): Promise<UnlistenFn> =>
+  listen<string>("menu://app", (e) => cb(e.payload));
+/** Browser menu items (location, reload, back, forward, space-1..space-9). */
+export const onMenuBrowser = (cb: (id: string) => void): Promise<UnlistenFn> =>
+  listen<string>("menu://browser", (e) => cb(e.payload));
+/** The Browser menu's keys are on only while the Browser is showing. */
+export const menuBrowserKeys = (on: boolean) => invoke<void>("menu_browser_keys", { on });
+
 // Habits (step 4). Screen time is measured in Rust; only daily totals per app/site arrive here.
 export interface Habit {
   id: number;
