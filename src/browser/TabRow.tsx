@@ -4,6 +4,8 @@ import { NARROW_PX, tileLetter, type Tab } from "./tabs";
 interface Props {
   tabs: Tab[];
   visible: number;
+  /** The tab just added: only it plays the open animation. */
+  fresh?: number;
   awake: Set<number>;
   onPick: (id: number) => void;
   onClose: (id: number) => void;
@@ -11,7 +13,7 @@ interface Props {
   onMenu: (id: number) => void;
 }
 
-export function TabRow({ tabs, visible, awake, onPick, onClose, onNew, onMenu }: Props) {
+export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, onMenu }: Props) {
   const row = useRef<HTMLDivElement>(null);
 
   // Toggle `narrow` straight on the elements: no state, no re-render per resize.
@@ -35,7 +37,7 @@ export function TabRow({ tabs, visible, awake, onPick, onClose, onNew, onMenu }:
         return (
           <div
             key={t.id}
-            className={`browser-tab${t.id === visible ? " on" : ""}${asleep ? " asleep" : ""}`}
+            className={`browser-tab${t.id === visible ? " on" : ""}${asleep ? " asleep" : ""}${t.id === fresh ? " fresh" : ""}`}
             title={asleep ? `${title} (asleep)` : title}
             onClick={() => onPick(t.id)}
             onContextMenu={(e) => {
