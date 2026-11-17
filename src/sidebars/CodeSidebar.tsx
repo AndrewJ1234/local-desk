@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
 import { openProjectFolder } from "../shell/actions";
-import { refreshTree } from "./codeTree";
+import { isIgnored, loadIgnored, refreshTree, type IgnoredMap } from "./codeTree";
 import { on } from "../lib/events";
 import { Icon } from "../shell/Icon";
 import { fileBadge } from "./fileBadge";
@@ -12,17 +12,18 @@ function TreeRow(props: {
   entry: api.Entry;
   depth: number;
   children: Record<string, api.Entry[]>;
+  ignored: IgnoredMap;
   expanded: Set<string>;
   onToggle: (entry: api.Entry) => void;
   onOpen: (path: string) => void;
 }) {
-  const { entry, depth, children, expanded, onToggle, onOpen } = props;
+  const { entry, depth, children, ignored, expanded, onToggle, onOpen } = props;
   const kids = children[entry.path];
   const badge = entry.is_dir ? null : fileBadge(entry.name);
   return (
     <div>
       <div
-        className="tree-row"
+        className={isIgnored(ignored, entry.path) ? "tree-row ignored" : "tree-row"}
         style={{ paddingLeft: 8 + depth * 12 }}
         onClick={() => (entry.is_dir ? onToggle(entry) : onOpen(entry.path))}
       >
@@ -43,6 +44,7 @@ function TreeRow(props: {
             entry={k}
             depth={depth + 1}
             children={children}
+            ignored={ignored}
             expanded={expanded}
             onToggle={onToggle}
             onOpen={onOpen}
@@ -55,12 +57,16 @@ function TreeRow(props: {
 export function CodeSidebar() {
   const [project, setProject] = useState<string | null>(null);
   const [children, setChildren] = useState<Record<string, api.Entry[]>>({});
+  const [ignored, setIgnored] = useState<IgnoredMap>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const projectRef = useRef(project);
   projectRef.current = project;
   const expandedRef = useRef(expanded);
   expandedRef.current = expanded;
+  // Only the newest ignored load may write the map; older ones are stale.
+  const ignoredSeq = useRef(0);
+  const refreshTimer = useRef<number | undefined>(undefined);
 
   const loadRoot = useCallback(async (dir: string) => {
     try {
@@ -68,6 +74,9 @@ export function CodeSidebar() {
       setChildren({ [dir]: entries });
       setExpanded(new Set());
       setError(null);
+      const seq = ++ignoredSeq.current;
+      const sets = await loadIgnored([dir], api.gitIgnored);
+      if (seq === ignoredSeq.current) setIgnored(sets);
     } catch (e) {
       setError(String(e));
     }
@@ -99,6 +108,16 @@ export function CodeSidebar() {
         setExpanded((prev) => new Set([...prev].filter((d) => !gone.includes(d))));
       }
       setError(null);
+      const open = [root, ...[...expandedRef.current].filter((d) => !gone.includes(d))];
+      const seq = ++ignoredSeq.current;
+      const sets = await loadIgnored(open, api.gitIgnored);
+      if (seq !== ignoredSeq.current) return;
+      // Folders opened during the await keep the set toggle gave them.
+      setIgnored((prev) => {
+        const next = { ...sets };
+        for (const d of expandedRef.current) if (!gone.includes(d)) next[d] ??= prev[d];
+        return next;
+      });
     } catch (e) {
       setError(String(e));
     }
@@ -108,12 +127,16 @@ export function CodeSidebar() {
     void reload();
     const offs: Array<() => void> = [];
     let disposed = false;
-    void listen("fs://changed", () => void refresh()).then((u) => (disposed ? u() : offs.push(u)));
+    void listen("fs://changed", () => {
+      window.clearTimeout(refreshTimer.current);
+      refreshTimer.current = window.setTimeout(() => void refresh(), 500);
+    }).then((u) => (disposed ? u() : offs.push(u)));
     const offProject = on("project-changed", reload);
     return () => {
       disposed = true;
       offs.forEach((f) => f());
       offProject();
+      window.clearTimeout(refreshTimer.current);
     };
   }, [reload, refresh]);
 
@@ -130,6 +153,8 @@ export function CodeSidebar() {
       try {
         const entries = await api.listDir(entry.path);
         setChildren((prev) => ({ ...prev, [entry.path]: entries }));
+        const sets = await loadIgnored([entry.path], api.gitIgnored, { ...ignored });
+        if (sets[entry.path]) setIgnored((prev) => ({ ...prev, [entry.path]: sets[entry.path] }));
       } catch (e) {
         setError(String(e));
       }
@@ -184,6 +209,7 @@ export function CodeSidebar() {
               entry={e}
               depth={0}
               children={children}
+              ignored={ignored}
               expanded={expanded}
               onToggle={(entry) => void toggle(entry)}
               onOpen={(p) => void openFile(p)}

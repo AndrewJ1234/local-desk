@@ -329,3 +329,31 @@ export const browserNav = (id: number, action: "back" | "forward" | "reload") =>
   invoke<void>("browser_nav", { id, action });
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
   listen<BrowserPage>("browser://page", (e) => cb(e.payload));
+
+export interface Worktree {
+  path: string;
+  branch: string | null;
+  current: boolean;
+}
+export interface GitStatus {
+  branch: string | null;
+  head: string;
+  upstream: string | null;
+  ahead: number;
+  behind: number;
+  on_branch: number;
+  worktrees: Worktree[];
+}
+export interface Commit {
+  hash: string;
+  parents: string[];
+  subject: string;
+  author: string;
+  /** Unix seconds. */
+  time: number;
+  pushed: boolean;
+}
+/** `null` when the project folder is not a git repository. */
+export const gitStatus = () => invoke<GitStatus | null>("git_status");
+export const gitLog = (limit: number) => invoke<Commit[]>("git_log", { limit });
+export const gitIgnored = (dir: string) => invoke<string[]>("git_ignored", { dir });

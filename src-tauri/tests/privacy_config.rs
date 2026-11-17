@@ -250,6 +250,10 @@ const MAIN_PERMS: &[&str] = &[
     "allow-browser-place",
     "allow-browser-go",
     "allow-browser-nav",
+    // Git panel: read-only git in the project folder (allow-list enforced by a test below).
+    "allow-git-status",
+    "allow-git-log",
+    "allow-git-ignored",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
@@ -410,5 +414,72 @@ fn audio_modules_do_not_touch_disk() {
         for banned in ["std::fs", "fs::", "File::", "OpenOptions"] {
             assert!(!src.contains(banned), "{f} uses {banned}");
         }
+    }
+}
+
+/// Every `.rs` file under `src/`, with its text.
+fn rust_sources(dir: &Path, out: &mut Vec<(String, String)>) {
+    for e in fs::read_dir(dir).unwrap() {
+        let p = e.unwrap().path();
+        if p.is_dir() {
+            rust_sources(&p, out);
+        } else if p.extension().is_some_and(|x| x == "rs") {
+            out.push((
+                p.to_string_lossy().into_owned(),
+                fs::read_to_string(&p).unwrap(),
+            ));
+        }
+    }
+}
+
+#[test]
+fn git_runs_only_read_only_commands() {
+    let mut files = vec![];
+    rust_sources(&Path::new(ROOT).join("src"), &mut files);
+    // (a) only git.rs starts git.
+    for (path, text) in files.iter().filter(|(p, _)| !p.ends_with("/git.rs")) {
+        assert!(
+            !text.contains("Command::new(\"git") && !text.contains("bin/git\""),
+            "{path} starts git; only src/git.rs may"
+        );
+    }
+    let git = read("src/git.rs");
+    // (b) the allow-list is exactly the spec's.
+    let start = git.find("const SUBCOMMANDS").expect("SUBCOMMANDS const");
+    let block = &git[start..start + git[start..].find("];").unwrap()];
+    let listed: Vec<&str> = block.split('"').skip(1).step_by(2).collect();
+    assert_eq!(
+        listed,
+        [
+            "rev-parse",
+            "symbolic-ref",
+            "rev-list",
+            "log",
+            "for-each-ref",
+            "worktree list",
+            "check-ignore",
+            "ls-files"
+        ]
+    );
+    // (c) no write or network subcommand appears as a string literal outside tests.
+    let code = &git[..git.find("#[cfg(test)]\nmod tests").expect("test module")];
+    for bad in [
+        "fetch",
+        "pull",
+        "push",
+        "clone",
+        "remote",
+        "ls-remote",
+        "submodule",
+        "commit",
+        "checkout",
+        "switch",
+        "reset",
+        "gc",
+    ] {
+        assert!(
+            !code.contains(&format!("\"{bad}\"")),
+            "git.rs uses \"{bad}\""
+        );
     }
 }

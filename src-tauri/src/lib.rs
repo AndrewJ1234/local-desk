@@ -4,6 +4,7 @@ pub mod browser;
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
+pub mod git;
 pub mod habits;
 pub mod index;
 pub mod markets;
@@ -166,6 +167,9 @@ pub fn run() {
             browser::browser_place,
             browser::browser_go,
             browser::browser_nav,
+            git::git_status,
+            git::git_log,
+            git::git_ignored,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

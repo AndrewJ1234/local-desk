@@ -47,8 +47,9 @@ type SearchProps = {
   onOpenThought(hit: Hit): void;
   onOpenSubject(subject: string): void;
 };
+import { GitSidebar } from "../sidebars/GitSidebar";
 import { IconBar } from "./IconBar";
-import { iconBarClick, type SidebarPanel } from "./iconBarClick";
+import { iconBarClick, iconsFor, type SidebarPanel } from "./iconBarClick";
 
 const COMPONENTS = {
   terminal: TerminalPane,
@@ -145,7 +146,7 @@ function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel;
   if (panel === "search") return <SearchPanel {...search} />;
   switch (ws) {
     case "code":
-      return <CodeSidebar />;
+      return panel === "git" ? <GitSidebar /> : <CodeSidebar />;
     case "notes":
       return <NotesSidebar />;
     default:
@@ -162,7 +163,7 @@ export function Shell() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const dictationShown = useDictationBarShown();
   const [fileOpen, setFileOpen] = useState(false);
-  const [panels, setPanels] = useState<Record<"code" | "notes", SidebarPanel>>({
+  const [panels, setPanels] = useState<{ code: SidebarPanel; notes: Exclude<SidebarPanel, "git"> }>({
     code: "files",
     notes: "files",
   });
@@ -320,6 +321,7 @@ export function Shell() {
   const clickIcon = (clicked: SidebarPanel) => {
     if (!hasIconBar) return;
     const next = iconBarClick(clicked, panels[active], sidebars[active]);
+    if (active === "notes" && next.panel === "git") return;
     setPanels((prev) => ({ ...prev, [active]: next.panel }));
     setSidebarOpen(active, () => next.open);
   };
@@ -328,7 +330,7 @@ export function Shell() {
     <div className="shell">
       <WorkspaceTabs active={active} onSelect={switchTo} />
       <div className="shell-main">
-        {hasIconBar && <IconBar active={sidebars[active] ? panels[active] : null} onClick={clickIcon} />}
+        {hasIconBar && <IconBar panels={iconsFor(active)} active={sidebars[active] ? panels[active] : null} onClick={clickIcon} />}
         {showsSidebar && (
           <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
             <div className="sidebar-content">

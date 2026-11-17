@@ -65,6 +65,9 @@ const COMMANDS: &[&str] = &[
     "browser_place",
     "browser_go",
     "browser_nav",
+    "git_status",
+    "git_log",
+    "git_ignored",
 ];
 
 fn main() {
