@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-folder-rename"
+description = "Enables the browser_folder_rename command without any pre-configured scope."
+commands.allow = ["browser_folder_rename"]
+
+[[permission]]
+identifier = "deny-browser-folder-rename"
+description = "Denies the browser_folder_rename command without any pre-configured scope."
+commands.deny = ["browser_folder_rename"]
