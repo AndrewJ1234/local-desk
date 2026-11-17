@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  browserClose,
+  browserClose, browserFocusMain,
   browserData,
   browserGo,
   browserNav,
@@ -345,7 +345,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   useEffect(() => {
     const unlisten = onMenuBrowser((id) => {
       if (!activeRef.current) return;
-      if (id === "location") field.current?.focus();
+      if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
       else if (id === "reload" || id === "back" || id === "forward") nav(id);
       else if (id.startsWith("space-")) {
         const n = Number(id.slice(6)) - 1;

@@ -350,6 +350,7 @@ export const browserTabSeen = (id: number) => invoke<BrowserData>("browser_tab_s
 export const browserTabKeep = (id: number, keep: boolean) =>
   invoke<BrowserData>("browser_tab_keep", { id, keep });
 export const browserClose = (id: number) => invoke<void>("browser_close", { id });
+export const browserFocusMain = () => invoke<void>("browser_focus_main");
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
   listen<BrowserPage>("browser://page", (e) => cb(e.payload));
 
