@@ -67,12 +67,12 @@ pub fn browser_space_delete(
     st: State<BrowserState>,
     id: u32,
 ) -> Result<BrowserData, String> {
-    with_db(&st, |db| {
-        for tab in db.delete_space(id)? {
-            close_webview(&app, tab)?;
-        }
-        db.data()
-    })
+    // Close pages after the db lock is released: page callbacks lock it on the main thread.
+    let (ids, data) = with_db(&st, |db| Ok((db.delete_space(id)?, db.data()?)))?;
+    for tab in ids {
+        let _ = close_webview(&app, tab);
+    }
+    Ok(data)
 }
 
 #[tauri::command]
