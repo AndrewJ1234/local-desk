@@ -1497,3 +1497,36 @@ h2 .segmented button { padding: 1px 8px; font-size: 11.5px; font-weight: 500; }
   font-weight: 500;
 }
 .browser-toast button:active { transform: scale(0.95); }
+.browser-toolbar .browser-save { width: auto; justify-self: end; gap: 5px; padding: 0 8px; font: 500 12.5px var(--font-ui); }
+.browser-save:active:not(:disabled) { transform: scale(0.95); }
+.save-box {
+  position: absolute;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 20;
+  width: 380px;
+  padding: 8px;
+  border-radius: 10px;
+  background: var(--popover);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.save-box input {
+  width: 100%;
+  height: 30px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 7px;
+  outline: 0;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font: 13px var(--font-ui);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.save-row { display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 8px; margin-top: 2px; border-radius: 6px; font-size: 13px; color: var(--text); }
+.save-row svg { flex: none; color: var(--muted); }
+.save-row.sel { background: rgba(255, 255, 255, 0.1); }
+.save-sec { padding: 8px 8px 2px; color: var(--faint); font-size: 11px; }
+.save-box .save-thought { margin-top: 8px; }
+.save-foot { display: flex; justify-content: space-between; padding: 8px 4px 0; color: var(--faint); font-size: 11.5px; }
+.save-k { margin-left: auto; color: var(--faint); font-size: 11.5px; }

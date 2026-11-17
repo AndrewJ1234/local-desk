@@ -4,7 +4,10 @@ import {
   browserData,
   browserGo,
   browserNav,
+  browserFolderDelete,
   browserOpen,
+  browserPageDelete,
+  browserSave,
   browserPlace,
   browserSpaceAdd,
   browserSpaceDelete,
@@ -21,6 +24,8 @@ import { TabRow } from "./TabRow";
 import { Toast } from "./Toast";
 import { throwawayIds } from "./cleanup";
 import { SpaceBox } from "./SpaceBox";
+import { SaveBox } from "./SaveBox";
+import { addedId, spaceFolders } from "./folders";
 import { spaceMenu, tabMenu, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
 import { displayAddress, sealOf } from "./address";
@@ -82,6 +87,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [box, setBox] = useState<"new" | "rename" | null>(null);
+  const [saving, setSaving] = useState(false);
   const [boxError, setBoxError] = useState<string | null>(null);
   const [toast, setToast] = useState<{ id: number; text: string; undo?: () => void } | null>(null);
   const say = (text: string, undo?: () => void) => setToast({ id: Date.now(), text, undo });
@@ -101,7 +107,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const tab = data?.tabs.find((t) => t.id === visible);
   const visibleSpace = tab?.space ?? -1;
   const url = tab?.url ?? "";
-  const shown = active && !covered && box === null;
+  const shown = active && !covered && box === null && !saving;
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const activeRef = useRef(active);
@@ -244,6 +250,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       });
     else if (a.kind === "new" || a.kind === "rename") {
       setBoxError(null);
+      setSaving(false);
       setBox(a.kind);
     } else {
       const sp = d.spaces.find((s) => s.id === visibleSpace);
@@ -286,6 +293,51 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         setBoxError(String(e));
       }
     });
+
+  const openSave = () => {
+    const cur = dataRef.current?.tabs.find((t) => t.id === visibleRef.current);
+    if (!cur || cur.url === "") return;
+    setBox(null);
+    setSaving((s) => !s);
+  };
+
+  // Saves the visible page and closes its tab. Resolves to an error sentence for the box, or null.
+  const doSave = (to: { folder: number } | { name: string }, thought: string) =>
+    new Promise<string | null>((resolve) =>
+      run(async () => {
+        const d0 = dataRef.current!;
+        const id = visibleRef.current;
+        const t = d0.tabs.find((x) => x.id === id);
+        if (!t) return resolve("There is no page to save.");
+        const mates = d0.tabs.filter((x) => x.space === t.space);
+        const i = mates.findIndex((x) => x.id === id);
+        const closed = closedOf(d0, [id]);
+        let d1: BrowserData;
+        try {
+          d1 = await browserSave(id, "folder" in to ? to.folder : null, "name" in to ? to.name : null, thought);
+        } catch (e) {
+          return resolve(String(e));
+        }
+        resolve(null);
+        setSaving(false);
+        const pageId = addedId(d0.pages, d1.pages);
+        const newFolder = addedId(d0.folders, d1.folders);
+        const folder = d1.folders.find((f) => f.id === d1.pages.find((p) => p.id === pageId)?.folder);
+        say(`Saved to ${folder?.name ?? "folder"}`, () => {
+          run(async () => {
+            let d = pageId === undefined ? dataRef.current! : await browserPageDelete(pageId);
+            if (newFolder !== undefined) d = await browserFolderDelete(newFolder);
+            dataRef.current = d;
+            setData(d);
+          });
+          reopen(closed);
+        });
+        open.current.delete(id);
+        const next = mates[i + 1] ?? mates[i - 1];
+        if (!next) return apply(d1, visibleTabId(d1, t.space));
+        return apply(await browserTabSeen(next.id), next.id);
+      }),
+    );
 
   const nav = (action: "back" | "forward" | "reload") =>
     run(async () => {
@@ -403,7 +455,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   useEffect(() => {
     const unlisten = onMenuBrowser((id) => {
       if (!activeRef.current) return;
-      if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
+      if (id === "save") openSave();
+      else if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
       else if (id === "reload" || id === "back" || id === "forward") nav(id);
       else if (id.startsWith("space-")) {
         const n = Number(id.slice(6)) - 1;
@@ -501,7 +554,14 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
             </button>
           )}
         </div>
-        <div />
+        <div className="browser-nav" style={{ justifyContent: "flex-end" }}>
+          <button className="browser-icon browser-save" title="Save to Folder (⌘S)" onClick={openSave} disabled={!live}>
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+            Save
+          </button>
+        </div>
       </div>
       {data && tab && (
         <TabRow
@@ -525,6 +585,15 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           error={boxError}
           onDone={boxDone}
           onCancel={() => setBox(null)}
+        />
+      )}
+      {saving && tab && data && (
+        <SaveBox
+          title={tab.title || displayAddress(tab.url)}
+          folders={spaceFolders(data, tab.space)}
+          pages={data.pages}
+          onSave={doSave}
+          onCancel={() => setSaving(false)}
         />
       )}
       <div className="browser-page" ref={page}>
