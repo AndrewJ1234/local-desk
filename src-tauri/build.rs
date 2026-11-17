@@ -74,6 +74,7 @@ const COMMANDS: &[&str] = &[
     "browser_tab_delete",
     "browser_tab_seen",
     "browser_tab_keep",
+    "menu_browser_keys",
     "git_status",
     "git_log",
     "git_ignored",

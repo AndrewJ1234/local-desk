@@ -184,6 +184,7 @@ pub fn run() {
             browser::tabs::browser_tab_delete,
             browser::tabs::browser_tab_seen,
             browser::tabs::browser_tab_keep,
+            app_menu::menu_browser_keys,
             git::git_status,
             git::git_log,
             git::git_ignored,
