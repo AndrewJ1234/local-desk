@@ -28,3 +28,9 @@ export function saveRows(fs: Folder[], query: string): SaveRow[] {
   if (q !== "" && !fs.some((f) => f.name.toLowerCase() === lq)) rows.push({ kind: "new", name: q });
   return rows;
 }
+
+/** The id in `after` that is not in `before` (the row a save just added). */
+export const addedId = (before: { id: number }[], after: { id: number }[]): number | undefined => {
+  const known = new Set(before.map((x) => x.id));
+  return after.find((x) => !known.has(x.id))?.id;
+};

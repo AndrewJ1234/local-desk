@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { badgeText, foldersWith, saveRows, spaceFolders } from "./folders";
+import { addedId, badgeText, foldersWith, saveRows, spaceFolders } from "./folders";
 import type { BrowserData, Folder } from "./tabs";
 
 const f = (id: number, space: number, name: string, used_ms: number): Folder => ({ id, space, name, used_ms });
@@ -36,5 +36,12 @@ describe("folders", () => {
   it("saveRows ties keep data order", () => {
     const fs = [f(1, 1, "A", 0), f(2, 1, "B", 0)];
     expect(saveRows(fs, "").map((r) => r.kind === "folder" && r.folder.id)).toEqual([1, 2]);
+  });
+});
+
+describe("addedId", () => {
+  it("finds the new id, or none", () => {
+    expect(addedId([{ id: 1 }], [{ id: 1 }, { id: 5 }])).toBe(5);
+    expect(addedId([{ id: 1 }], [{ id: 1 }])).toBeUndefined();
   });
 });
