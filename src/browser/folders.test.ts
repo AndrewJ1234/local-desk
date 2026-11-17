@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addedId, badgeText, foldersWith, saveRows, spaceFolders } from "./folders";
+import { addedId, badgeText, foldersWith, menuTitle, saveRows, spaceFolders } from "./folders";
 import type { BrowserData, Folder } from "./tabs";
 
 const f = (id: number, space: number, name: string, used_ms: number): Folder => ({ id, space, name, used_ms });
@@ -43,5 +43,12 @@ describe("addedId", () => {
   it("finds the new id, or none", () => {
     expect(addedId([{ id: 1 }], [{ id: 1 }, { id: 5 }])).toBe(5);
     expect(addedId([{ id: 1 }], [{ id: 1 }])).toBeUndefined();
+  });
+});
+
+describe("menuTitle", () => {
+  it("keeps up to 60 characters, cuts longer to 59 plus an ellipsis", () => {
+    expect(menuTitle("a".repeat(60))).toBe("a".repeat(60));
+    expect(menuTitle("a".repeat(61))).toBe("a".repeat(59) + "…");
   });
 });

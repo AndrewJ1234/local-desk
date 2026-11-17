@@ -34,3 +34,6 @@ export const addedId = (before: { id: number }[], after: { id: number }[]): numb
   const known = new Set(before.map((x) => x.id));
   return after.find((x) => !known.has(x.id))?.id;
 };
+
+/** A page title for a native menu item: at most 60 characters. */
+export const menuTitle = (s: string): string => (s.length > 60 ? s.slice(0, 59) + "…" : s);

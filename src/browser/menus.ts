@@ -1,4 +1,5 @@
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import { menuTitle } from "./folders";
 import type { Folder, Page, Space, Tab } from "./tabs";
 
 export type SpaceAct = { kind: "switch"; id: number } | { kind: "new" } | { kind: "rename" } | { kind: "delete" };
@@ -50,20 +51,23 @@ export type CardAct = "remove" | "rename" | "delete";
 export async function foldersMenu(folders: Folder[], pages: Page[], act: (a: FolderAct) => void) {
   const items = folders.length
     ? await Promise.all(
-        folders.map(async (f) =>
-          Submenu.new({
+        folders.map(async (f) => {
+          const mine = pages.filter((p) => p.folder === f.id);
+          return Submenu.new({
             text: f.name,
-            items: [
-              ...(await Promise.all(
-                pages
-                  .filter((p) => p.folder === f.id)
-                  .map((p) => MenuItem.new({ text: p.title || p.url, action: () => act({ kind: "open", url: p.url }) })),
-              )),
-              await PredefinedMenuItem.new({ item: "Separator" }),
-              await MenuItem.new({ text: "Open All in Tabs", action: () => act({ kind: "open-all", folder: f.id }) }),
-            ],
-          }),
-        ),
+            items: mine.length
+              ? [
+                  ...(await Promise.all(
+                    mine.map((p) =>
+                      MenuItem.new({ text: menuTitle(p.title || p.url), action: () => act({ kind: "open", url: p.url }) }),
+                    ),
+                  )),
+                  await PredefinedMenuItem.new({ item: "Separator" }),
+                  await MenuItem.new({ text: "Open All in Tabs", action: () => act({ kind: "open-all", folder: f.id }) }),
+                ]
+              : [await MenuItem.new({ text: "No pages", enabled: false })],
+          });
+        }),
       )
     : [await MenuItem.new({ text: "No folders yet. Press ⌘S on a page.", enabled: false })];
   // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
