@@ -320,6 +320,23 @@ pub fn timeline(ix: &Index, notes: &Path, q: &ParsedQuery) -> Result<Vec<Hit>, I
     search(ix, notes, &subject, None, None)
 }
 
+/// Absolute paths of notes with a thought whose text contains `text` (case-sensitive).
+/// Reads the index only; `text` is a bound parameter.
+pub fn notes_containing(ix: &Index, notes: &Path, text: &str) -> Result<Vec<String>, IndexError> {
+    if text.trim().is_empty() {
+        return Ok(Vec::new());
+    }
+    let mut st = ix
+        .conn
+        .prepare("SELECT DISTINCT rel FROM thoughts WHERE instr(body, ?1) > 0 ORDER BY rel")?;
+    let rows = st.query_map([text], |r| r.get::<_, String>(0))?;
+    let mut out = Vec::new();
+    for rel in rows {
+        out.push(abs(notes, &rel?));
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -488,5 +505,38 @@ mod tests {
         assert_eq!(h.iter().map(|x| x.date_ms).collect::<Vec<_>>(), [300, 100]);
         let h = timeline(&ix, Path::new("/n"), &parse_query("[[Sam]]")).unwrap();
         assert_eq!(h.len(), 1);
+    }
+
+    #[test]
+    fn notes_containing_matches_substring_once_sorted() {
+        let mut ix = Index::open_in_memory().unwrap();
+        let t = |l, b| at(l, Kind::Note, 1, b);
+        ix.replace_file(
+            "b.md",
+            0,
+            &[
+                t(1, "- [A](https://a.com/x)"),
+                t(2, "see https://a.com/x again"),
+            ],
+        )
+        .unwrap();
+        ix.replace_file("a.md", 0, &[t(1, "- [A](https://a.com/x#part)")])
+            .unwrap();
+        ix.replace_file("c.md", 0, &[t(1, "https://a.com/xyz")])
+            .unwrap();
+        ix.replace_file("d.md", 0, &[t(1, "https://other.com")])
+            .unwrap();
+        let n = Path::new("/n");
+        assert_eq!(
+            notes_containing(&ix, n, "https://a.com/x").unwrap(),
+            ["/n/a.md", "/n/b.md", "/n/c.md"]
+        );
+        assert_eq!(
+            notes_containing(&ix, n, "https://a.com/xyz").unwrap(),
+            ["/n/c.md"]
+        );
+        assert!(notes_containing(&ix, n, "").unwrap().is_empty());
+        assert!(notes_containing(&ix, n, "  ").unwrap().is_empty());
+        assert!(notes_containing(&ix, n, "100%_").unwrap().is_empty());
     }
 }

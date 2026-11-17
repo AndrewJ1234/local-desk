@@ -129,6 +129,7 @@ pub fn run() {
             index::commands::note_connections,
             index::commands::thought_graph,
             index::commands::subject_timeline,
+            index::commands::notes_with_text,
             daily::capture,
             daily::today_captures,
             daily::today_path,
