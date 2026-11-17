@@ -18,7 +18,7 @@ fn event_for(id: &str) -> Option<(&'static str, &str)> {
         | "sidebar" | "search-notes" => Some(("menu://app", id)),
         _ => match id.strip_prefix("browser-")? {
             "location" | "reload" | "back" | "forward" | "space-1" | "space-2" | "space-3"
-            | "space-4" | "space-5" | "space-6" | "space-7" | "space-8" | "space-9" => {
+            | "space-4" | "space-5" | "space-6" | "space-7" | "space-8" | "space-9" | "save" => {
                 Some(("menu://browser", &id["browser-".len()..]))
             }
             _ => None,
@@ -98,6 +98,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     browser.append(&item("browser-reload", "Reload", false, "CmdOrCtrl+R")?)?;
     browser.append(&item("browser-back", "Back", false, "CmdOrCtrl+[")?)?;
     browser.append(&item("browser-forward", "Forward", false, "CmdOrCtrl+]")?)?;
+    browser.append(&sep()?)?;
+    browser.append(&item(
+        "browser-save",
+        "Save to Folder…",
+        false,
+        "CmdOrCtrl+S",
+    )?)?;
     browser.append(&sep()?)?;
     for n in 1..=9 {
         browser.append(&item(
@@ -189,6 +196,7 @@ mod tests {
             Some(("menu://browser", "space-9"))
         );
         assert_eq!(event_for("browser-back"), Some(("menu://browser", "back")));
+        assert_eq!(event_for("browser-save"), Some(("menu://browser", "save")));
         // Tray items share the app's menu events; they must not reach the main webview.
         for id in ["open", "capture", "launch", "quit", "", "browser-menu"] {
             assert_eq!(event_for(id), None, "{id}");
