@@ -1476,3 +1476,24 @@ body.resizing {
 h2 .segmented { display: inline-flex; padding: 1px; }
 h2 .segmented button { padding: 1px 8px; font-size: 11.5px; font-weight: 500; }
 .card-rows li.card-pick:hover { background: var(--hover); }
+
+/* Undo toast: a strip between the tab row and the page (the native page view draws above the DOM) */
+.browser-toast {
+  flex: 0 0 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--chrome);
+  box-shadow: inset 0 -1px 0 var(--border);
+  font-size: 12.5px;
+  color: var(--text);
+}
+.browser-toast button {
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--pressed);
+  color: var(--text);
+  font-weight: 500;
+}
+.browser-toast button:active { transform: scale(0.95); }

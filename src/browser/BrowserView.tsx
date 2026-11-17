@@ -18,6 +18,8 @@ import {
   type Rect,
 } from "../lib/api";
 import { TabRow } from "./TabRow";
+import { Toast } from "./Toast";
+import { throwawayIds } from "./cleanup";
 import { SpaceBox } from "./SpaceBox";
 import { spaceMenu, tabMenu, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
@@ -81,6 +83,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const [error, setError] = useState<string | null>(null);
   const [box, setBox] = useState<"new" | "rename" | null>(null);
   const [boxError, setBoxError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo?: () => void } | null>(null);
+  const say = (text: string, undo?: () => void) => setToast({ text, undo });
 
   // All webview work runs one step at a time, so fast clicks cannot open a view twice.
   // `data`, `visible` and `open` are only written inside the chain; the refs hold the latest values.
@@ -144,6 +148,30 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       await apply(d1, id);
     });
 
+  type Closed = { space: number; at: number; url: string };
+  const closedOf = (d: BrowserData, ids: number[]): Closed[] =>
+    d.tabs.flatMap((t) =>
+      ids.includes(t.id)
+        ? [{ space: t.space, at: d.tabs.filter((x) => x.space === t.space).findIndex((x) => x.id === t.id), url: t.url }]
+        : [],
+    );
+  // Re-adds closed tabs at their old places (ascending, so earlier places stay right); the last one shows.
+  const reopen = (closed: Closed[]) =>
+    run(async () => {
+      let d = dataRef.current!;
+      let last: number | undefined;
+      for (const c of [...closed].sort((a, b) => a.at - b.at)) {
+        if (!d.spaces.some((s) => s.id === c.space)) continue;
+        const known = new Set(d.tabs.map((t) => t.id));
+        d = await browserTabAdd(c.space, c.at, c.url);
+        last = d.tabs.find((t) => !known.has(t.id))!.id;
+      }
+      if (last === undefined) return;
+      dataRef.current = d;
+      setData(d);
+      await switchTo(last);
+    });
+
   const closeTab = (id: number) =>
     run(async () => {
       const d0 = dataRef.current!;
@@ -151,6 +179,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       if (!t) return;
       const mates = d0.tabs.filter((x) => x.space === t.space);
       const i = mates.findIndex((x) => x.id === id);
+      const closed = closedOf(d0, [id]);
+      say("Closed tab", () => reopen(closed));
       const d1 = await browserTabDelete(id);
       open.current.delete(id);
       if (id !== visibleRef.current) return apply(d1, visibleRef.current);
@@ -178,7 +208,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       const d0 = dataRef.current!;
       const t = d0.tabs.find((x) => x.id === id);
       if (!t) return;
-      for (const o of d0.tabs.filter((x) => x.space === t.space && x.id !== id)) {
+      const others = d0.tabs.filter((x) => x.space === t.space && x.id !== id);
+      if (others.length) {
+        const closed = closedOf(d0, others.map((o) => o.id));
+        say(`Closed ${others.length} tabs`, () => reopen(closed));
+      }
+      for (const o of others) {
         await browserTabDelete(o.id);
         open.current.delete(o.id);
       }
@@ -282,6 +317,31 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Hourly cleanup of throwaway tabs: once after the first load, then every hour.
+  const loadedOnce = data !== null;
+  useEffect(() => {
+    if (!loadedOnce) return;
+    const clean = () =>
+      run(async () => {
+        const d0 = dataRef.current;
+        if (!d0) return;
+        const ids = throwawayIds(d0.tabs, visibleRef.current, Date.now());
+        if (!ids.length) return;
+        const closed = closedOf(d0, ids);
+        let d1 = d0;
+        for (const id of ids) {
+          d1 = await browserTabDelete(id);
+          open.current.delete(id);
+        }
+        await apply(d1, visibleRef.current);
+        say(`Closed ${ids.length} throwaway ${ids.length === 1 ? "tab" : "tabs"}`, () => reopen(closed));
+      });
+    clean();
+    const timer = setInterval(clean, 3_600_000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedOnce]);
 
   useEffect(() => {
     const unlisten = onBrowserPage((p) => {
@@ -457,6 +517,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           onMenu={(id) => void onTabMenu(id)}
         />
       )}
+      {toast && <Toast text={toast.text} onUndo={toast.undo} onDone={() => setToast(null)} />}
       {box && currentSpace && (
         <SpaceBox
           key={`${box}-${visibleSpace}`}
