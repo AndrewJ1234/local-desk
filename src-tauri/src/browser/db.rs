@@ -424,7 +424,9 @@ impl BrowserDb {
     pub fn set_seen(&self, id: u32, now_ms: i64) -> R<()> {
         self.conn
             .execute(
-                "UPDATE tabs SET seen_ms = ?1 WHERE id = ?2",
+                // Strictly newer than every other tab, even when two calls share a millisecond.
+                "UPDATE tabs SET seen_ms = MAX(?1, \
+                    (SELECT COALESCE(MAX(seen_ms) + 1, ?1) FROM tabs WHERE id != ?2)) WHERE id = ?2",
                 params![now_ms, id],
             )
             .map_err(err)?;
@@ -622,6 +624,19 @@ mod tests {
         db.set_page(id, Some("https://b.com"), None).unwrap();
         let t = db.data().unwrap().tabs.remove(0);
         assert_eq!((t.url.as_str(), t.title.as_str()), ("https://b.com", "A"));
+    }
+
+    #[test]
+    fn seen_is_strictly_increasing() {
+        let (_d, db) = db();
+        let a = db.data().unwrap().tabs[0].id;
+        let s = db.data().unwrap().spaces[0].id;
+        let b = db.add_tab(s, 1, "b", 1).unwrap();
+        db.set_seen(a, 1_000_000_000_000_000).unwrap();
+        db.set_seen(b, 1_000_000_000_000_000).unwrap();
+        let d = db.data().unwrap();
+        let seen = |id| d.tabs.iter().find(|t| t.id == id).unwrap().seen_ms;
+        assert!(seen(b) > seen(a));
     }
 
     #[test]
