@@ -6,15 +6,21 @@ import {
   browserNav,
   browserOpen,
   browserPlace,
+  browserSpaceAdd,
+  browserSpaceDelete,
+  browserSpaceRename,
   browserTabAdd,
   browserTabDelete,
+  browserTabKeep,
   browserTabSeen,
   onBrowserPage,
   onMenuBrowser,
   type Rect,
 } from "../lib/api";
 import { TabRow } from "./TabRow";
-import { activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData } from "./tabs";
+import { SpaceBox } from "./SpaceBox";
+import { spaceMenu, tabMenu, type SpaceAct, type TabAct } from "./menus";
+import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
 import { displayAddress, sealOf } from "./address";
 import { takePendingUrl } from "./open";
 import { on } from "../lib/events";
@@ -73,6 +79,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [box, setBox] = useState<"new" | "rename" | null>(null);
+  const [boxError, setBoxError] = useState<string | null>(null);
 
   // All webview work runs one step at a time, so fast clicks cannot open a view twice.
   // `data`, `visible` and `open` are only written inside the chain; the refs hold the latest values.
@@ -85,8 +93,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   };
 
   const tab = data?.tabs.find((t) => t.id === visible);
+  const visibleSpace = tab?.space ?? -1;
   const url = tab?.url ?? "";
-  const shown = active && !covered;
+  const shown = active && !covered && box === null;
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const activeRef = useRef(active);
@@ -146,6 +155,92 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       // Closing the space's only tab: the db added a new empty one, which is already the newest.
       if (!next) return apply(d1, visibleTabId(d1, t.space));
       return apply(await browserTabSeen(next.id), next.id);
+    });
+
+  const duplicateTab = (id: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const t = d0.tabs.find((x) => x.id === id);
+      if (!t) return;
+      const at = d0.tabs.filter((x) => x.space === t.space).findIndex((x) => x.id === id) + 1;
+      const d1 = await browserTabAdd(t.space, at, t.url);
+      const known = new Set(d0.tabs.map((x) => x.id));
+      const nid = d1.tabs.find((x) => !known.has(x.id))!.id;
+      setFresh(nid);
+      await apply(d1, nid);
+    });
+
+  const closeOthers = (id: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const t = d0.tabs.find((x) => x.id === id);
+      if (!t) return;
+      for (const o of d0.tabs.filter((x) => x.space === t.space && x.id !== id)) {
+        await browserTabDelete(o.id);
+        open.current.delete(o.id);
+      }
+      setFresh(undefined);
+      await apply(await browserTabSeen(id), id);
+    });
+
+  const onTabMenu = async (id: number) => {
+    const t = dataRef.current?.tabs.find((x) => x.id === id);
+    if (!t) return;
+    await tabMenu(t, (a: TabAct) => {
+      if (a === "keep") run(async () => apply(await browserTabKeep(id, !t.keep_awake), visibleRef.current));
+      else if (a === "duplicate") duplicateTab(id);
+      else if (a === "close") closeTab(id);
+      else closeOthers(id);
+    });
+  };
+
+  const onSpaceAct = async (a: SpaceAct) => {
+    const d = dataRef.current;
+    if (!d) return;
+    if (a.kind === "switch") run(() => switchTo(visibleTabId(d, a.id)));
+    else if (a.kind === "new" || a.kind === "rename") {
+      setBoxError(null);
+      setBox(a.kind);
+    } else {
+      const sp = d.spaces.find((s) => s.id === visibleSpace);
+      if (!sp) return;
+      const n = d.tabs.filter((t) => t.space === sp.id).length;
+      const { ask } = await import("@tauri-apps/plugin-dialog");
+      const ok = await ask(`Delete “${sp.name}”? Its ${n} tab${n === 1 ? "" : "s"} are closed. Logins stay.`, {
+        kind: "warning",
+        okLabel: "Delete",
+      });
+      if (ok) deleteSpace(sp.id);
+    }
+  };
+
+  const deleteSpace = (id: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      for (const t of d0.tabs) if (t.space === id) open.current.delete(t.id);
+      const d1 = await browserSpaceDelete(id);
+      const vis = d1.tabs.some((t) => t.id === visibleRef.current)
+        ? visibleRef.current
+        : visibleTabId(d1, activeSpaceId(d1));
+      setFresh(undefined);
+      await apply(d1, vis);
+    });
+
+  // Errors go into the box, not the page note.
+  const boxDone = (name: string, color: SpaceColor) =>
+    run(async () => {
+      try {
+        if (box === "rename") {
+          await apply(await browserSpaceRename(visibleSpace, name), visibleRef.current);
+        } else {
+          const d1 = await browserSpaceAdd(name, color);
+          setFresh(undefined);
+          await apply(d1, visibleTabId(d1, activeSpaceId(d1)));
+        }
+        setBox(null);
+      } catch (e) {
+        setBoxError(String(e));
+      }
     });
 
   const nav = (action: "back" | "forward" | "reload") =>
@@ -272,12 +367,26 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   }, [loaded]);
 
   const live = url !== "";
+  const currentSpace = data?.spaces.find((s) => s.id === visibleSpace);
   return (
     <div className="browser">
       <div className="browser-toolbar">
         <div className="browser-nav">
           <Chevron d="M10 3L5 8l5 5" label="Back" onClick={() => nav("back")} disabled={!live} />
           <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!live} />
+          {data && currentSpace && (
+            <button
+              className={`space-btn${box ? " open" : ""}`}
+              aria-label="Spaces"
+              onClick={() => void spaceMenu(data.spaces, visibleSpace, onSpaceAct)}
+            >
+              <span className="space-dot" style={{ background: SPACE_COLORS[currentSpace.color] }} />
+              {currentSpace.name}
+              <svg width="9" height="9" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
         </div>
         <div className="browser-address" title={tab?.title}>
           {!editing && <Seal url={url} />}
@@ -333,7 +442,16 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           onPick={pick}
           onClose={closeTab}
           onNew={() => addTab("")}
-          onMenu={() => {}} // ponytail: right-click menu (Keep Awake, spaces) comes in a later task
+          onMenu={(id) => void onTabMenu(id)}
+        />
+      )}
+      {box && currentSpace && (
+        <SpaceBox
+          mode={box}
+          name={box === "rename" ? currentSpace.name : ""}
+          error={boxError}
+          onDone={boxDone}
+          onCancel={() => setBox(null)}
         />
       )}
       <div className="browser-page" ref={page}>
