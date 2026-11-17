@@ -5,6 +5,7 @@ import {
   browserGo,
   browserNav,
   browserFolderDelete,
+  browserFolderRename,
   browserOpen,
   browserPageDelete,
   browserSave,
@@ -25,8 +26,9 @@ import { Toast } from "./Toast";
 import { throwawayIds } from "./cleanup";
 import { SpaceBox } from "./SpaceBox";
 import { SaveBox } from "./SaveBox";
-import { addedId, spaceFolders } from "./folders";
-import { spaceMenu, tabMenu, type SpaceAct, type TabAct } from "./menus";
+import { addedId, badgeText, foldersWith, spaceFolders } from "./folders";
+import { FolderCards } from "./FolderCards";
+import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
 import { displayAddress, sealOf } from "./address";
 import { takePendingUrl } from "./open";
@@ -339,6 +341,59 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       }),
     );
 
+  const openAll = (folder: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const cur = d0.tabs.find((t) => t.id === visibleRef.current)!;
+      const at = d0.tabs.filter((t) => t.space === cur.space).findIndex((t) => t.id === cur.id) + 1;
+      let d = d0;
+      let first: number | undefined;
+      let n = 0;
+      for (const p of d0.pages.filter((x) => x.folder === folder)) {
+        const known = new Set(d.tabs.map((t) => t.id));
+        d = await browserTabAdd(cur.space, at + n++, p.url);
+        first ??= d.tabs.find((t) => !known.has(t.id))!.id;
+      }
+      if (first === undefined) return;
+      setFresh(undefined);
+      await apply(d, first);
+    });
+
+  const onFolderAct = (a: FolderAct) => (a.kind === "open" ? addTab(a.url) : openAll(a.folder));
+
+  // Card menus: Remove from Folder, Rename…, Delete Folder…
+  const [renaming, setRenaming] = useState<number | null>(null);
+  const [renameError, setRenameError] = useState<string | null>(null);
+  const onCardMenu = (t: CardTarget) =>
+    void cardMenu(t, async (a) => {
+      const d = dataRef.current;
+      if (!d) return;
+      if (a === "remove") run(async () => apply(await browserPageDelete(t.id), visibleRef.current));
+      else if (a === "rename") {
+        setRenameError(null);
+        setRenaming(t.id);
+      } else {
+        const f = d.folders.find((x) => x.id === t.id);
+        if (!f) return;
+        const n = d.pages.filter((p) => p.folder === f.id).length;
+        const { ask } = await import("@tauri-apps/plugin-dialog");
+        const ok = await ask(`Delete “${f.name}”? Its ${n} ${n === 1 ? "page is" : "pages are"} removed.`, {
+          kind: "warning",
+          okLabel: "Delete",
+        });
+        if (ok) run(async () => apply(await browserFolderDelete(f.id), visibleRef.current));
+      }
+    });
+  const renameFolder = (id: number, name: string) =>
+    run(async () => {
+      try {
+        await apply(await browserFolderRename(id, name), visibleRef.current);
+        setRenaming(null);
+      } catch (e) {
+        setRenameError(String(e));
+      }
+    });
+
   const nav = (action: "back" | "forward" | "reload") =>
     run(async () => {
       const id = visibleRef.current;
@@ -546,6 +601,14 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               }
             }}
           />
+          {live && !editing && data && badgeText(foldersWith(data, url)) !== "" && (
+            <button
+              className="browser-badge"
+              onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct)}
+            >
+              {badgeText(foldersWith(data, url))}
+            </button>
+          )}
           {live && (
             <button className="browser-icon small" title="Reload" aria-label="Reload" onClick={() => nav("reload")}>
               <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
@@ -560,6 +623,16 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
             </svg>
             Save
+          </button>
+          <button
+            className="browser-icon browser-save"
+            title="Folders"
+            onClick={() => data && void foldersMenu(spaceFolders(data, visibleSpace), data.pages, onFolderAct)}
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M1.8 4.2c0-.8.6-1.4 1.4-1.4h3l1.5 1.6h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+            </svg>
+            Folders
           </button>
         </div>
       </div>
@@ -596,7 +669,21 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           onCancel={() => setSaving(false)}
         />
       )}
-      <div className="browser-page" ref={page}>
+      <div className={`browser-page${data && tab && !live ? " has-cards" : ""}`} ref={page}>
+        {data && tab && !live && (
+          <FolderCards
+            space={currentSpace?.name ?? ""}
+            folders={spaceFolders(data, visibleSpace)}
+            pages={data.pages}
+            onOpen={addTab}
+            onOpenAll={openAll}
+            onMenu={onCardMenu}
+            renaming={renaming}
+            renameError={renameError}
+            onRename={renameFolder}
+            onCancelRename={() => setRenaming(null)}
+          />
+        )}
         {error && <p className="browser-note">{error}</p>}
       </div>
     </div>

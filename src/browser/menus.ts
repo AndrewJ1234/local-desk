@@ -1,5 +1,5 @@
-import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem } from "@tauri-apps/api/menu";
-import type { Space, Tab } from "./tabs";
+import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import type { Folder, Page, Space, Tab } from "./tabs";
 
 export type SpaceAct = { kind: "switch"; id: number } | { kind: "new" } | { kind: "rename" } | { kind: "delete" };
 export type TabAct = "keep" | "duplicate" | "close" | "close-others";
@@ -37,6 +37,45 @@ export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
     await MenuItem.new({ text: "Close Tab", action: () => act("close") }),
     await MenuItem.new({ text: "Close Other Tabs", action: () => act("close-others") }),
   ];
+  // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
+  await (await Menu.new({ items })).popup();
+}
+
+export type FolderAct = { kind: "open"; url: string } | { kind: "open-all"; folder: number };
+export type CardTarget = { kind: "page"; id: number } | { kind: "folder"; id: number };
+export type CardAct = "remove" | "rename" | "delete";
+
+export async function foldersMenu(folders: Folder[], pages: Page[], act: (a: FolderAct) => void) {
+  const items = folders.length
+    ? await Promise.all(
+        folders.map(async (f) =>
+          Submenu.new({
+            text: f.name,
+            items: [
+              ...(await Promise.all(
+                pages
+                  .filter((p) => p.folder === f.id)
+                  .map((p) => MenuItem.new({ text: p.title || p.url, action: () => act({ kind: "open", url: p.url }) })),
+              )),
+              await PredefinedMenuItem.new({ item: "Separator" }),
+              await MenuItem.new({ text: "Open All in Tabs", action: () => act({ kind: "open-all", folder: f.id }) }),
+            ],
+          }),
+        ),
+      )
+    : [await MenuItem.new({ text: "No folders yet. Press ⌘S on a page.", enabled: false })];
+  // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
+  await (await Menu.new({ items })).popup();
+}
+
+export async function cardMenu(target: CardTarget, act: (a: CardAct) => void) {
+  const items =
+    target.kind === "page"
+      ? [await MenuItem.new({ text: "Remove from Folder", action: () => act("remove") })]
+      : [
+          await MenuItem.new({ text: "Rename…", action: () => act("rename") }),
+          await MenuItem.new({ text: "Delete Folder…", action: () => act("delete") }),
+        ];
   // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
   await (await Menu.new({ items })).popup();
 }
