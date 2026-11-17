@@ -14,6 +14,10 @@ describe("awakeIds", () => {
     const t = tabs.map((x) => (x.id === 2 ? { ...x, keep_awake: true } : x));
     expect(awakeIds(t, 7)).toEqual(new Set([7, 2, 6, 5, 4, 3]));
   });
+  it("does not give empty tabs a recent place", () => {
+    const t = tabs.map((x) => (x.id === 7 ? { ...x, url: "" } : x));
+    expect(awakeIds(t, 1)).toEqual(new Set([1, 6, 5, 4, 3]));
+  });
   it("counts tabs of all spaces together", () => {
     const t = tabs.map((x) => (x.id % 2 ? { ...x, space: 2 } : x));
     expect(awakeIds(t, 1)).toEqual(new Set([1, 7, 6, 5, 4]));

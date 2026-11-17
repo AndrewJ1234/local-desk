@@ -29,7 +29,8 @@ export function visibleTabId(d: BrowserData, space: number): number {
 }
 
 export function awakeIds(tabs: Tab[], visible: number, recent = 4): Set<number> {
-  const rest = tabs.filter((t) => t.id !== visible && !t.keep_awake);
+  // Empty tabs never have a webview, so they take no recent place.
+  const rest = tabs.filter((t) => t.id !== visible && !t.keep_awake && t.url !== "");
   const newestRest = [...rest].sort((a, b) => b.seen_ms - a.seen_ms).slice(0, recent);
   return new Set([
     visible,
