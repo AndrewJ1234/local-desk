@@ -94,12 +94,14 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
 
   // Makes `vis` the visible tab, then closes webviews that should sleep and opens the visible one.
   const apply = async (next: BrowserData, vis: number) => {
+    const prev = visibleRef.current;
     dataRef.current = next;
     visibleRef.current = vis;
     setData(next);
     setVisible(vis);
     const t = next.tabs.find((x) => x.id === vis);
     if (!t) return;
+    if (prev !== vis && open.current.has(prev)) await browserPlace(prev, null);
     const plan = syncPlan(open.current, awakeIds(next.tabs, vis), t);
     for (const id of plan.close) {
       await browserClose(id);
@@ -112,10 +114,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     }
   };
 
-  const pick = (id: number) =>
-    run(async () => {
-      if (id !== visibleRef.current) await apply(await browserTabSeen(id), id);
-    });
+  const switchTo = async (id: number) => {
+    setFresh(undefined);
+    if (id !== visibleRef.current) await apply(await browserTabSeen(id), id);
+  };
+  const pick = (id: number) => run(() => switchTo(id));
 
   const addTab = (url: string) =>
     run(async () => {
@@ -146,7 +149,10 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     });
 
   const nav = (action: "back" | "forward" | "reload") =>
-    void browserNav(visibleRef.current, action).catch((e) => setError(String(e)));
+    run(async () => {
+      const id = visibleRef.current;
+      if (open.current.has(id)) await browserNav(id, action);
+    });
 
   // Enter in the address field: an empty (never opened) tab opens its webview, others navigate.
   const go = (input: string) =>
@@ -209,6 +215,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, visible]);
 
+  useEffect(() => setError(null), [visible]);
+
   // An empty tab waits for an address: focus the field when it becomes the visible one.
   useEffect(() => {
     if (active && tab && tab.url === "") field.current?.focus();
@@ -233,8 +241,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       if (id === "location") field.current?.focus();
       else if (id === "reload" || id === "back" || id === "forward") nav(id);
       else if (id.startsWith("space-")) {
-        const space = dataRef.current?.spaces[Number(id.slice(6)) - 1];
-        if (space) pick(visibleTabId(dataRef.current!, space.id));
+        const n = Number(id.slice(6)) - 1;
+        run(async () => {
+          const d = dataRef.current;
+          if (d?.spaces[n]) await switchTo(visibleTabId(d, d.spaces[n].id));
+        });
       }
     });
     const offNew = on("browser-new-tab", () => activeRef.current && dataRef.current && addTab(""));
