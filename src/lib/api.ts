@@ -1,4 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { BrowserData, SpaceColor } from "../browser/tabs";
 
 export interface Settings {
   project_dir: string | null;
@@ -191,6 +192,15 @@ export const onMenuTab = async (cb: (item: MenuItemId) => void): Promise<Unliste
   return () => offs.forEach((off) => off());
 };
 
+/** App-wide View items (ws-1..ws-6, palette, go-to-file, sidebar, search-notes). */
+export const onMenuApp = (cb: (id: string) => void): Promise<UnlistenFn> =>
+  listen<string>("menu://app", (e) => cb(e.payload));
+/** Browser menu items (location, reload, back, forward, space-1..space-9). */
+export const onMenuBrowser = (cb: (id: string) => void): Promise<UnlistenFn> =>
+  listen<string>("menu://browser", (e) => cb(e.payload));
+/** The Browser menu's keys are on only while the Browser is showing. */
+export const menuBrowserKeys = (on: boolean) => invoke<void>("menu_browser_keys", { on });
+
 // Habits (step 4). Screen time is measured in Rust; only daily totals per app/site arrive here.
 export interface Habit {
   id: number;
@@ -327,6 +337,20 @@ export const browserPlace = (id: number, rect: Rect | null) =>
 export const browserGo = (id: number, input: string) => invoke<void>("browser_go", { id, input });
 export const browserNav = (id: number, action: "back" | "forward" | "reload") =>
   invoke<void>("browser_nav", { id, action });
+export const browserData = () => invoke<BrowserData>("browser_data");
+export const browserSpaceAdd = (name: string, color: SpaceColor) =>
+  invoke<BrowserData>("browser_space_add", { name, color });
+export const browserSpaceRename = (id: number, name: string) =>
+  invoke<BrowserData>("browser_space_rename", { id, name });
+export const browserSpaceDelete = (id: number) => invoke<BrowserData>("browser_space_delete", { id });
+export const browserTabAdd = (space: number, at: number, url: string) =>
+  invoke<BrowserData>("browser_tab_add", { space, at, url });
+export const browserTabDelete = (id: number) => invoke<BrowserData>("browser_tab_delete", { id });
+export const browserTabSeen = (id: number) => invoke<BrowserData>("browser_tab_seen", { id });
+export const browserTabKeep = (id: number, keep: boolean) =>
+  invoke<BrowserData>("browser_tab_keep", { id, keep });
+export const browserClose = (id: number) => invoke<void>("browser_close", { id });
+export const browserFocusMain = () => invoke<void>("browser_focus_main");
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
   listen<BrowserPage>("browser://page", (e) => cb(e.payload));
 

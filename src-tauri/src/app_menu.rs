@@ -1,23 +1,52 @@
 //! The menu bar. Tauri's default menu, except File holds New Tab (⌘T) and Close Tab (⌘W) in place
-//! of Close Window, so ⌘W closes a pane and not the whole window. A menu accelerator takes the key
-//! before any webview (terminal, editor) sees it. Each tab item sends one event to the main webview,
-//! which acts on the active workspace. Accelerators use CmdOrCtrl (⌘ on macOS, Ctrl elsewhere).
-use tauri::menu::{AboutMetadata, Menu, MenuEvent, MenuItem, PredefinedMenuItem, Submenu};
+//! of Close Window, so ⌘W closes a pane and not the whole window (`menu://tab`). View also holds
+//! the app-wide items (`menu://app`). A Browser submenu holds the page keys (`menu://browser`); its
+//! items are built disabled and `menu_browser_keys` enables them only in the Browser workspace, so
+//! the keys reach other panes. A menu accelerator takes the key before any webview sees it. Each
+//! item sends one event to the main webview. Accelerators use CmdOrCtrl (⌘ on macOS, Ctrl elsewhere).
+use tauri::menu::{
+    AboutMetadata, Menu, MenuEvent, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
+};
 use tauri::{AppHandle, Emitter, Runtime};
 
-/// The event a menu item sends to the main webview, by item id.
-fn event_for(id: &str) -> Option<&'static str> {
+/// The event a menu item sends to the main webview, and its payload, by item id.
+fn event_for(id: &str) -> Option<(&'static str, &str)> {
     match id {
-        "new-tab" => Some("menu://new-tab"),
-        "close-tab" => Some("menu://close-tab"),
-        _ => None,
+        "new-tab" => Some(("menu://new-tab", "")),
+        "close-tab" => Some(("menu://close-tab", "")),
+        "ws-1" | "ws-2" | "ws-3" | "ws-4" | "ws-5" | "ws-6" | "palette" | "go-to-file"
+        | "sidebar" | "search-notes" => Some(("menu://app", id)),
+        _ => match id.strip_prefix("browser-")? {
+            "location" | "reload" | "back" | "forward" | "space-1" | "space-2" | "space-3"
+            | "space-4" | "space-5" | "space-6" | "space-7" | "space-8" | "space-9" => {
+                Some(("menu://browser", &id["browser-".len()..]))
+            }
+            _ => None,
+        },
     }
 }
 
 pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
-    if let Some(name) = event_for(event.id.as_ref()) {
-        let _ = app.emit_to("main", name, ());
+    if let Some((name, payload)) = event_for(event.id.as_ref()) {
+        let _ = app.emit_to("main", name, payload.to_string());
     }
+}
+
+/// Enables or disables the Browser menu's items. They hold ⌘L, ⌘R, ⌘[, ⌘] and ⌃1–9, which must
+/// reach the editor and terminal outside the Browser, so they are on only while it is showing.
+#[tauri::command]
+pub fn menu_browser_keys<R: Runtime>(app: AppHandle<R>, on: bool) -> Result<(), String> {
+    let menu = app.menu().ok_or("no menu")?;
+    let sub = menu
+        .get("browser-menu")
+        .and_then(|k| k.as_submenu().cloned())
+        .ok_or("no Browser menu")?;
+    for item in sub.items().map_err(|e| e.to_string())? {
+        if let MenuItemKind::MenuItem(i) = item {
+            i.set_enabled(on).map_err(|e| e.to_string())?;
+        }
+    }
+    Ok(())
 }
 
 pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
@@ -28,6 +57,56 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         ..Default::default()
     };
     let sep = || PredefinedMenuItem::separator(app);
+    let item = |id: &str, label: &str, on: bool, key: &str| {
+        MenuItem::with_id(app, id, label, on, Some(key))
+    };
+    let workspaces = ["Browser", "Today", "Code", "Notes", "Habits", "Finance"];
+    let ws = (1..=6)
+        .map(|n| {
+            item(
+                &format!("ws-{n}"),
+                workspaces[n - 1],
+                true,
+                &format!("CmdOrCtrl+{n}"),
+            )
+        })
+        .collect::<tauri::Result<Vec<_>>>()?;
+    let view = Submenu::new(app, "View", true)?;
+    for i in &ws {
+        view.append(i)?;
+    }
+    view.append(&sep()?)?;
+    view.append(&item("palette", "Command Palette", true, "CmdOrCtrl+K")?)?;
+    view.append(&item("go-to-file", "Go to File", true, "CmdOrCtrl+P")?)?;
+    view.append(&item("sidebar", "Toggle Sidebar", true, "CmdOrCtrl+B")?)?;
+    view.append(&item(
+        "search-notes",
+        "Search Notes",
+        true,
+        "CmdOrCtrl+Shift+F",
+    )?)?;
+    #[cfg(target_os = "macos")]
+    view.append(&PredefinedMenuItem::fullscreen(app, None)?)?;
+    // Built disabled; Shell enables it while the Browser is showing (menu_browser_keys).
+    let browser = Submenu::with_id(app, "browser-menu", "Browser", true)?;
+    browser.append(&item(
+        "browser-location",
+        "Open Location",
+        false,
+        "CmdOrCtrl+L",
+    )?)?;
+    browser.append(&item("browser-reload", "Reload", false, "CmdOrCtrl+R")?)?;
+    browser.append(&item("browser-back", "Back", false, "CmdOrCtrl+[")?)?;
+    browser.append(&item("browser-forward", "Forward", false, "CmdOrCtrl+]")?)?;
+    browser.append(&sep()?)?;
+    for n in 1..=9 {
+        browser.append(&item(
+            &format!("browser-space-{n}"),
+            &format!("Space {n}"),
+            false,
+            &format!("Ctrl+{n}"),
+        )?)?;
+    }
     Menu::with_items(
         app,
         &[
@@ -73,13 +152,8 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                     &PredefinedMenuItem::select_all(app, None)?,
                 ],
             )?,
-            #[cfg(target_os = "macos")]
-            &Submenu::with_items(
-                app,
-                "View",
-                true,
-                &[&PredefinedMenuItem::fullscreen(app, None)?],
-            )?,
+            &view,
+            &browser,
             &Submenu::with_items(
                 app,
                 "Window",
@@ -105,11 +179,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn tab_items_send_their_events_and_others_send_nothing() {
-        assert_eq!(event_for("new-tab"), Some("menu://new-tab"));
-        assert_eq!(event_for("close-tab"), Some("menu://close-tab"));
+    fn items_route_to_their_events() {
+        assert_eq!(event_for("new-tab"), Some(("menu://new-tab", "")));
+        assert_eq!(event_for("close-tab"), Some(("menu://close-tab", "")));
+        assert_eq!(event_for("ws-3"), Some(("menu://app", "ws-3")));
+        assert_eq!(event_for("palette"), Some(("menu://app", "palette")));
+        assert_eq!(
+            event_for("browser-space-9"),
+            Some(("menu://browser", "space-9"))
+        );
+        assert_eq!(event_for("browser-back"), Some(("menu://browser", "back")));
         // Tray items share the app's menu events; they must not reach the main webview.
-        for id in ["open", "capture", "launch", "quit", ""] {
+        for id in ["open", "capture", "launch", "quit", "", "browser-menu"] {
             assert_eq!(event_for(id), None, "{id}");
         }
     }

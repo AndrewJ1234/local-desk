@@ -250,6 +250,17 @@ const MAIN_PERMS: &[&str] = &[
     "allow-browser-place",
     "allow-browser-go",
     "allow-browser-nav",
+    "allow-browser-close",
+    "allow-browser-focus-main",
+    "allow-browser-data",
+    "allow-browser-space-add",
+    "allow-browser-space-rename",
+    "allow-browser-space-delete",
+    "allow-browser-tab-add",
+    "allow-browser-tab-delete",
+    "allow-browser-tab-seen",
+    "allow-menu-browser-keys",
+    "allow-browser-tab-keep",
     // Git panel: read-only git in the project folder (allow-list enforced by a test below).
     "allow-git-status",
     "allow-git-log",
@@ -344,18 +355,32 @@ fn no_capability_reaches_browser_webviews() {
 /// and every event goes to the main webview by label.
 #[test]
 fn browser_module_scripts_and_events_are_fixed() {
-    let src = read("src/browser/mod.rs");
-    for (i, _) in src.match_indices(".eval(") {
-        let arg = &src[i + 6..];
+    let mut files: Vec<String> = fs::read_dir(Path::new(ROOT).join("src/browser"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".rs"))
+        .collect();
+    files.sort();
+    assert!(files.contains(&"mod.rs".to_string()) && files.contains(&"tabs.rs".to_string()));
+    for f in &files {
+        let src = read(&format!("src/browser/{f}"));
+        for (i, _) in src.match_indices(".eval(") {
+            let arg = &src[i + 6..];
+            assert!(
+                arg.starts_with("\"history.back()\")") || arg.starts_with("\"history.forward()\")"),
+                "{f}: browser eval with a non-fixed script"
+            );
+        }
         assert!(
-            arg.starts_with("\"history.back()\")") || arg.starts_with("\"history.forward()\")"),
-            "browser eval with a non-fixed script"
+            !src.contains(".emit("),
+            "{f}: browser events must use emit_to the main webview"
+        );
+        assert!(
+            !src.contains("ureq"),
+            "{f}: browser code must not use the network client"
         );
     }
-    assert!(
-        !src.contains(".emit("),
-        "browser events must use emit_to the main webview"
-    );
+    let src = read("src/browser/mod.rs");
     assert!(src.contains("EventTarget::webview(\"main\")"));
 }
 

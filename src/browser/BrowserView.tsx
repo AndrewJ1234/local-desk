@@ -1,11 +1,29 @@
 import { useEffect, useRef, useState } from "react";
-import { browserGo, browserNav, browserOpen, browserPlace, onBrowserPage, type Rect } from "../lib/api";
+import {
+  browserClose, browserFocusMain,
+  browserData,
+  browserGo,
+  browserNav,
+  browserOpen,
+  browserPlace,
+  browserSpaceAdd,
+  browserSpaceDelete,
+  browserSpaceRename,
+  browserTabAdd,
+  browserTabDelete,
+  browserTabKeep,
+  browserTabSeen,
+  onBrowserPage,
+  onMenuBrowser,
+  type Rect,
+} from "../lib/api";
+import { TabRow } from "./TabRow";
+import { SpaceBox } from "./SpaceBox";
+import { spaceMenu, tabMenu, type SpaceAct, type TabAct } from "./menus";
+import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
 import { displayAddress, sealOf } from "./address";
 import { takePendingUrl } from "./open";
 import { on } from "../lib/events";
-
-// ponytail: one tab with a fixed id; phase 2 adds the tab row, spaces and sleeping tabs.
-const TAB = 1;
 
 function rectOf(el: HTMLElement): Rect {
   const r = el.getBoundingClientRect();
@@ -51,43 +69,265 @@ function Chevron({ d, label, onClick, disabled }: { d: string; label: string; on
   );
 }
 
-/** Browser workspace (⌘1). The page is a native webview that Rust places over `.browser-page`. */
+/** Browser workspace (⌘1). Each awake tab is a native webview that Rust places over `.browser-page`. */
 export function BrowserView({ active, covered }: { active: boolean; covered: boolean }) {
   const page = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
-  const [opened, setOpened] = useState(false);
-  const [url, setUrl] = useState("");
-  const [title, setTitle] = useState("");
+  const [data, setData] = useState<BrowserData | null>(null);
+  const [visible, setVisible] = useState(-1);
+  const [fresh, setFresh] = useState<number>();
   const [text, setText] = useState("");
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [box, setBox] = useState<"new" | "rename" | null>(null);
+  const [boxError, setBoxError] = useState<string | null>(null);
+
+  // All webview work runs one step at a time, so fast clicks cannot open a view twice.
+  // `data`, `visible` and `open` are only written inside the chain; the refs hold the latest values.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const dataRef = useRef<BrowserData | null>(null);
+  const visibleRef = useRef(-1);
+  const open = useRef(new Set<number>());
+  // Mirror of `open` for the tab tiles: a tab is awake when its webview is really open.
+  const [openIds, setOpenIds] = useState<Set<number>>(new Set());
+  const run = (fn: () => Promise<unknown>) => {
+    queue.current = queue.current.then(fn).catch((e) => setError(String(e)));
+  };
+
+  const tab = data?.tabs.find((t) => t.id === visible);
+  const visibleSpace = tab?.space ?? -1;
+  const url = tab?.url ?? "";
+  const shown = active && !covered && box === null;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const activeRef = useRef(active);
+  activeRef.current = active;
+
+  // Makes `vis` the visible tab, then closes webviews that should sleep and opens the visible one.
+  const apply = async (next: BrowserData, vis: number) => {
+    const prev = visibleRef.current;
+    dataRef.current = next;
+    visibleRef.current = vis;
+    setData(next);
+    setVisible(vis);
+    const t = next.tabs.find((x) => x.id === vis);
+    if (!t) return;
+    if (prev !== vis && open.current.has(prev)) await browserPlace(prev, null);
+    const plan = syncPlan(open.current, awakeIds(next.tabs, vis), t);
+    for (const id of plan.close) {
+      await browserClose(id);
+      open.current.delete(id);
+    }
+    if (plan.open !== null) {
+      await browserOpen(plan.open, t.url, rectOf(page.current!));
+      open.current.add(plan.open);
+      if (!shownRef.current) await browserPlace(plan.open, null);
+    }
+    setOpenIds(new Set(open.current));
+  };
+
+  const switchTo = async (id: number) => {
+    setFresh(undefined);
+    if (id !== visibleRef.current) await apply(await browserTabSeen(id), id);
+  };
+  const pick = (id: number) => run(() => switchTo(id));
+
+  const addTab = (url: string) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const cur = d0.tabs.find((t) => t.id === visibleRef.current)!;
+      const at = d0.tabs.filter((t) => t.space === cur.space).findIndex((t) => t.id === cur.id) + 1;
+      const d1 = await browserTabAdd(cur.space, at, url);
+      const known = new Set(d0.tabs.map((t) => t.id));
+      const id = d1.tabs.find((t) => !known.has(t.id))!.id;
+      setFresh(id);
+      await apply(d1, id);
+    });
+
+  const closeTab = (id: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const t = d0.tabs.find((x) => x.id === id);
+      if (!t) return;
+      const mates = d0.tabs.filter((x) => x.space === t.space);
+      const i = mates.findIndex((x) => x.id === id);
+      const d1 = await browserTabDelete(id);
+      open.current.delete(id);
+      if (id !== visibleRef.current) return apply(d1, visibleRef.current);
+      const next = mates[i + 1] ?? mates[i - 1];
+      // Closing the space's only tab: the db added a new empty one, which is already the newest.
+      if (!next) return apply(d1, visibleTabId(d1, t.space));
+      return apply(await browserTabSeen(next.id), next.id);
+    });
+
+  const duplicateTab = (id: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const t = d0.tabs.find((x) => x.id === id);
+      if (!t) return;
+      const at = d0.tabs.filter((x) => x.space === t.space).findIndex((x) => x.id === id) + 1;
+      const d1 = await browserTabAdd(t.space, at, t.url);
+      const known = new Set(d0.tabs.map((x) => x.id));
+      const nid = d1.tabs.find((x) => !known.has(x.id))!.id;
+      setFresh(nid);
+      await apply(d1, nid);
+    });
+
+  const closeOthers = (id: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const t = d0.tabs.find((x) => x.id === id);
+      if (!t) return;
+      for (const o of d0.tabs.filter((x) => x.space === t.space && x.id !== id)) {
+        await browserTabDelete(o.id);
+        open.current.delete(o.id);
+      }
+      setFresh(undefined);
+      await apply(await browserTabSeen(id), id);
+    });
+
+  const onTabMenu = async (id: number) => {
+    const t = dataRef.current?.tabs.find((x) => x.id === id);
+    if (!t) return;
+    await tabMenu(t, (a: TabAct) => {
+      if (a === "keep")
+        run(async () => {
+          const cur = dataRef.current?.tabs.find((x) => x.id === id);
+          if (cur) await apply(await browserTabKeep(id, !cur.keep_awake), visibleRef.current);
+        });
+      else if (a === "duplicate") duplicateTab(id);
+      else if (a === "close") closeTab(id);
+      else closeOthers(id);
+    });
+  };
+
+  const onSpaceAct = async (a: SpaceAct) => {
+    const d = dataRef.current;
+    if (!d) return;
+    if (a.kind === "switch")
+      run(async () => {
+        const cur = dataRef.current;
+        if (cur) await switchTo(visibleTabId(cur, a.id));
+      });
+    else if (a.kind === "new" || a.kind === "rename") {
+      setBoxError(null);
+      setBox(a.kind);
+    } else {
+      const sp = d.spaces.find((s) => s.id === visibleSpace);
+      if (!sp) return;
+      const n = d.tabs.filter((t) => t.space === sp.id).length;
+      const { ask } = await import("@tauri-apps/plugin-dialog");
+      const ok = await ask(`Delete “${sp.name}”? Its ${n} ${n === 1 ? "tab is" : "tabs are"} closed. Logins stay.`, {
+        kind: "warning",
+        okLabel: "Delete",
+      });
+      if (ok) deleteSpace(sp.id);
+    }
+  };
+
+  const deleteSpace = (id: number) =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      for (const t of d0.tabs) if (t.space === id) open.current.delete(t.id);
+      const d1 = await browserSpaceDelete(id);
+      const vis = d1.tabs.some((t) => t.id === visibleRef.current)
+        ? visibleRef.current
+        : visibleTabId(d1, activeSpaceId(d1));
+      setFresh(undefined);
+      await apply(d1, vis);
+    });
+
+  // Errors go into the box, not the page note.
+  const boxDone = (name: string, color: SpaceColor) =>
+    run(async () => {
+      try {
+        if (box === "rename") {
+          await apply(await browserSpaceRename(visibleSpace, name), visibleRef.current);
+        } else {
+          const d1 = await browserSpaceAdd(name, color);
+          setFresh(undefined);
+          await apply(d1, visibleTabId(d1, activeSpaceId(d1)));
+        }
+        setBox(null);
+      } catch (e) {
+        setBoxError(String(e));
+      }
+    });
+
+  const nav = (action: "back" | "forward" | "reload") =>
+    run(async () => {
+      const id = visibleRef.current;
+      if (open.current.has(id)) await browserNav(id, action);
+    });
+
+  // Enter in the address field: an empty (never opened) tab opens its webview, others navigate.
+  const go = (input: string) =>
+    run(async () => {
+      const id = visibleRef.current;
+      if (open.current.has(id)) {
+        await browserGo(id, input);
+      } else {
+        await browserOpen(id, input, rectOf(page.current!));
+        open.current.add(id);
+        setOpenIds(new Set(open.current));
+        if (!shownRef.current) await browserPlace(id, null);
+      }
+      setError(null);
+    });
+
+  useEffect(() => {
+    run(async () => {
+      const d = await browserData();
+      await apply(d, visibleTabId(d, activeSpaceId(d)));
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     const unlisten = onBrowserPage((p) => {
-      if (p.id !== TAB) return;
-      setUrl(p.url);
-      if (p.title !== null) setTitle(p.title);
+      setData((d) =>
+        d && { ...d, tabs: d.tabs.map((t) => (t.id === p.id ? { ...t, url: p.url, title: p.title ?? t.title } : t)) });
+      dataRef.current &&= {
+        ...dataRef.current,
+        tabs: dataRef.current.tabs.map((t) => (t.id === p.id ? { ...t, url: p.url, title: p.title ?? t.title } : t)),
+      };
     });
     return () => void unlisten.then((f) => f());
   }, []);
 
   // The native view draws above the DOM: hide it whenever the page area is not on screen
-  // or an app popover covers it, and follow the page area's size otherwise.
-  const shown = active && !covered && opened;
+  // or an app popover covers it, follow the page area's size otherwise, and hide it when
+  // another tab becomes the visible one.
   useEffect(() => {
     const el = page.current;
-    if (!el || !opened) return;
-    const place = () => void browserPlace(TAB, shown ? rectOf(el) : null).catch((e) => setError(String(e)));
+    if (!el || visible < 0) return;
+    const id = visible;
+    const place = () =>
+      run(async () => {
+        if (open.current.has(id)) await browserPlace(id, shown ? rectOf(el) : null);
+      });
     place();
-    if (!shown) return;
     const observer = new ResizeObserver(place);
-    observer.observe(el);
-    window.addEventListener("resize", place);
+    if (shown) {
+      observer.observe(el);
+      window.addEventListener("resize", place);
+    }
     return () => {
       observer.disconnect();
       window.removeEventListener("resize", place);
+      run(async () => {
+        if (open.current.has(id)) await browserPlace(id, null);
+      });
     };
-  }, [shown, opened]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shown, visible]);
+
+  useEffect(() => setError(null), [visible]);
+
+  // An empty tab waits for an address: focus the field when it becomes the visible one.
+  useEffect(() => {
+    if (active && tab && tab.url === "") field.current?.focus();
+  }, [active, visible, tab?.url === ""]);
 
   // `/` focuses the address field while the focus is in the app's own controls.
   useEffect(() => {
@@ -101,43 +341,68 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     return () => window.removeEventListener("keydown", onKey);
   }, [active]);
 
-  const go = async (input: string) => {
-    try {
-      if (opened) {
-        await browserGo(TAB, input);
-      } else {
-        await browserOpen(TAB, input, rectOf(page.current!));
-        setOpened(true);
-      }
-      setError(null);
-    } catch (e) {
-      setError(String(e));
-    }
-  };
-
-  // A headline from Today waits as a pending URL; load it through the same path as the address field.
+  // Browser menu (⌘L, ⌘R, ⌘[, ⌘], ⌃1–⌃9 in the Spaces menu) and ⌘T / ⌘W: only while the Browser shows.
   useEffect(() => {
+    const unlisten = onMenuBrowser((id) => {
+      if (!activeRef.current) return;
+      if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
+      else if (id === "reload" || id === "back" || id === "forward") nav(id);
+      else if (id.startsWith("space-")) {
+        const n = Number(id.slice(6)) - 1;
+        run(async () => {
+          const d = dataRef.current;
+          if (d?.spaces[n]) await switchTo(visibleTabId(d, d.spaces[n].id));
+        });
+      }
+    });
+    const offNew = on("browser-new-tab", () => activeRef.current && dataRef.current && addTab(""));
+    const offClose = on("browser-close-tab", () => activeRef.current && closeTab(visibleRef.current));
+    return () => {
+      void unlisten.then((f) => f());
+      offNew();
+      offClose();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A headline from Today waits as a pending URL; it opens in a new tab after the visible one.
+  const loaded = data !== null;
+  useEffect(() => {
+    if (!loaded) return;
     const take = () => {
       const u = takePendingUrl();
-      if (u) void go(u);
+      if (u) addTab(u);
     };
     take();
     return on("browser-open", take);
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded]);
 
-  const nav = (action: "back" | "forward" | "reload") =>
-    void browserNav(TAB, action).catch((e) => setError(String(e)));
-
+  const live = url !== "";
+  const currentSpace = data?.spaces.find((s) => s.id === visibleSpace);
   return (
     <div className="browser">
       <div className="browser-toolbar">
         <div className="browser-nav">
-          <Chevron d="M10 3L5 8l5 5" label="Back" onClick={() => nav("back")} disabled={!opened} />
-          <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!opened} />
+          {data && currentSpace && (
+            <button
+              className={`space-btn${box ? " open" : ""}`}
+              aria-label="Spaces"
+              onClick={() => void spaceMenu(data.spaces, visibleSpace, onSpaceAct)}
+            >
+              <span className="space-dot" style={{ background: SPACE_COLORS[currentSpace.color] }} />
+              {currentSpace.name}
+              <svg width="9" height="9" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          )}
+          <Chevron d="M10 3L5 8l5 5" label="Back" onClick={() => nav("back")} disabled={!live} />
+          <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!live} />
         </div>
-        <div className="browser-address" title={title}>
+        <div className="browser-address" title={tab?.title}>
           {!editing && <Seal url={url} />}
-          {!editing && !opened && (
+          {!editing && !live && (
             <span className="browser-hint" aria-hidden="true">
               <svg width="12" height="12" viewBox="0 0 16 16">
                 <circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
@@ -163,14 +428,14 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
             onBlur={() => setEditing(false)}
             onKeyDown={(e) => {
               if (e.key === "Enter" && text.trim()) {
-                void go(text.trim());
+                go(text.trim());
                 e.currentTarget.blur();
               } else if (e.key === "Escape") {
                 e.currentTarget.blur();
               }
             }}
           />
-          {opened && (
+          {live && (
             <button className="browser-icon small" title="Reload" aria-label="Reload" onClick={() => nav("reload")}>
               <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
                 <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
@@ -180,6 +445,29 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         </div>
         <div />
       </div>
+      {data && tab && (
+        <TabRow
+          tabs={data.tabs.filter((t) => t.space === tab.space)}
+          visible={visible}
+          fresh={fresh}
+          awake={new Set([...openIds, ...data.tabs.filter((t) => t.keep_awake).map((t) => t.id)])}
+          onPick={pick}
+          onClose={closeTab}
+          onNew={() => addTab("")}
+          onMenu={(id) => void onTabMenu(id)}
+        />
+      )}
+      {box && currentSpace && (
+        <SpaceBox
+          key={`${box}-${visibleSpace}`}
+          mode={box}
+          defaultColor={(Object.keys(SPACE_COLORS) as SpaceColor[])[data!.spaces.length % 6]}
+          name={box === "rename" ? currentSpace.name : ""}
+          error={boxError}
+          onDone={boxDone}
+          onCancel={() => setBox(null)}
+        />
+      )}
       <div className="browser-page" ref={page}>
         {error && <p className="browser-note">{error}</p>}
       </div>

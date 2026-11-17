@@ -1,6 +1,9 @@
 //! Browser workspace (privacy-critical): child webviews `browser-<id>` in the main window.
 //! Pages get no IPC grants (capabilities/main.json targets the `main` webview only), no app
 //! scripts other than the fixed history calls, and no app events.
+pub mod db;
+pub mod tabs;
+
 use serde::{Deserialize, Serialize};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
@@ -76,11 +79,14 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
         })
         .on_page_load(move |_, load| {
             if load.event() == PageLoadEvent::Finished {
-                send_page(&load_app, id, load.url().to_string(), None);
+                let url = load.url().to_string();
+                tabs::save_page(&load_app, id, &url, None);
+                send_page(&load_app, id, url, None);
             }
         })
         .on_document_title_changed(move |w, title| {
             let url = w.url().map(|u| u.to_string()).unwrap_or_default();
+            tabs::save_page(&title_app, id, &url, Some(&title));
             send_page(&title_app, id, url, Some(title));
         });
     window
@@ -123,6 +129,21 @@ pub fn browser_nav(app: AppHandle, id: u32, action: Nav) -> Result<(), String> {
         Nav::Reload => w.reload(),
     }
     .map_err(|e| e.to_string())
+}
+
+/// Puts a tab to sleep: closes its page; the tab row stays. No page open is fine.
+#[tauri::command]
+pub fn browser_close(app: AppHandle, id: u32) -> Result<(), String> {
+    tabs::close_webview(&app, id)
+}
+
+/// Moves keyboard focus from a page back to the main webview (⌘L then focuses the address field).
+#[tauri::command]
+pub fn browser_focus_main(app: AppHandle) -> Result<(), String> {
+    app.get_webview("main")
+        .ok_or("no main webview")?
+        .set_focus()
+        .map_err(|e| e.to_string())
 }
 
 /// The webview label for tab `id`. Ids cross IPC as `u32`, so a label is always `browser-<n>`.

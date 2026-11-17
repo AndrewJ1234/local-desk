@@ -87,6 +87,14 @@ pub fn run() {
             app.manage(money::MoneyState {
                 db: std::sync::Mutex::new(money_db),
             });
+            let browser_db =
+                browser::db::BrowserDb::open(&paths::data_dir().join("browser.sqlite"));
+            if let Err(e) = &browser_db {
+                eprintln!("browser tabs unavailable: {e}");
+            }
+            app.manage(browser::tabs::BrowserState {
+                db: std::sync::Mutex::new(browser_db),
+            });
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -167,6 +175,17 @@ pub fn run() {
             browser::browser_place,
             browser::browser_go,
             browser::browser_nav,
+            browser::browser_close,
+            browser::browser_focus_main,
+            browser::tabs::browser_data,
+            browser::tabs::browser_space_add,
+            browser::tabs::browser_space_rename,
+            browser::tabs::browser_space_delete,
+            browser::tabs::browser_tab_add,
+            browser::tabs::browser_tab_delete,
+            browser::tabs::browser_tab_seen,
+            browser::tabs::browser_tab_keep,
+            app_menu::menu_browser_keys,
             git::git_status,
             git::git_log,
             git::git_ignored,

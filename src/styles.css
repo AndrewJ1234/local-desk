@@ -1217,7 +1217,7 @@ body.resizing {
    Browser workspace (step 6). The page itself is a native webview that Rust
    places over .browser-page, so nothing in the DOM may draw over that area.
    ========================================================================== */
-.browser { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.browser { position: relative; flex: 1; min-width: 0; display: flex; flex-direction: column; }
 /* Same grey as the title bar above, so the two read as one window top. */
 .browser-toolbar {
   flex: 0 0 44px;
@@ -1227,9 +1227,58 @@ body.resizing {
   gap: 12px;
   padding: 0 12px;
   background: var(--chrome);
-  box-shadow: inset 0 -1px 0 var(--border);
 }
-.browser-nav { display: flex; gap: 4px; }
+.browser-nav { display: flex; align-items: center; gap: 4px; }
+.space-btn {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  margin-left: 2px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: 500 12.5px var(--font-ui);
+  white-space: nowrap;
+  transition: background 0.15s var(--ease);
+}
+.space-btn svg { color: var(--faint); }
+.space-btn:hover, .space-btn.open { background: var(--hover); }
+.space-btn:active { transform: scale(0.95); }
+.space-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.space-box {
+  position: absolute;
+  top: 40px;
+  left: 12px;
+  z-index: 20;
+  width: 220px;
+  padding: 8px;
+  border-radius: 9px;
+  background: var(--popover);
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.16), 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.space-box input {
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  outline: 0;
+  background: rgba(0, 0, 0, 0.25);
+  color: var(--text);
+  font: 13px var(--font-ui);
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.space-colors { display: flex; gap: 8px; margin: 10px 0 2px 2px; }
+.space-colors button { width: 16px; height: 16px; padding: 0; border: 0; border-radius: 50%; }
+.space-colors button:active { transform: scale(0.95); }
+.space-colors button.on { box-shadow: 0 0 0 2px var(--popover), 0 0 0 3.5px var(--muted); }
+.space-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 10px; }
+.space-actions button { height: 24px; padding: 0 10px; border: 0; border-radius: 6px; background: var(--pressed); color: var(--text); font: 12px var(--font-ui); }
+.space-actions button:active { transform: scale(0.95); }
+.space-error { margin: 8px 2px 0; color: var(--danger-text); font-size: 12px; }
 /* Plain glyphs: a fill shows only under the pointer, never as a resting tile. */
 .browser-icon,
 .browser-icon:disabled,
@@ -1293,6 +1342,72 @@ body.resizing {
 .browser-seal.insecure { color: var(--caution); }
 .browser-page { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--bg); }
 .browser-note { margin: 0; max-width: 420px; color: var(--faint); font-size: var(--fs-body); text-align: center; }
+
+/* Browser tab row (sits under the toolbar; the toolbar's bottom line moves here when mounted) */
+.browser-tabs {
+  flex: 0 0 29px;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 8px 3px;
+  background: var(--chrome);
+  box-shadow: inset 0 -1px 0 var(--border);
+  overflow: hidden;
+}
+.browser-tab {
+  flex: 0 1 200px;
+  min-width: 26px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 7px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background 150ms var(--ease);
+}
+.browser-tab.fresh { animation: browser-tab-in 220ms var(--ease); }
+@keyframes browser-tab-in { from { flex-basis: 0; opacity: 0; } }
+.browser-tab:hover { background: var(--hover); }
+.browser-tab.on { background: var(--pressed); color: var(--text); }
+.browser-tile {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 3.5px;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #1e1e20;
+  background: var(--muted);
+}
+.browser-tab.asleep .browser-tile { background: transparent; box-shadow: inset 0 0 0 1px var(--faint); color: var(--faint); }
+.browser-tab.asleep .browser-tab-label { color: var(--faint); }
+.browser-tile.kept { background: #ffd60a; color: #1e1e20; }
+.browser-tab-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.browser-tab-x,
+.browser-tab-plus {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+}
+.browser-tab-x { flex: none; width: 16px; height: 16px; border-radius: 4px; opacity: 0; }
+.browser-tab:hover .browser-tab-x,
+.browser-tab.on .browser-tab-x { opacity: 1; }
+.browser-tab-x:hover { background: var(--pressed); color: var(--text); }
+.browser-tab-plus { flex: none; width: 26px; border-radius: 6px; }
+.browser-tab-plus:hover { background: var(--hover); color: var(--text); }
+.browser-tab-x:active,
+.browser-tab-plus:active { transform: scale(0.95); }
+.browser-tab.narrow { justify-content: center; padding: 0; gap: 0; }
+.browser-tab.narrow .browser-tab-label,
+.browser-tab.narrow .browser-tab-x { display: none; }
 
 /* Git panel */
 .sidebar-header > .git-branch { color: var(--muted); font-weight: 400; font-size: var(--fs-meta); }
