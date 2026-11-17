@@ -16,6 +16,7 @@ interface Props {
 export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, onMenu }: Props) {
   const row = useRef<HTMLDivElement>(null);
 
+  const ids = tabs.map((t) => t.id).join(",");
   // Toggle `narrow` straight on the elements: no state, no re-render per resize.
   useEffect(() => {
     const el = row.current;
@@ -27,7 +28,7 @@ export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, on
     ro.observe(el);
     mark();
     return () => ro.disconnect();
-  }, [tabs]);
+  }, [ids]);
 
   return (
     <div className="browser-tabs" ref={row}>
