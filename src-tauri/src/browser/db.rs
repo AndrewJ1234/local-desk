@@ -167,6 +167,14 @@ impl BrowserDb {
     /// Inserts a tab at index `at` (clamped to the end); returns its id.
     pub fn add_tab(&self, space: u32, at: usize, url: &str, now_ms: i64) -> R<u32> {
         let tx = self.conn.unchecked_transaction().map_err(err)?;
+        let exists: i64 = tx
+            .query_row("SELECT COUNT(*) FROM spaces WHERE id = ?1", [space], |r| {
+                r.get(0)
+            })
+            .map_err(err)?;
+        if exists == 0 {
+            return Err("That space no longer exists.".into());
+        }
         let n: i64 = tx
             .query_row("SELECT COUNT(*) FROM tabs WHERE space = ?1", [space], |r| {
                 r.get(0)
@@ -313,6 +321,17 @@ mod tests {
         db.add_tab(s, 2, "b", 2).unwrap();
         db.add_tab(s, 1, "x", 3).unwrap();
         assert_eq!(urls(&db, s), ["", "x", "a", "b"]);
+    }
+
+    #[test]
+    fn add_tab_to_a_missing_space_is_refused() {
+        let (_d, db) = db();
+        let before = db.data().unwrap();
+        assert_eq!(
+            db.add_tab(999, 0, "a", 1),
+            Err("That space no longer exists.".to_string())
+        );
+        assert_eq!(db.data().unwrap(), before);
     }
 
     #[test]
