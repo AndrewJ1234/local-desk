@@ -192,3 +192,54 @@ It has a schema version and migration tests, in the same pattern as `money.sqlit
 - All spaces share logins.
 - Workspaces switch with ⌘1–⌘6 only; ⌃ is for spaces.
 - Phases 1–4 are separate PRs. If phase 1 fails, the fallback is a separate browser window, after the owner's OK.
+
+## 7. Phase 2 addendum (2026-11-16)
+
+**Approved prototype:** `.superpowers/brainstorm/18469-1794879150/content/browser-phase2-v2.html`.
+
+Phase 2 builds §4 item 2: tabs, spaces, sleeping tabs and Keep Awake, `browser.sqlite`, and the menu shortcuts. This section records what changed after phase 1 merged, and the owner's decisions from the prototype. If this section and §1–§6 do not agree, this section is correct.
+
+### 7.1 What is already done
+- **Edit menu:** done in PR #12 (`src-tauri/src/app_menu.rs`).
+- **⌘T and ⌘W:** these are already File menu items. They send `menu://new-tab` and `menu://close-tab`, and `tabAction()` (`src/shell/tabKeys.ts`) routes them by workspace. Phase 2 adds the Browser to `tabAction()`. Today it returns `null` for the Browser.
+- **One page view:** `BrowserView.tsx` has one tab with the fixed id `1`. Phase 2 replaces this with the tab row.
+
+### 7.2 Owner decisions (2026-11-16)
+- **Keep Awake mark:** the tab's letter tile changes to a **yellow tile (`#ffd60a`) with a dark moon**. It shows in place of the letter, and it stays when the tab is narrow. This replaces the "small moon" in §2.10.
+- **Sleeping tab:** a hollow letter tile (1 px outline, no fill) and a faint title. Sleeping happens automatically. The owner does not have to pin or mark tabs.
+- **The owner keeps many tabs open** and does not pin tabs. Because of this, sleeping must work without help from the owner.
+
+### 7.3 Calls the assistant made (owner to check)
+1. **The 4 recent awake tabs are counted across all spaces.** Memory is shared by all spaces, so one limit is used for the whole browser.
+2. **Today headlines open in a new tab** of the current space. Today they replace the page in the one tab. Phase 4 does the same for ⌘-click on a note link (§2.17).
+3. **The tab right-click menu and the space menu are native macOS menus** (Tauri `Menu::popup`). Native menus draw above the page view, so the page does not have to hide while they are open.
+   - New Space and Rename open a small box below the toolbar. The page hides while this box is open (the existing `covered` rule).
+   - Delete Space asks with a native dialog (`tauri-plugin-dialog`, already installed).
+4. **The phase 2 tab menu** has Keep Awake / Let It Sleep, Duplicate Tab, Close Tab and Close Other Tabs. "Save to Folder…" and Undo come in phase 3, with the Save box.
+5. **The new-tab page is empty** in phase 2: the address field gets the focus. Folder cards come in phase 3.
+6. **Delete Space removes its tabs.** It removes its folders too, from phase 3 on.
+
+### 7.4 Menu shortcuts
+These keys are menu items in phase 2, so they work while a web page has focus. Today ⌘1–⌘6, ⌘K, ⌘P, ⌘B and ⌘⇧F are a `keydown` listener in `Shell.tsx`, and they do nothing when a page has focus.
+- **App-wide (always on):** ⌘1–⌘6, ⌘K, ⌘P, ⌘B, ⌘⇧F. The `keydown` listener for these keys is removed, so each key has one owner.
+- **Browser only:** ⌘L, ⌘R, ⌘[, ⌘] and ⌃1–⌃9. Rust enables these items when the Browser workspace becomes active and disables them when it stops being active. Because of this, ⌘[ still indents in the editor, and ⌃ keys still go to the terminal.
+- ⌘S comes in phase 3.
+- Each item sends one event to the main webview, the same as `menu://new-tab`. The pure event map in `app_menu.rs` gets a test for each new item.
+
+### 7.5 Storage and sleeping
+- `browser.sqlite` holds `spaces` and `tabs` in phase 2, with the columns in §3. `folders`, `pages` and `adblock_off` come in their phases, each with a migration.
+- `browser/db.rs` is the only writer. The UI calls commands; it does not keep its own saved copy.
+- The `tabs.id` is the number in the webview label `browser-<id>`.
+- **Sleep** closes the tab's webview (`browser_close`). The row in `tabs` stays.
+- **At start**, only the visible tab of the active space opens a webview.
+- The builder chooses how often `seen_ms` is written. It must be written at least when a tab becomes visible.
+
+### 7.6 Tests for phase 2
+- `db.rs`: schema version and migration test, the same pattern as `money.sqlite`. Delete Space removes its tabs.
+- The awake rule as a pure function: the visible tab, plus the 4 most recent, plus Keep Awake tabs.
+- The menu event map, and the list of Browser-only items.
+- The privacy test checks that no `ureq` is in the browser module. The test that private tabs are never stored comes in phase 4, with private tabs.
+
+### 7.7 Open (watch in daily use)
+- **Many tabs:** the owner keeps many tabs open. At about 25 tabs in a space, each tab shows only its letter, and letters repeat. Phase 2 keeps the §2.3 rule. If this is a problem in daily use, the palette tab search (phase 4) or a change to the tab row is the next step.
+- **Phase 1 hand check:** the owner has not yet reported whether the page view stays in place on resize, workspace switch and palette open. Phase 2 starts more page views, so this check must be done before the phase 2 hand check.
