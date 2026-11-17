@@ -1294,6 +1294,73 @@ body.resizing {
 .browser-page { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--bg); }
 .browser-note { margin: 0; max-width: 420px; color: var(--faint); font-size: var(--fs-body); text-align: center; }
 
+/* Browser tab row (sits under the toolbar; the toolbar's bottom line moves here when mounted) */
+.browser-tabs {
+  flex: 0 0 29px;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  padding: 0 8px 3px;
+  background: var(--chrome);
+  box-shadow: inset 0 -1px 0 var(--border);
+  overflow: hidden;
+}
+.browser-tab {
+  flex: 0 1 200px;
+  min-width: 26px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 7px;
+  border-radius: 6px;
+  color: var(--muted);
+  font-size: 11.5px;
+  white-space: nowrap;
+  overflow: hidden;
+  transition: background 150ms var(--ease);
+  animation: browser-tab-in 220ms var(--ease);
+}
+@keyframes browser-tab-in { from { flex-basis: 0; opacity: 0; } }
+.browser-tab:hover { background: var(--hover); }
+.browser-tab.on { background: var(--pressed); color: var(--text); }
+.browser-tab:active { transform: scale(0.95); }
+.browser-tile {
+  width: 14px;
+  height: 14px;
+  flex: none;
+  border-radius: 3.5px;
+  display: grid;
+  place-items: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: #1e1e20;
+  background: var(--muted);
+}
+.browser-tab.asleep .browser-tile { background: transparent; box-shadow: inset 0 0 0 1px var(--faint); color: var(--faint); }
+.browser-tab.asleep .browser-tab-label { color: var(--faint); }
+.browser-tile.kept { background: #ffd60a; color: #1e1e20; }
+.browser-tab-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.browser-tab-x,
+.browser-tab-plus {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+}
+.browser-tab-x { flex: none; width: 16px; height: 16px; border-radius: 4px; opacity: 0; }
+.browser-tab:hover .browser-tab-x,
+.browser-tab.on .browser-tab-x { opacity: 1; }
+.browser-tab-x:hover { background: var(--pressed); color: var(--text); }
+.browser-tab-plus { flex: none; width: 26px; border-radius: 6px; }
+.browser-tab-plus:hover { background: var(--hover); color: var(--text); }
+.browser-tab-x:active,
+.browser-tab-plus:active { transform: scale(0.95); }
+.browser-tab.narrow { justify-content: center; padding: 0; gap: 0; }
+.browser-tab.narrow .browser-tab-label,
+.browser-tab.narrow .browser-tab-x { display: none; }
+
 /* Git panel */
 .sidebar-header > .git-branch { color: var(--muted); font-weight: 400; font-size: var(--fs-meta); }
 .git-note { color: var(--faint); font-size: var(--fs-meta); }
