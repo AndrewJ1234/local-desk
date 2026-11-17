@@ -1497,8 +1497,10 @@ h2 .segmented button { padding: 1px 8px; font-size: 11.5px; font-weight: 500; }
   font-weight: 500;
 }
 .browser-toast button:active { transform: scale(0.95); }
-.browser-toolbar .browser-save { width: auto; justify-self: end; gap: 5px; padding: 0 8px; font: 500 12.5px var(--font-ui); }
-.browser-save:active:not(:disabled) { transform: scale(0.95); }
+.browser-toolbar .browser-save,
+.browser-toolbar .browser-folders { width: auto; justify-self: end; gap: 5px; padding: 0 8px; font: 500 12.5px var(--font-ui); }
+.browser-save:active:not(:disabled),
+.browser-folders:active:not(:disabled) { transform: scale(0.95); }
 .save-box {
   position: absolute;
   top: 40px;

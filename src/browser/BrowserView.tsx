@@ -244,6 +244,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           const cur = dataRef.current?.tabs.find((x) => x.id === id);
           if (cur) await apply(await browserTabKeep(id, !cur.keep_awake), visibleRef.current);
         });
+      else if (a === "save")
+        run(async () => {
+          await switchTo(id);
+          setBox(null);
+          setSaving(true);
+        });
       else if (a === "duplicate") duplicateTab(id);
       else if (a === "close") closeTab(id);
       else closeOthers(id);
@@ -315,6 +321,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const doSave = (to: { folder: number } | { name: string }, thought: string) =>
     new Promise<string | null>((resolve) =>
       run(async () => {
+       try {
         const d0 = dataRef.current!;
         const id = visibleRef.current;
         const t = d0.tabs.find((x) => x.id === id);
@@ -346,6 +353,10 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         const next = mates[i + 1] ?? mates[i - 1];
         if (!next) return apply(d1, visibleTabId(d1, t.space));
         return apply(await browserTabSeen(next.id), next.id);
+       } catch (e) {
+        resolve(String(e)); // a no-op when already resolved: the box never stays busy
+        throw e;
+       }
       }),
     );
 
@@ -633,7 +644,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
             Save
           </button>
           <button
-            className="browser-icon browser-save"
+            className="browser-icon browser-folders"
             title="Folders"
             onClick={() => data && void foldersMenu(spaceFolders(data, visibleSpace), data.pages, onFolderAct)}
           >

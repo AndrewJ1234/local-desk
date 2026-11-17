@@ -2,7 +2,7 @@ import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tau
 import type { Folder, Page, Space, Tab } from "./tabs";
 
 export type SpaceAct = { kind: "switch"; id: number } | { kind: "new" } | { kind: "rename" } | { kind: "delete" };
-export type TabAct = "keep" | "duplicate" | "close" | "close-others";
+export type TabAct = "save" | "keep" | "duplicate" | "close" | "close-others";
 
 // The accelerator text is display only: a popup menu registers no key; the real keys are the Browser menu's.
 export async function spaceMenu(spaces: Space[], current: number, act: (a: SpaceAct) => void) {
@@ -31,6 +31,8 @@ export async function spaceMenu(spaces: Space[], current: number, act: (a: Space
 
 export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
   const items = [
+    await MenuItem.new({ text: "Save to Folder…", enabled: tab.url !== "", action: () => act("save") }),
+    await PredefinedMenuItem.new({ item: "Separator" }),
     await MenuItem.new({ text: tab.keep_awake ? "Let It Sleep" : "Keep Awake", action: () => act("keep") }),
     await MenuItem.new({ text: "Duplicate Tab", action: () => act("duplicate") }),
     await PredefinedMenuItem.new({ item: "Separator" }),
