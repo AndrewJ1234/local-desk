@@ -7,6 +7,8 @@ describe("isSearch", () => {
     for (const u of [
       "https://www.google.com/search?q=x",
       "https://google.co.uk/search?q=x",
+      "https://www.google.co.uk/search?q=x",
+      "https://google.com.au/search?q=x",
       "https://duckduckgo.com/?q=x",
       "https://www.bing.com/search?q=x",
     ]) expect(isSearch(u)).toBe(true);
@@ -16,6 +18,7 @@ describe("isSearch", () => {
       "https://google.com/maps",
       "https://duckduckgo.com/about",
       "https://notgoogle.com/search?q=x",
+      "https://google.evil.com/search?q=x",
       "not a url",
     ]) expect(isSearch(u)).toBe(false);
   });
@@ -50,5 +53,9 @@ describe("throwawayIds", () => {
       t(5, "https://a.com/p", OLD, { space: 2 }),
     ];
     expect(throwawayIds(tabs, 1, NOW)).toEqual([]);
+  });
+  it("never empties a space", () => {
+    expect(throwawayIds([t(1, "", OLD)], 99, NOW)).toEqual([]);
+    expect(throwawayIds([t(1, "", OLD), t(2, "about:blank", OLD + 5)], 99, NOW)).toEqual([1]);
   });
 });
