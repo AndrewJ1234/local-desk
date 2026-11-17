@@ -122,12 +122,36 @@ pub fn browser_tab_keep(
     })
 }
 
-/// Saves a page's address and title for its tab. Errors are ignored: the page must keep working.
+/// Only web addresses are kept as a tab's address: about:blank, data: and blob: pages would wake as blanks.
+fn storable(url: &str) -> bool {
+    url.starts_with("http://") || url.starts_with("https://")
+}
+
+/// Saves a page's address (web addresses only) and title for its tab. Errors are ignored: the page must keep working.
 pub fn save_page(app: &AppHandle, id: u32, url: &str, title: Option<&str>) {
     let st = app.state::<BrowserState>();
     if let Ok(guard) = st.db.lock()
         && let Ok(db) = &*guard
     {
-        let _ = db.set_page(id, url, title);
+        let _ = db.set_page(id, storable(url).then_some(url), title);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::storable;
+
+    #[test]
+    fn only_web_addresses_are_stored() {
+        assert!(storable("https://a.com/x"));
+        assert!(storable("http://a.com"));
+        for u in [
+            "about:blank",
+            "data:text/html,hi",
+            "blob:https://a.com/1",
+            "",
+        ] {
+            assert!(!storable(u), "{u}");
+        }
     }
 }

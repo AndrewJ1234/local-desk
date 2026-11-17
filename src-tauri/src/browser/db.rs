@@ -250,11 +250,11 @@ impl BrowserDb {
         Ok(())
     }
 
-    /// Saves the page's address and, when given, its title. A missing tab is ignored.
-    pub fn set_page(&self, id: u32, url: &str, title: Option<&str>) -> R<()> {
+    /// Saves the page's address and title, each only when given. A missing tab is ignored.
+    pub fn set_page(&self, id: u32, url: Option<&str>, title: Option<&str>) -> R<()> {
         self.conn
             .execute(
-                "UPDATE tabs SET url = ?1, title = COALESCE(?2, title) WHERE id = ?3",
+                "UPDATE tabs SET url = COALESCE(?1, url), title = COALESCE(?2, title) WHERE id = ?3",
                 params![url, title, id],
             )
             .map_err(err)?;
@@ -419,7 +419,7 @@ mod tests {
     fn set_page_on_a_missing_tab_is_ignored() {
         let (_d, db) = db();
         let before = db.data().unwrap();
-        db.set_page(999, "u", Some("t")).unwrap();
+        db.set_page(999, Some("u"), Some("t")).unwrap();
         assert_eq!(db.data().unwrap(), before);
     }
 
@@ -427,8 +427,8 @@ mod tests {
     fn set_page_without_title_keeps_the_title() {
         let (_d, db) = db();
         let id = db.data().unwrap().tabs[0].id;
-        db.set_page(id, "https://a.com", Some("A")).unwrap();
-        db.set_page(id, "https://b.com", None).unwrap();
+        db.set_page(id, Some("https://a.com"), Some("A")).unwrap();
+        db.set_page(id, Some("https://b.com"), None).unwrap();
         let t = db.data().unwrap().tabs.remove(0);
         assert_eq!((t.url.as_str(), t.title.as_str()), ("https://b.com", "A"));
     }
