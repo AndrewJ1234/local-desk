@@ -118,6 +118,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Makes `vis` the visible tab, then closes webviews that should sleep and opens the visible one.
   const apply = async (next: BrowserData, vis: number) => {
     const prev = visibleRef.current;
+    // The tab being left counts as seen now; then `vis` is seen last, so it stays the newest.
+    if (prev !== vis && next.tabs.some((x) => x.id === prev) && next.tabs.some((x) => x.id === vis)) {
+      await browserTabSeen(prev);
+      next = await browserTabSeen(vis);
+    }
     dataRef.current = next;
     visibleRef.current = vis;
     setData(next);
@@ -168,16 +173,19 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     run(async () => {
       let d = dataRef.current!;
       let last: number | undefined;
+      let count = 0;
       for (const c of [...closed].sort((a, b) => a.at - b.at)) {
         if (!d.spaces.some((s) => s.id === c.space)) continue;
         const known = new Set(d.tabs.map((t) => t.id));
         d = await browserTabAdd(c.space, c.at, c.url);
         last = d.tabs.find((t) => !known.has(t.id))!.id;
+        count++;
       }
       if (last === undefined) return;
       dataRef.current = d;
       setData(d);
-      await switchTo(last);
+      // One restored tab shows; several leave the current tab in place.
+      if (count === 1) await switchTo(last);
     });
 
   const closeTab = (id: number) =>
