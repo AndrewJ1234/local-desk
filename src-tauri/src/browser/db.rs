@@ -133,11 +133,13 @@ impl BrowserDb {
         let version: i64 = conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(err)?;
-        if version < 1 {
-            conn.execute_batch(SCHEMA).map_err(err)?;
-        }
-        if version < 2 {
-            conn.execute_batch(SCHEMA_V2).map_err(err)?;
+        // One transaction per version (user_version is transactional): a failed upgrade leaves the file as it was.
+        for (to, sql) in [(1, SCHEMA), (2, SCHEMA_V2)] {
+            if version < to {
+                let tx = conn.unchecked_transaction().map_err(err)?;
+                tx.execute_batch(sql).map_err(err)?;
+                tx.commit().map_err(err)?;
+            }
         }
         Ok(BrowserDb { conn })
     }
@@ -662,6 +664,30 @@ mod tests {
         assert_eq!(data.tabs.len(), 1);
         assert_eq!(data.tabs[0].url, "https://a.com");
         assert!(data.folders.is_empty() && data.pages.is_empty());
+    }
+
+    #[test]
+    fn upgrade_batches_are_atomic() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("browser.sqlite");
+        let c = rusqlite::Connection::open(&p).unwrap();
+        c.execute_batch(SCHEMA).unwrap();
+        // A stray `pages` table makes the second statement of the v2 batch fail.
+        c.execute_batch("CREATE TABLE pages(x)").unwrap();
+        drop(c);
+        assert!(BrowserDb::open(&p).is_err());
+        let c = rusqlite::Connection::open(&p).unwrap();
+        let v: i64 = c
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        let folders: i64 = c
+            .query_row(
+                "SELECT COUNT(*) FROM sqlite_master WHERE name = 'folders'",
+                [],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!((v, folders), (1, 0));
     }
 
     #[test]
