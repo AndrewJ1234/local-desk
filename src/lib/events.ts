@@ -6,7 +6,9 @@ export type AppEvent =
   | "habits-changed" // habits or screen-time data changed outside the Habits view
   | "habit-new" // open the new-habit sheet
   | "money-log" // open Finance → Spending with the field focused
-  | "browser-open"; // a pending URL waits in browser/open.ts
+  | "browser-open" // a pending URL waits in browser/open.ts
+  | "browser-new-tab" // ⌘T in the Browser
+  | "browser-close-tab"; // ⌘W in the Browser
 
 const name = (e: AppEvent) => `big-app://${e}`;
 

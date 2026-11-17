@@ -21,6 +21,7 @@ import {
 } from "./layoutStore";
 import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
+import { emit } from "../lib/events";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
@@ -272,6 +273,12 @@ export function Shell() {
           break;
         case "new-blank-tab":
           openPane("notes", { kind: "newtab" });
+          break;
+        case "browser-new-tab":
+          emit("browser-new-tab");
+          break;
+        case "browser-close-tab":
+          emit("browser-close-tab");
           break;
         case "close-active": {
           const p = workspaceApi(ws)?.activePanel;

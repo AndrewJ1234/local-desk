@@ -12,6 +12,11 @@ describe("tabAction", () => {
     expect(tabAction("notes", "close-tab")).toBe("close-active");
   });
 
+  it("⌘T and ⌘W open and close a Browser tab", () => {
+    expect(tabAction("browser", "new-tab")).toBe("browser-new-tab");
+    expect(tabAction("browser", "close-tab")).toBe("browser-close-tab");
+  });
+
   it("does nothing in workspaces without tabs", () => {
     for (const ws of ["today", "habits", "finance"] as const) {
       expect(tabAction(ws, "new-tab")).toBeNull();
