@@ -4,18 +4,10 @@ import * as api from "../lib/api";
 import { on } from "../lib/events";
 import { pushLines } from "../git/pushLines";
 import { layout, stripPrefix, type Seg } from "../git/lanes";
+import { age } from "../today/cards";
 
 const LOG_LIMIT = 200;
 const X = [7, 19];
-
-/** Short age: "now", "25m", "3h", "2d". */
-export function age(unixSec: number, nowMs: number): string {
-  const s = Math.max(0, Math.floor(nowMs / 1000 - unixSec));
-  if (s < 60) return "now";
-  if (s < 3600) return `${Math.floor(s / 60)}m`;
-  if (s < 86400) return `${Math.floor(s / 3600)}h`;
-  return `${Math.floor(s / 86400)}d`;
-}
 
 const SEG_PATH: Record<Seg, string> = {
   up0: "M7 0V13",
