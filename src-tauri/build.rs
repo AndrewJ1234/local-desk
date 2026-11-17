@@ -66,6 +66,7 @@ const COMMANDS: &[&str] = &[
     "browser_go",
     "browser_nav",
     "browser_close",
+    "browser_focus_main",
     "browser_data",
     "browser_space_add",
     "browser_space_rename",

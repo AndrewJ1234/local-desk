@@ -137,6 +137,15 @@ pub fn browser_close(app: AppHandle, id: u32) -> Result<(), String> {
     tabs::close_webview(&app, id)
 }
 
+/// Moves keyboard focus from a page back to the main webview (⌘L then focuses the address field).
+#[tauri::command]
+pub fn browser_focus_main(app: AppHandle) -> Result<(), String> {
+    app.get_webview("main")
+        .ok_or("no main webview")?
+        .set_focus()
+        .map_err(|e| e.to_string())
+}
+
 /// The webview label for tab `id`. Ids cross IPC as `u32`, so a label is always `browser-<n>`.
 pub fn label(id: u32) -> String {
     format!("browser-{id}")
