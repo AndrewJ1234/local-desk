@@ -80,6 +80,7 @@
     "allow-browser-tab-add",
     "allow-browser-tab-delete",
     "allow-browser-tab-seen",
+    "allow-menu-browser-keys",
     "allow-browser-tab-keep",
     "allow-git-status",
     "allow-git-log",

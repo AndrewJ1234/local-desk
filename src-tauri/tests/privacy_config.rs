@@ -258,6 +258,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-browser-tab-add",
     "allow-browser-tab-delete",
     "allow-browser-tab-seen",
+    "allow-menu-browser-keys",
     "allow-browser-tab-keep",
     // Git panel: read-only git in the project folder (allow-list enforced by a test below).
     "allow-git-status",
