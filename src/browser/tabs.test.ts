@@ -43,6 +43,8 @@ describe("activeSpaceId / visibleTabId", () => {
   const d: BrowserData = {
     spaces: [{ id: 1, name: "A", color: "blue" }, { id: 2, name: "B", color: "red" }],
     tabs: [tab(1, 10), tab(2, 50, { space: 2 }), tab(3, 30, { space: 2 })],
+    folders: [],
+    pages: [],
   };
   it("pick the largest seen_ms", () => {
     expect(activeSpaceId(d)).toBe(2);
