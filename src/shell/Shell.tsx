@@ -192,7 +192,7 @@ export function Shell() {
   // Screen time counts time in big-app per workspace (e.g. "big-app · Code").
   useEffect(() => {
     void screenWorkspace(WORKSPACES.find((w) => w.id === active)?.label ?? active);
-    void menuBrowserKeys(active === "browser");
+    void menuBrowserKeys(active === "browser").catch((e) => console.error("menu_browser_keys", e));
   }, [active]);
 
   const setSidebarOpen = (ws: WorkspaceId, open: (prev: boolean) => boolean) => {
