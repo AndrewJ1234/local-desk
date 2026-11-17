@@ -83,6 +83,10 @@
     "allow-browser-tab-seen",
     "allow-menu-browser-keys",
     "allow-browser-tab-keep",
+    "allow-browser-save",
+    "allow-browser-page-delete",
+    "allow-browser-folder-rename",
+    "allow-browser-folder-delete",
     "allow-git-status",
     "allow-git-log",
     "allow-git-ignored"
