@@ -1,6 +1,6 @@
-//! browser.sqlite: spaces and tabs (step 6 phase 2). Privacy-critical: only this module opens or
+//! browser.sqlite: spaces, tabs, folders and saved pages (step 6 phases 2-3). Privacy-critical: only this module opens or
 //! writes the file. Nothing here touches the network.
-use rusqlite::{OptionalExtension, params};
+use rusqlite::{OptionalExtension, Transaction, params};
 use serde::Serialize;
 use std::path::Path;
 
@@ -24,9 +24,35 @@ pub struct Tab {
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Folder {
+    pub id: u32,
+    pub space: u32,
+    pub name: String,
+    pub used_ms: i64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Page {
+    pub id: u32,
+    pub folder: u32,
+    pub title: String,
+    pub url: String,
+    pub thought: String,
+    pub added_ms: i64,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct BrowserData {
     pub spaces: Vec<Space>,
     pub tabs: Vec<Tab>,
+    pub folders: Vec<Folder>,
+    pub pages: Vec<Page>,
+}
+
+/// Where a saved page goes: an existing folder, or a folder found or made by name.
+pub enum SaveTo {
+    Folder(u32),
+    New(String),
 }
 
 pub struct BrowserDb {
@@ -49,13 +75,56 @@ INSERT INTO tabs(space, seen_ms, ord) VALUES (1, 0, 0);
 PRAGMA user_version = 1;
 ";
 
-fn check_name(name: &str) -> R<&str> {
+const SCHEMA_V2: &str = "
+CREATE TABLE folders(id INTEGER PRIMARY KEY AUTOINCREMENT, space INTEGER NOT NULL, name TEXT NOT NULL,
+  ord INTEGER NOT NULL, used_ms INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE pages(id INTEGER PRIMARY KEY AUTOINCREMENT, folder INTEGER NOT NULL, title TEXT NOT NULL,
+  url TEXT NOT NULL, thought TEXT NOT NULL DEFAULT '', added_ms INTEGER NOT NULL);
+CREATE INDEX pages_folder ON pages(folder, added_ms);
+PRAGMA user_version = 2;
+";
+
+/// `what` is "space" or "folder"; the messages name it.
+fn check_name<'a>(name: &'a str, what: &str) -> R<&'a str> {
     let n = name.trim();
     match n.chars().count() {
-        0 => Err("A space needs a name.".into()),
+        0 => Err(format!("A {what} needs a name.")),
         1..=40 => Ok(n),
-        _ => Err("A space name can have 40 letters at most.".into()),
+        _ => Err(format!("A {what} name can have 40 letters at most.")),
     }
+}
+
+/// Deletes a tab and closes the gap; a space never stays empty, so the last tab is replaced by an empty one.
+fn remove_tab(tx: &Transaction, id: u32, now_ms: i64) -> R<()> {
+    let found: Option<(u32, i64)> = tx
+        .query_row("SELECT space, ord FROM tabs WHERE id = ?1", [id], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .optional()
+        .map_err(err)?;
+    let Some((space, ord)) = found else {
+        return Ok(());
+    };
+    tx.execute("DELETE FROM tabs WHERE id = ?1", [id])
+        .map_err(err)?;
+    tx.execute(
+        "UPDATE tabs SET ord = ord - 1 WHERE space = ?1 AND ord > ?2",
+        params![space, ord],
+    )
+    .map_err(err)?;
+    let left: i64 = tx
+        .query_row("SELECT COUNT(*) FROM tabs WHERE space = ?1", [space], |r| {
+            r.get(0)
+        })
+        .map_err(err)?;
+    if left == 0 {
+        tx.execute(
+            "INSERT INTO tabs(space, seen_ms, ord) VALUES (?1, ?2, 0)",
+            params![space, now_ms],
+        )
+        .map_err(err)?;
+    }
+    Ok(())
 }
 
 impl BrowserDb {
@@ -66,6 +135,9 @@ impl BrowserDb {
             .map_err(err)?;
         if version < 1 {
             conn.execute_batch(SCHEMA).map_err(err)?;
+        }
+        if version < 2 {
+            conn.execute_batch(SCHEMA_V2).map_err(err)?;
         }
         Ok(BrowserDb { conn })
     }
@@ -104,12 +176,51 @@ impl BrowserDb {
             .map_err(err)?
             .collect::<Result<_, _>>()
             .map_err(err)?;
-        Ok(BrowserData { spaces, tabs })
+        let folders = self
+            .conn
+            .prepare("SELECT id, space, name, used_ms FROM folders ORDER BY space, ord")
+            .map_err(err)?
+            .query_map([], |r| {
+                Ok(Folder {
+                    id: r.get(0)?,
+                    space: r.get(1)?,
+                    name: r.get(2)?,
+                    used_ms: r.get(3)?,
+                })
+            })
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
+        let pages = self
+            .conn
+            .prepare(
+                "SELECT id, folder, title, url, thought, added_ms FROM pages ORDER BY folder, added_ms DESC, id DESC",
+            )
+            .map_err(err)?
+            .query_map([], |r| {
+                Ok(Page {
+                    id: r.get(0)?,
+                    folder: r.get(1)?,
+                    title: r.get(2)?,
+                    url: r.get(3)?,
+                    thought: r.get(4)?,
+                    added_ms: r.get(5)?,
+                })
+            })
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
+        Ok(BrowserData {
+            spaces,
+            tabs,
+            folders,
+            pages,
+        })
     }
 
     /// Adds a space with one empty tab; returns the space id.
     pub fn add_space(&self, name: &str, color: &str, now_ms: i64) -> R<u32> {
-        let name = check_name(name)?;
+        let name = check_name(name, "space")?;
         if !COLORS.contains(&color) {
             return Err("That color is not on the list.".into());
         }
@@ -130,7 +241,7 @@ impl BrowserDb {
     }
 
     pub fn rename_space(&self, id: u32, name: &str) -> R<()> {
-        let name = check_name(name)?;
+        let name = check_name(name, "space")?;
         self.conn
             .execute(
                 "UPDATE spaces SET name = ?1 WHERE id = ?2",
@@ -155,6 +266,13 @@ impl BrowserDb {
             .query_map([id], |r| r.get(0))
             .map_err(err)?
             .collect::<Result<Vec<u32>, _>>()
+            .map_err(err)?;
+        tx.execute(
+            "DELETE FROM pages WHERE folder IN (SELECT id FROM folders WHERE space = ?1)",
+            [id],
+        )
+        .map_err(err)?;
+        tx.execute("DELETE FROM folders WHERE space = ?1", [id])
             .map_err(err)?;
         tx.execute("DELETE FROM tabs WHERE space = ?1", [id])
             .map_err(err)?;
@@ -199,34 +317,105 @@ impl BrowserDb {
     /// Deletes a tab; a space never stays empty, so the last tab is replaced by an empty one.
     pub fn delete_tab(&self, id: u32, now_ms: i64) -> R<()> {
         let tx = self.conn.unchecked_transaction().map_err(err)?;
-        let found: Option<(u32, i64)> = tx
-            .query_row("SELECT space, ord FROM tabs WHERE id = ?1", [id], |r| {
-                Ok((r.get(0)?, r.get(1)?))
-            })
+        remove_tab(&tx, id, now_ms)?;
+        tx.commit().map_err(err)
+    }
+
+    /// Saves a tab's page into a folder of the tab's space, then closes the tab; returns the page id.
+    pub fn save_tab(&self, tab: u32, to: SaveTo, thought: &str, now_ms: i64) -> R<u32> {
+        let tx = self.conn.unchecked_transaction().map_err(err)?;
+        let found: Option<(u32, String, String)> = tx
+            .query_row(
+                "SELECT space, url, title FROM tabs WHERE id = ?1",
+                [tab],
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+            )
             .optional()
             .map_err(err)?;
-        let Some((space, ord)) = found else {
-            return Ok(());
+        let Some((space, url, title)) = found else {
+            return Err("That tab no longer exists.".into());
         };
-        tx.execute("DELETE FROM tabs WHERE id = ?1", [id])
-            .map_err(err)?;
+        if url.is_empty() {
+            return Err("Open a page first.".into());
+        }
+        let folder = match to {
+            SaveTo::Folder(id) => {
+                let of: Option<u32> = tx
+                    .query_row("SELECT space FROM folders WHERE id = ?1", [id], |r| {
+                        r.get(0)
+                    })
+                    .optional()
+                    .map_err(err)?;
+                match of {
+                    None => return Err("That folder no longer exists.".into()),
+                    Some(s) if s != space => return Err("That folder is in another space.".into()),
+                    Some(_) => id,
+                }
+            }
+            SaveTo::New(name) => {
+                let name = check_name(&name, "folder")?;
+                let same: Option<u32> = tx
+                    .query_row(
+                        "SELECT id FROM folders WHERE space = ?1 AND name = ?2 COLLATE NOCASE",
+                        params![space, name],
+                        |r| r.get(0),
+                    )
+                    .optional()
+                    .map_err(err)?;
+                match same {
+                    Some(id) => id,
+                    None => {
+                        tx.execute(
+                            "INSERT INTO folders(space, name, ord) SELECT ?1, ?2, COALESCE(MAX(ord) + 1, 0) FROM folders WHERE space = ?1",
+                            params![space, name],
+                        )
+                        .map_err(err)?;
+                        tx.last_insert_rowid() as u32
+                    }
+                }
+            }
+        };
         tx.execute(
-            "UPDATE tabs SET ord = ord - 1 WHERE space = ?1 AND ord > ?2",
-            params![space, ord],
+            "INSERT INTO pages(folder, title, url, thought, added_ms) VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![folder, title, url, thought, now_ms],
         )
         .map_err(err)?;
-        let left: i64 = tx
-            .query_row("SELECT COUNT(*) FROM tabs WHERE space = ?1", [space], |r| {
-                r.get(0)
-            })
+        let page = tx.last_insert_rowid() as u32;
+        tx.execute(
+            "UPDATE folders SET used_ms = ?1 WHERE id = ?2",
+            params![now_ms, folder],
+        )
+        .map_err(err)?;
+        remove_tab(&tx, tab, now_ms)?;
+        tx.commit().map_err(err)?;
+        Ok(page)
+    }
+
+    pub fn delete_page(&self, id: u32) -> R<()> {
+        self.conn
+            .execute("DELETE FROM pages WHERE id = ?1", [id])
             .map_err(err)?;
-        if left == 0 {
-            tx.execute(
-                "INSERT INTO tabs(space, seen_ms, ord) VALUES (?1, ?2, 0)",
-                params![space, now_ms],
+        Ok(())
+    }
+
+    pub fn rename_folder(&self, id: u32, name: &str) -> R<()> {
+        let name = check_name(name, "folder")?;
+        self.conn
+            .execute(
+                "UPDATE folders SET name = ?1 WHERE id = ?2",
+                params![name, id],
             )
             .map_err(err)?;
-        }
+        Ok(())
+    }
+
+    /// Deletes a folder and its pages.
+    pub fn delete_folder(&self, id: u32) -> R<()> {
+        let tx = self.conn.unchecked_transaction().map_err(err)?;
+        tx.execute("DELETE FROM pages WHERE folder = ?1", [id])
+            .map_err(err)?;
+        tx.execute("DELETE FROM folders WHERE id = ?1", [id])
+            .map_err(err)?;
         tx.commit().map_err(err)
     }
 
@@ -304,13 +493,13 @@ mod tests {
     }
 
     #[test]
-    fn user_version_is_1() {
+    fn user_version_is_2() {
         let (_d, db) = db();
         let v: i64 = db
             .conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(v, 1);
+        assert_eq!(v, 2);
     }
 
     #[test]
@@ -450,5 +639,218 @@ mod tests {
         let a = db.add_tab(s, 1, "a", 1).unwrap();
         db.delete_tab(a, 2).unwrap();
         assert!(db.add_tab(s, 1, "b", 3).unwrap() > a);
+    }
+
+    fn first_tab(d: &BrowserDb) -> (u32, u32) {
+        let t = d.data().unwrap().tabs.remove(0);
+        (t.id, t.space)
+    }
+    fn open_page(d: &BrowserDb, id: u32, url: &str, title: &str) {
+        d.set_page(id, Some(url), Some(title)).unwrap();
+    }
+
+    #[test]
+    fn v1_database_upgrades_to_v2_and_keeps_tabs() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("browser.sqlite");
+        let c = rusqlite::Connection::open(&p).unwrap();
+        c.execute_batch(SCHEMA).unwrap();
+        c.execute("UPDATE tabs SET url = 'https://a.com'", [])
+            .unwrap();
+        drop(c);
+        let data = BrowserDb::open(&p).unwrap().data().unwrap();
+        assert_eq!(data.tabs.len(), 1);
+        assert_eq!(data.tabs[0].url, "https://a.com");
+        assert!(data.folders.is_empty() && data.pages.is_empty());
+    }
+
+    #[test]
+    fn save_to_new_folder_creates_it_and_closes_the_tab() {
+        let (_d, db) = db();
+        let (t, s) = first_tab(&db);
+        let t2 = db.add_tab(s, 1, "keep", 1).unwrap();
+        open_page(&db, t, "https://a.com", "A");
+        let id = db
+            .save_tab(t, SaveTo::New(" Recipes ".into()), "yum", 50)
+            .unwrap();
+        let data = db.data().unwrap();
+        assert_eq!(data.folders.len(), 1);
+        assert_eq!(
+            (data.folders[0].name.as_str(), data.folders[0].space),
+            ("Recipes", s)
+        );
+        assert_eq!(data.pages.len(), 1);
+        let p = &data.pages[0];
+        assert_eq!(
+            (
+                p.id,
+                p.folder,
+                p.title.as_str(),
+                p.url.as_str(),
+                p.thought.as_str(),
+                p.added_ms
+            ),
+            (id, data.folders[0].id, "A", "https://a.com", "yum", 50)
+        );
+        assert_eq!(data.tabs.iter().map(|t| t.id).collect::<Vec<_>>(), [t2]);
+    }
+
+    #[test]
+    fn save_to_existing_folder_by_name_reuses_it() {
+        let (_d, db) = db();
+        let (t, s) = first_tab(&db);
+        let t2 = db.add_tab(s, 1, "https://b.com", 1).unwrap();
+        open_page(&db, t, "https://a.com", "A");
+        db.save_tab(t, SaveTo::New("Recipes".into()), "", 1)
+            .unwrap();
+        db.save_tab(t2, SaveTo::New("rECIPES".into()), "", 2)
+            .unwrap();
+        let data = db.data().unwrap();
+        assert_eq!(data.folders.len(), 1);
+        assert_eq!(data.pages.len(), 2);
+    }
+
+    #[test]
+    fn new_folders_get_the_next_order_in_their_space() {
+        let (_d, db) = db();
+        let (t, s) = first_tab(&db);
+        let t2 = db.add_tab(s, 1, "https://b.com", 1).unwrap();
+        open_page(&db, t, "https://a.com", "A");
+        db.save_tab(t, SaveTo::New("One".into()), "", 1).unwrap();
+        db.save_tab(t2, SaveTo::New("Two".into()), "", 2).unwrap();
+        let names: Vec<_> = db
+            .data()
+            .unwrap()
+            .folders
+            .into_iter()
+            .map(|f| f.name)
+            .collect();
+        assert_eq!(names, ["One", "Two"]);
+    }
+
+    #[test]
+    fn save_marks_the_folder_used() {
+        let (_d, db) = db();
+        let (t, _) = first_tab(&db);
+        open_page(&db, t, "https://a.com", "A");
+        db.save_tab(t, SaveTo::New("R".into()), "", 1234).unwrap();
+        assert_eq!(db.data().unwrap().folders[0].used_ms, 1234);
+    }
+
+    #[test]
+    fn saving_the_last_tab_leaves_an_empty_tab() {
+        let (_d, db) = db();
+        let (t, s) = first_tab(&db);
+        open_page(&db, t, "https://a.com", "A");
+        db.save_tab(t, SaveTo::New("R".into()), "", 77).unwrap();
+        let tabs = db.data().unwrap().tabs;
+        assert_eq!(tabs.len(), 1);
+        assert_ne!(tabs[0].id, t);
+        assert_eq!(
+            (tabs[0].space, tabs[0].url.as_str(), tabs[0].seen_ms),
+            (s, "", 77)
+        );
+    }
+
+    #[test]
+    fn saving_an_empty_tab_is_refused() {
+        let (_d, db) = db();
+        let (t, _) = first_tab(&db);
+        let before = db.data().unwrap();
+        assert_eq!(
+            db.save_tab(t, SaveTo::New("R".into()), "", 1),
+            Err("Open a page first.".to_string())
+        );
+        assert_eq!(
+            db.save_tab(999, SaveTo::New("R".into()), "", 1),
+            Err("That tab no longer exists.".to_string())
+        );
+        assert_eq!(db.data().unwrap(), before);
+    }
+
+    #[test]
+    fn saving_to_another_spaces_folder_is_refused() {
+        let (_d, db) = db();
+        let (t, _) = first_tab(&db);
+        open_page(&db, t, "https://a.com", "A");
+        let s2 = db.add_space("School", "red", 1).unwrap();
+        let t2 = db.add_tab(s2, 1, "https://b.com", 1).unwrap();
+        db.save_tab(t2, SaveTo::New("R".into()), "", 1).unwrap();
+        let f = db.data().unwrap().folders[0].id;
+        let before = db.data().unwrap();
+        assert_eq!(
+            db.save_tab(t, SaveTo::Folder(f), "", 2),
+            Err("That folder is in another space.".to_string())
+        );
+        assert_eq!(db.data().unwrap(), before);
+    }
+
+    #[test]
+    fn pages_are_newest_first() {
+        let (_d, db) = db();
+        let (t, s) = first_tab(&db);
+        open_page(&db, t, "https://a.com", "A");
+        db.save_tab(t, SaveTo::New("R".into()), "", 10).unwrap();
+        let f = db.data().unwrap().folders[0].id;
+        for (url, at) in [("https://b.com", 30), ("https://c.com", 20)] {
+            let id = db.add_tab(s, 0, url, 1).unwrap();
+            db.save_tab(id, SaveTo::Folder(f), "", at).unwrap();
+        }
+        let got: Vec<_> = db
+            .data()
+            .unwrap()
+            .pages
+            .into_iter()
+            .map(|p| p.added_ms)
+            .collect();
+        assert_eq!(got, [30, 20, 10]);
+    }
+
+    #[test]
+    fn delete_page_and_rename_and_delete_folder() {
+        let (_d, db) = db();
+        let (t, s) = first_tab(&db);
+        open_page(&db, t, "https://a.com", "A");
+        let p1 = db.save_tab(t, SaveTo::New("R".into()), "", 1).unwrap();
+        let t2 = db.add_tab(s, 0, "https://b.com", 1).unwrap();
+        let f = db.data().unwrap().folders[0].id;
+        db.save_tab(t2, SaveTo::Folder(f), "", 2).unwrap();
+        db.delete_page(p1).unwrap();
+        assert_eq!(db.data().unwrap().pages.len(), 1);
+        db.rename_folder(f, " Food ").unwrap();
+        assert_eq!(db.data().unwrap().folders[0].name, "Food");
+        db.delete_folder(f).unwrap();
+        let d = db.data().unwrap();
+        assert!(d.folders.is_empty() && d.pages.is_empty());
+    }
+
+    #[test]
+    fn delete_space_removes_its_folders_and_pages() {
+        let (_d, db) = db();
+        let s2 = db.add_space("School", "red", 1).unwrap();
+        let t = db.add_tab(s2, 0, "https://b.com", 1).unwrap();
+        db.save_tab(t, SaveTo::New("R".into()), "", 1).unwrap();
+        db.delete_space(s2).unwrap();
+        let d = db.data().unwrap();
+        assert!(d.folders.is_empty() && d.pages.is_empty());
+    }
+
+    #[test]
+    fn folder_names_are_checked() {
+        let (_d, db) = db();
+        let (t, _) = first_tab(&db);
+        open_page(&db, t, "https://a.com", "A");
+        assert_eq!(
+            db.save_tab(t, SaveTo::New("  ".into()), "", 1),
+            Err("A folder needs a name.".to_string())
+        );
+        assert_eq!(
+            db.save_tab(t, SaveTo::New("a".repeat(41)), "", 1),
+            Err("A folder name can have 40 letters at most.".to_string())
+        );
+        db.save_tab(t, SaveTo::New("R".into()), "", 1).unwrap();
+        let f = db.data().unwrap().folders[0].id;
+        assert!(db.rename_folder(f, "").is_err());
+        assert!(db.rename_folder(f, &"a".repeat(41)).is_err());
     }
 }
