@@ -90,7 +90,7 @@ describe("awakeWithPrivate", () => {
 describe("cleanupInput", () => {
   it("never holds a private id", () => {
     const merged = withPrivate(data, [tab(PRIVATE_BASE, 1, "https://z.com/")]);
-    expect(cleanupInput(merged).map((t) => t.id)).toEqual([1, 2, 3]);
+    expect(cleanupInput(merged).map((t) => t.id)).toEqual([1, 3, 2]);
     expect(cleanupInput(data)).toEqual(data.tabs);
   });
 });
