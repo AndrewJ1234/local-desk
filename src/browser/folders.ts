@@ -13,12 +13,18 @@ export function foldersWith(d: BrowserData, url: string): Folder[] {
   return d.folders.filter((f) => ids.has(f.id));
 }
 
-export const badgeText = (fs: Folder[]): string =>
-  fs.length === 0 ? "" : fs.length === 1 ? `In ${fs[0].name}` : `In ${fs.length} folders`;
+export function badgeText(fs: Folder[], notes = 0): string {
+  const folders = fs.length === 0 ? "" : fs.length === 1 ? `In ${fs[0].name}` : `In ${fs.length} folders`;
+  const n = notes === 0 ? "" : notes === 1 ? "1 note" : `${notes} notes`;
+  return [folders, n].filter(Boolean).join(" · ");
+}
 
-export type SaveRow = { kind: "folder"; folder: Folder } | { kind: "new"; name: string };
+export type SaveRow =
+  | { kind: "folder"; folder: Folder }
+  | { kind: "new"; name: string }
+  | { kind: "note"; path: string; name: string };
 
-export function saveRows(fs: Folder[], query: string): SaveRow[] {
+export function saveRows(fs: Folder[], query: string, note?: { path: string; name: string }): SaveRow[] {
   const q = query.trim();
   const lq = q.toLowerCase();
   const rows: SaveRow[] = [...fs] // stable sort: ties keep data (ord) order
@@ -26,8 +32,21 @@ export function saveRows(fs: Folder[], query: string): SaveRow[] {
     .filter((f) => f.name.toLowerCase().includes(lq))
     .map((folder) => ({ kind: "folder", folder }));
   if (q !== "" && !fs.some((f) => f.name.toLowerCase() === lq)) rows.push({ kind: "new", name: q });
+  if (note && note.name.toLowerCase().includes(lq)) rows.unshift({ kind: "note", ...note });
   return rows;
 }
+
+/** One Markdown bullet for a page: `- [title](url)` plus ` — thought` when given. */
+export function noteLine(title: string, url: string, thought: string): string {
+  const t = (title || url).replace(/[[\]]/g, "\\$&");
+  const u = /[\s()]/.test(url) ? `<${url}>` : url;
+  const th = thought.trim();
+  return `- [${t}](${u})${th ? ` — ${th}` : ""}`;
+}
+
+/** ⌘S goes to the note when it has focus, else to the Save box when the tab has a URL. */
+export const saveKeyTarget = (noteFocused: boolean, hasUrl: boolean): "note" | "box" | null =>
+  noteFocused ? "note" : hasUrl ? "box" : null;
 
 /** The id in `after` that is not in `before` (the row a save just added). */
 export const addedId = (before: { id: number }[], after: { id: number }[]): number | undefined => {
