@@ -92,15 +92,15 @@ export function linkExtensions(opts: {
         e.preventDefault();
         return true;
       }
-      const tag = findTags(text).find((t) => pos >= t.from && pos < t.to);
-      if (tag) {
-        opts.openTag(tag.tag);
-        e.preventDefault();
-        return true;
-      }
       const url = webLinkAt(text, pos);
       if (url) {
         openInBrowser(url);
+        e.preventDefault();
+        return true;
+      }
+      const tag = findTags(text).find((t) => pos >= t.from && pos < t.to);
+      if (tag) {
+        opts.openTag(tag.tag);
         e.preventDefault();
         return true;
       }
