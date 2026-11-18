@@ -296,7 +296,7 @@ Phase 3b builds the rest of §4 item 3: §2.9 Note beside, the note row of the �
 
 ### 9.2 Calls the assistant made (owner to check)
 1. **The notes lookup uses the existing note index** (`index/`), read only: a note matches when one of its thoughts contains the address text. No new file is read or written.
-2. **The panel's width and the last note** are remembered in the webview's local storage. Width: from 240 px to 60 % of the Browser width; default 360 px. They are only display settings, not personal data.
+2. **The panel's width and the last note** are remembered in the webview's local storage. Width: from 240 px to 60 % of the Browser width; default 360 px. The note path is a file name, kept in the webview's local storage on this Mac, the same as the saved pane layout.
 3. **A `[[link]]` clicked in the note beside opens that note beside**, in place of the current one. A `#tag` opens its timeline in the Notes workspace, as today.
 4. **The picker hides the page while it is open**, the same as ⌘P.
 5. **The panel stays open across tabs and spaces** until the Note button closes it.
