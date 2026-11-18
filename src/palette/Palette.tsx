@@ -50,7 +50,7 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
           {list.map((e) => (
             <Command.Item
               key={`${kind}-${e.id}`}
-              value={`${kind} ${e.id} ${e.text}`}
+              value={`${e.text}\u2063${kind}${e.id}`}
               onSelect={() => {
                 props.onClose();
                 if (kind === "tab") showTab(e.id);
