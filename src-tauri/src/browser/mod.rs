@@ -92,8 +92,11 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             // Lists follow the page's host here (main frame, at commit) and not in
             // `on_navigation`: wry calls that for every frame, and an iframe of another host
             // must not switch the page's lists.
-            if load.event() == PageLoadEvent::Started {
-                adblock::attach_for(&w, &adblock::host_of(load.url()));
+            // No host (the about:blank start page): keep the lists `browser_open` set for
+            // the real address.
+            let host = adblock::host_of(load.url());
+            if load.event() == PageLoadEvent::Started && !host.is_empty() {
+                adblock::attach_for(&w, &host);
             }
             // The about:blank start page is not a page of the tab: no store, no event.
             if load.event() == PageLoadEvent::Finished && load.url().as_str() != "about:blank" {
@@ -116,7 +119,11 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
         .map_err(|e| e.to_string())?;
     // Both calls go to the main thread in order, so the lists are attached before the load.
     adblock::attach_for(&webview, &adblock::host_of(&url));
-    webview.navigate(url).map_err(|e| e.to_string())
+    webview.navigate(url).map_err(|e| {
+        // Close the half-open tab, so a retry does not get "already open".
+        let _ = webview.close();
+        e.to_string()
+    })
 }
 
 /// Put the tab over the page area, or hide it (`None`).
