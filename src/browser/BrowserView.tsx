@@ -17,6 +17,7 @@ import {
   browserTabDelete,
   browserTabKeep,
   browserTabSeen,
+  notesWithText,
   onBrowserPage,
   onMenuBrowser,
   type Rect,
@@ -26,7 +27,7 @@ import { Toast } from "./Toast";
 import { throwawayIds } from "./cleanup";
 import { SpaceBox } from "./SpaceBox";
 import { SaveBox } from "./SaveBox";
-import { addedId, badgeText, foldersWith, noteLine, saveKeyTarget, spaceFolders } from "./folders";
+import { addedId, badgeText, foldersWith, noteLine, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
 import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
@@ -167,6 +168,13 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       setNotePath(path);
       store("browserNotePath", path);
     });
+  // Opens the panel on a note; unsaved text in the current note is saved first.
+  const openBeside = (path: string) =>
+    void guarded(() => {
+      setNotePath(path);
+      store("browserNotePath", path);
+      showNote(true);
+    });
   const closePicker = () => {
     setPicking(false);
     if (!notePath) showNote(false);
@@ -179,6 +187,16 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const tab = data?.tabs.find((t) => t.id === visible);
   const visibleSpace = tab?.space ?? -1;
   const url = tab?.url ?? "";
+  // Notes that link to the visible page. A reply for an older page is dropped.
+  const [noteHits, setNoteHits] = useState<string[]>([]);
+  const refreshHits = (u: string) => {
+    if (u === "") return setNoteHits([]);
+    const clean = sansFragment(u);
+    notesWithText(clean)
+      .catch(() => [] as string[])
+      .then((r) => sansFragment(urlRef.current) === clean && setNoteHits(r));
+  };
+  useEffect(() => refreshHits(url), [url]);
   const urlRef = useRef(url);
   urlRef.current = url;
   const shown = active && !covered && box === null && !saving && !picking;
@@ -400,6 +418,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       const ins = h.append(noteLine(t.title, t.url, thought));
       await h.save();
       setSaving(false);
+      refreshHits(t.url);
       const name = (notePath.split("/").pop() ?? notePath).replace(/\.md$/, "");
       // Undo does nothing when another editor is open by then.
       say(`Added to ${name}`, () => {
@@ -472,7 +491,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       await apply(d, first);
     });
 
-  const onFolderAct = (a: FolderAct) => (a.kind === "open" ? addTab(a.url) : openAll(a.folder));
+  const onFolderAct = (a: FolderAct) => 
+    a.kind === "open" ? addTab(a.url) : a.kind === "note" ? openBeside(a.path) : openAll(a.folder);
 
   // Card menus: Remove from Folder, Rename…, Delete Folder…
   const [renaming, setRenaming] = useState<number | null>(null);
@@ -719,12 +739,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               }
             }}
           />
-          {live && !editing && data && badgeText(foldersWith(data, url)) !== "" && (
+          {live && !editing && data && badgeText(foldersWith(data, url), noteHits.length) !== "" && (
             <button
               className="browser-badge"
-              onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct)}
+              onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct, noteHits)}
             >
-              {badgeText(foldersWith(data, url))}
+              {badgeText(foldersWith(data, url), noteHits.length)}
             </button>
           )}
           {live && (

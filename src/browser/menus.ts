@@ -44,12 +44,12 @@ export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
   await (await Menu.new({ items })).popup();
 }
 
-export type FolderAct = { kind: "open"; url: string } | { kind: "open-all"; folder: number };
+export type FolderAct = { kind: "open"; url: string } | { kind: "open-all"; folder: number } | { kind: "note"; path: string };
 export type CardTarget = { kind: "page"; id: number } | { kind: "folder"; id: number };
 export type CardAct = "remove" | "rename" | "delete";
 
-export async function foldersMenu(folders: Folder[], pages: Page[], act: (a: FolderAct) => void) {
-  const items = folders.length
+export async function foldersMenu(folders: Folder[], pages: Page[], act: (a: FolderAct) => void, notes: string[] = []) {
+  const items: (Submenu | MenuItem | PredefinedMenuItem)[] = folders.length
     ? await Promise.all(
         folders.map(async (f) => {
           const mine = pages.filter((p) => p.folder === f.id);
@@ -69,7 +69,14 @@ export async function foldersMenu(folders: Folder[], pages: Page[], act: (a: Fol
           });
         }),
       )
-    : [await MenuItem.new({ text: "No folders yet. Press ⌘S on a page.", enabled: false })];
+    : notes.length
+      ? []
+      : [await MenuItem.new({ text: "No folders yet. Press ⌘S on a page.", enabled: false })];
+  if (folders.length && notes.length) items.push(await PredefinedMenuItem.new({ item: "Separator" }));
+  for (const path of notes) {
+    const name = (path.split("/").pop() ?? path).replace(/\.md$/, "");
+    items.push(await MenuItem.new({ text: `${menuTitle(name)} — Open Beside`, action: () => act({ kind: "note", path }) }));
+  }
   // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
   await (await Menu.new({ items })).popup();
 }
