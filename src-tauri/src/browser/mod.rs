@@ -54,6 +54,13 @@ fn search_or_url(input: &str) -> Result<Url, String> {
     to_url(input).ok_or_else(|| "empty address".to_string())
 }
 
+/// Private tabs have ids from here up (same value in the UI). They open incognito and are never stored.
+pub const PRIVATE_BASE: u32 = 2_000_000_000;
+
+pub fn is_private(id: u32) -> bool {
+    id >= PRIVATE_BASE
+}
+
 #[tauri::command]
 pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Result<(), String> {
     if app.get_webview(&label(id)).is_some() {
@@ -63,6 +70,7 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
     let window = app.get_window("main").ok_or("no main window")?;
     let (load_app, title_app, popup_app) = (app.clone(), app.clone(), app.clone());
     let builder = WebviewBuilder::new(label(id), WebviewUrl::External(url))
+        .incognito(is_private(id))
         .on_navigation(allowed_nav)
         .on_download(|_, _| false)
         // Links that ask for a new window open in the same tab.
@@ -206,7 +214,8 @@ mod tests {
             "about:blank",
         ] {
             assert!(
-                u(s).unwrap().starts_with("https://www.google.com/search?q="),
+                u(s).unwrap()
+                    .starts_with("https://www.google.com/search?q="),
                 "{s}"
             );
         }

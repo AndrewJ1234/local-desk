@@ -1,6 +1,6 @@
 //! Tab and space commands (privacy-critical: the only caller of `BrowserDb`). No network.
 use super::db::{BrowserData, BrowserDb, SaveTo};
-use super::{label, to_url};
+use super::{is_private, label, to_url};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 
@@ -179,19 +179,47 @@ fn storable(url: &str) -> bool {
     url.starts_with("http://") || url.starts_with("https://")
 }
 
+/// Whether a tab's address may be stored: never for a private tab.
+fn should_store(id: u32, url: &str) -> bool {
+    !is_private(id) && storable(url)
+}
+
+/// (store the address, store the title). A private tab stores neither.
+fn store_decision(id: u32, url: &str) -> (bool, bool) {
+    (should_store(id, url), !is_private(id))
+}
+
 /// Saves a page's address (web addresses only) and title for its tab. Errors are ignored: the page must keep working.
 pub fn save_page(app: &AppHandle, id: u32, url: &str, title: Option<&str>) {
+    let (store_url, store_title) = store_decision(id, url);
+    if !store_title {
+        return;
+    }
     let st = app.state::<BrowserState>();
     if let Ok(guard) = st.db.lock()
         && let Ok(db) = &*guard
     {
-        let _ = db.set_page(id, storable(url).then_some(url), title);
+        let _ = db.set_page(id, store_url.then_some(url), title);
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::storable;
+    use super::{should_store, storable, store_decision};
+    use crate::browser::PRIVATE_BASE;
+
+    #[test]
+    fn private_tabs_are_never_stored() {
+        assert!(!should_store(PRIVATE_BASE, "https://a.com"));
+        assert!(!should_store(PRIVATE_BASE + 5, "https://a.com"));
+        assert!(should_store(7, "https://a.com"));
+        assert_eq!(
+            store_decision(PRIVATE_BASE + 1, "https://a.com"),
+            (false, false)
+        );
+        assert_eq!(store_decision(7, "https://a.com"), (true, true));
+        assert_eq!(store_decision(7, "about:blank"), (false, true));
+    }
 
     #[test]
     fn only_web_addresses_are_stored() {

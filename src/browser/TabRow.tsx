@@ -1,4 +1,6 @@
 import { useEffect, useRef } from "react";
+import { plusMenu } from "./menus";
+import { isPrivate } from "./privateTabs";
 import { NARROW_PX, tileLetter, type Tab } from "./tabs";
 
 interface Props {
@@ -10,10 +12,11 @@ interface Props {
   onPick: (id: number) => void;
   onClose: (id: number) => void;
   onNew: () => void;
+  onNewPrivate?: () => void;
   onMenu: (id: number) => void;
 }
 
-export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, onMenu }: Props) {
+export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, onNewPrivate, onMenu }: Props) {
   const row = useRef<HTMLDivElement>(null);
 
   const ids = tabs.map((t) => t.id).join(",");
@@ -34,11 +37,13 @@ export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, on
     <div className="browser-tabs" ref={row}>
       {tabs.map((t) => {
         const title = t.title || "New Tab";
-        const asleep = !awake.has(t.id);
+        const priv = isPrivate(t.id);
+        // A private tab is never shown hollow: it has no stored state to sleep from.
+        const asleep = !priv && !awake.has(t.id);
         return (
           <div
             key={t.id}
-            className={`browser-tab${t.id === visible ? " on" : ""}${asleep ? " asleep" : ""}${t.id === fresh ? " fresh" : ""}`}
+            className={`browser-tab${t.id === visible ? " on" : ""}${asleep ? " asleep" : ""}${t.id === fresh ? " fresh" : ""}${priv ? " private" : ""}`}
             title={asleep ? `${title} (asleep)` : title}
             onClick={() => onPick(t.id)}
             onContextMenu={(e) => {
@@ -71,7 +76,13 @@ export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, on
           </div>
         );
       })}
-      <button className="browser-tab-plus" aria-label="New tab" onClick={onNew}>
+      <button className="browser-tab-plus" aria-label="New tab"
+        onClick={onNew}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          if (onNewPrivate) void plusMenu(onNewPrivate);
+        }}
+      >
         <svg width="11" height="11" viewBox="0 0 12 12" aria-hidden="true">
           <path d="M6 1.5v9M1.5 6h9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
         </svg>

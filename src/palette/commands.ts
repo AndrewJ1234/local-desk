@@ -5,6 +5,7 @@ import { openPane } from "../shell/panes";
 import { resolveLink } from "../notes/links";
 import { downloadModel, startDictation } from "../dictation/Dictation";
 import { emit } from "../lib/events";
+import { browserStore } from "../browser/store";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -142,6 +143,15 @@ export const COMMANDS: Command[] = [
   { id: "search-notes", label: "Search notes…", run: () => shell.searchNotes() },
   { id: "open-thought-map", label: "Open thought map", run: () => openPane(paneWorkspace(), { kind: "graph" }) },
   { id: "toggle-sidebar", label: "Toggle sidebar", run: () => shell.toggleSidebar() },
+  {
+    id: "new-private-tab",
+    label: "New private tab",
+    run: () => {
+      shell.switchWorkspace("browser");
+      // Wait one frame so the Browser is on screen before it places its webview.
+      requestAnimationFrame(() => browserStore.newPrivate());
+    },
+  },
   { id: "open-today", label: "Open Today", run: () => shell.switchWorkspace("today") },
   {
     id: "open-todays-page",

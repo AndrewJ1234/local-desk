@@ -300,3 +300,25 @@ Phase 3b builds the rest of §4 item 3: §2.9 Note beside, the note row of the �
 3. **A `[[link]]` clicked in the note beside opens that note beside**, in place of the current one. A `#tag` opens its timeline in the Notes workspace, as today.
 4. **The picker hides the page while it is open**, the same as ⌘P.
 5. **The panel stays open across tabs and spaces** until the Note button closes it.
+
+## 10. Phase 4a addendum (2026-11-18)
+
+Phase 4 (§4 item 4) is split in two PRs (assistant's call, same as phase 3):
+- **4a (this section):** private tabs (§2.14), the palette finds tabs and saved pages (§2.16), and ⌘-click on a web link in a note (§2.17).
+- **4b (later):** the ad and tracker blocker (§2.12). It needs a new crate (`objc2-web-kit`) and a bundled rule list, so it gets its own spec check and PR.
+
+If this section and §1–§9 do not agree, this section is correct.
+
+### 10.1 Private tabs
+- **Open one** from the + button's right-click menu ("New Private Tab") or the palette ("New private tab"). It opens after the visible tab's group, at the end of the current space's tabs, and becomes visible.
+- **It lives in memory only.** It is never written to `browser.sqlite`, and Rust refuses to store a private tab's address or title even if asked. It is gone after a restart.
+- **Ids:** private tabs use ids from 2 000 000 000 up, so they never meet a stored tab id. Their webview label is `browser-<id>` as usual and is opened with `incognito(true)`, so each private tab has its own session.
+- **Look:** the address field shows a "Private" label before the host. The tab tile is dark with a light outline, so private tabs are easy to see.
+- **Rules:** a private tab never sleeps and is never cleaned up. It cannot be saved to a folder or a note (★ Save, ⌘S and "Save to Folder…" are off for it), and its address is not looked up for the badge. Keep Awake is not shown. Duplicate makes another private tab. Closing it has no Undo (nothing is kept).
+
+### 10.2 Palette
+- **Open tabs** of all spaces (stored and private) and **saved folder pages** appear in ⌘K as entries: "<title> — <space>" for a tab, "<title> — <folder>" for a saved page. Choosing a tab shows the Browser and that tab; choosing a saved page opens it in a new tab.
+- The palette gets these from a small in-memory store that the Browser view keeps up to date. Nothing new is stored.
+
+### 10.3 Links in notes
+- ⌘-click on a web address in a note (a Markdown link `[text](https://…)`, `<https://…>`, or a bare `https://…`) opens it in a new Browser tab of the current space and shows the Browser (§2.17). This works in the Notes workspace and in Note beside. Only `http` and `https` addresses open.

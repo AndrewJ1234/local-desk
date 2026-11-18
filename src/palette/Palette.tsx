@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { COMMANDS, type CommandInput } from "./commands";
+import { browserStore } from "../browser/store";
+import { openInBrowser } from "../browser/open";
+import { HIDDEN, paletteScore } from "./score";
+import { shell } from "../shell/actions";
 
 interface Asking {
   label: string;
@@ -34,6 +38,34 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
       .catch(() => {});
   };
 
+  const entries = browserStore.entries();
+  const showTab = (id: number) => {
+    shell.switchWorkspace("browser");
+    requestAnimationFrame(() => browserStore.show(id));
+  };
+  const group = (kind: "tab" | "page", heading: string) => {
+    const list = entries.filter((e) => e.kind === kind);
+    return (
+      list.length > 0 && (
+        <Command.Group heading={heading}>
+          {list.map((e) => (
+            <Command.Item
+              key={`${kind}-${e.id}`}
+              value={`${e.text}${HIDDEN}${kind}${e.id}`}
+              onSelect={() => {
+                props.onClose();
+                if (kind === "tab") showTab(e.id);
+                else openInBrowser(e.url);
+              }}
+            >
+              {e.text}
+            </Command.Item>
+          ))}
+        </Command.Group>
+      )
+    );
+  };
+
   return (
     <div className="palette-backdrop" onClick={props.onClose}>
       <div className="palette" onClick={(e) => e.stopPropagation()}>
@@ -59,7 +91,7 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
             <div cmdk-group-heading="">{asking.label} · Enter confirms · Esc cancels</div>
           </form>
         ) : (
-          <Command label="Command palette">
+          <Command label="Command palette" filter={paletteScore}>
             <Command.Input autoFocus placeholder="Type a command…" />
             <Command.List>
               <Command.Empty>No matching commands</Command.Empty>
@@ -81,6 +113,8 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
                   </Command.Item>
                 ))}
               </Command.Group>
+              {group("tab", "Tabs")}
+              {group("page", "Saved pages")}
             </Command.List>
           </Command>
         )}
