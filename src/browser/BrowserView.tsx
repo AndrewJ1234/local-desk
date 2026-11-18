@@ -35,7 +35,8 @@ import { takePendingUrl } from "./open";
 import { on } from "../lib/events";
 import { FileSearch } from "../search/FileSearch";
 import { NoteBeside } from "./NoteBeside";
-import { NOTE_DEFAULT } from "./noteWidth";
+import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
+import { flushThen } from "./flush";
 import type { NoteEditorHandle } from "../notes/NoteEditor";
 import type { FileHit } from "../lib/api";
 
@@ -133,19 +134,44 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Mirror of `open` for the tab tiles: a tab is awake when its webview is really open.
   useEffect(() => {
     if (!picking) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPicking(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closePicker();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [picking]);
-  const toggleNote = () => {
-    const next = !noteOpen;
-    setNoteOpen(next);
-    store("browserNoteOpen", next ? "1" : "0");
-    if (next && !notePath) setPicking(true);
+  }, [picking, notePath]);
+  const rowRef = useRef<HTMLDivElement>(null);
+  // Keep the panel at most 60 % of the row, on load and when the window changes size.
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const fit = () => setNoteWidth((w) => clampNoteWidth(w, row.getBoundingClientRect().width));
+    const ro = new ResizeObserver(fit);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, []);
+  const showNote = (open: boolean) => {
+    setNoteOpen(open);
+    store("browserNoteOpen", open ? "1" : "0");
   };
-  const setNote = (path: string) => {
-    setNotePath(path);
-    store("browserNotePath", path);
+  // Typed text is saved first; on a save error the current note stays open.
+  const guarded = async (next: () => void) => {
+    const err = await flushThen(noteRef.current, next);
+    if (err) setError(err);
+  };
+  const toggleNote = () => {
+    if (noteOpen) void guarded(() => showNote(false));
+    else {
+      showNote(true);
+      if (!notePath) setPicking(true);
+    }
+  };
+  const setNote = (path: string) =>
+    void guarded(() => {
+      setNotePath(path);
+      store("browserNotePath", path);
+    });
+  const closePicker = () => {
+    setPicking(false);
+    if (!notePath) showNote(false);
   };
   const [openIds, setOpenIds] = useState<Set<number>>(new Set());
   const run = (fn: () => Promise<unknown>) => {
@@ -749,7 +775,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           onCancel={() => setSaving(false)}
         />
       )}
-      <div className="browser-row">
+      <div className="browser-row" ref={rowRef}>
       <div className={`browser-page${data && tab && !live ? " has-cards" : ""}`} ref={page}>
         {data && tab && !live && (
           <FolderCards
@@ -780,7 +806,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       )}
       </div>
       {picking && (
-        <div className="palette-backdrop" onClick={() => setPicking(false)}>
+        <div className="palette-backdrop" onClick={closePicker}>
           <div className="palette" onClick={(e) => e.stopPropagation()}>
             <FileSearch
               filter={notesOnly}

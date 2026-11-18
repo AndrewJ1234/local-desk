@@ -18,6 +18,10 @@ export function NoteBeside(props: {
 }) {
   const drag = useRef<{ x: number; w: number; row: number } | null>(null);
   const last = useRef(props.width);
+  const end = () => {
+    if (drag.current) props.onWidthDone(last.current);
+    drag.current = null;
+  };
   const name = basename(props.path).replace(/\.md$/, "");
 
   return (
@@ -34,10 +38,9 @@ export function NoteBeside(props: {
           last.current = clampNoteWidth(d.w - (e.clientX - d.x), d.row);
           props.onWidth(last.current);
         }}
-        onPointerUp={() => {
-          if (drag.current) props.onWidthDone(last.current);
-          drag.current = null;
-        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onLostPointerCapture={end}
       />
       <div className="note-beside" style={{ flexBasis: props.width }}>
         <div className="note-head">
@@ -50,6 +53,7 @@ export function NoteBeside(props: {
         </div>
         <div className="editor-pane">
           <NoteEditor
+            key={props.path}
             path={props.path}
             onOpenNote={props.onOpenNote}
             onOpenTag={(tag) => {
