@@ -1,6 +1,7 @@
 //! Browser workspace (privacy-critical): child webviews `browser-<id>` in the main window.
 //! Pages get no IPC grants (capabilities/main.json targets the `main` webview only), no app
 //! scripts other than the fixed history calls, and no app events.
+pub mod adblock;
 pub mod db;
 pub mod tabs;
 
