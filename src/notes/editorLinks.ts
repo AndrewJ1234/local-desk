@@ -2,6 +2,8 @@ import { Decoration, EditorView, ViewPlugin, type DecorationSet, type ViewUpdate
 import { EditorState, type Extension } from "@codemirror/state";
 import * as api from "../lib/api";
 import { findLinks, findTags, resolveLink } from "./links";
+import { webLinkAt } from "./webLink";
+import { openInBrowser } from "../browser/open";
 
 const linkMark = Decoration.mark({ class: "cm-wikilink" });
 const tagMark = Decoration.mark({ class: "cm-tag" });
@@ -93,6 +95,12 @@ export function linkExtensions(opts: {
       const tag = findTags(text).find((t) => pos >= t.from && pos < t.to);
       if (tag) {
         opts.openTag(tag.tag);
+        e.preventDefault();
+        return true;
+      }
+      const url = webLinkAt(text, pos);
+      if (url) {
+        openInBrowser(url);
         e.preventDefault();
         return true;
       }
