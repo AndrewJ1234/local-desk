@@ -29,8 +29,10 @@ pub fn host_of(url: &Url) -> String {
     url.host_str().unwrap_or_default().to_lowercase()
 }
 
-/// Sets the off list, then (off the main thread: converting takes seconds) builds the lists
-/// and hands them to WebKit on the main thread. Tabs get each list as soon as it is ready.
+/// Sets the off list, then builds the lists on a background thread and hands them to WebKit
+/// on the main thread. Tabs get each list as soon as it is ready. Deviation from the plan
+/// (compile from setup on the main thread): converting takes about 5.8 s in a debug build,
+/// which would delay every start; all WebKit calls still run on the main thread.
 pub fn start(app: &AppHandle, off: Vec<String>) {
     *off_hosts() = off.into_iter().collect();
     #[cfg(target_os = "macos")]

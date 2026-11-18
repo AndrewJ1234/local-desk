@@ -88,7 +88,13 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             }
             NewWindowResponse::Deny
         })
-        .on_page_load(move |_, load| {
+        .on_page_load(move |w, load| {
+            // Lists follow the page's host here (main frame, at commit) and not in
+            // `on_navigation`: wry calls that for every frame, and an iframe of another host
+            // must not switch the page's lists.
+            if load.event() == PageLoadEvent::Started {
+                adblock::attach_for(&w, &adblock::host_of(load.url()));
+            }
             // The about:blank start page is not a page of the tab: no store, no event.
             if load.event() == PageLoadEvent::Finished && load.url().as_str() != "about:blank" {
                 let url = load.url().to_string();
@@ -131,7 +137,10 @@ pub fn browser_place(app: AppHandle, id: u32, rect: Option<Rect>) -> Result<(), 
 #[tauri::command]
 pub fn browser_go(app: AppHandle, id: u32, input: String) -> Result<(), String> {
     let url = search_or_url(&input)?;
-    tab(&app, id)?.navigate(url).map_err(|e| e.to_string())
+    let w = tab(&app, id)?;
+    // Same queue as `navigate`, so the lists for the new host are on before the load.
+    adblock::attach_for(&w, &adblock::host_of(&url));
+    w.navigate(url).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
