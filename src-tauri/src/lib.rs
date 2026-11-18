@@ -186,6 +186,7 @@ pub fn run() {
             browser::tabs::browser_tab_delete,
             browser::tabs::browser_tab_seen,
             browser::tabs::browser_tab_keep,
+            browser::tabs::browser_adblock_site,
             browser::tabs::browser_save,
             browser::tabs::browser_page_delete,
             browser::tabs::browser_folder_rename,

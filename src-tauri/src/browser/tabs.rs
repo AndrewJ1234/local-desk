@@ -122,6 +122,23 @@ pub fn browser_tab_keep(
     })
 }
 
+/// Switches the ad blocker off or on for one site, then tells the blocker.
+#[tauri::command]
+pub fn browser_adblock_site(
+    app: AppHandle,
+    st: State<BrowserState>,
+    host: String,
+    off: bool,
+) -> Result<BrowserData, String> {
+    let data = with_db(&st, |db| {
+        db.set_adblock_off(&host, off)?;
+        db.data()
+    })?;
+    // After the db lock is released: the blocker may touch pages, whose callbacks lock it.
+    super::adblock::set_off_hosts(&app, data.adblock_off.clone());
+    Ok(data)
+}
+
 /// Saves a tab's page to a folder (`folder`) or to a new one (`new_folder`), with a thought, and closes the tab's page.
 #[tauri::command]
 pub fn browser_save(

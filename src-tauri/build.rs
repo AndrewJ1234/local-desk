@@ -76,6 +76,7 @@ const COMMANDS: &[&str] = &[
     "browser_tab_delete",
     "browser_tab_seen",
     "browser_tab_keep",
+    "browser_adblock_site",
     "browser_save",
     "browser_page_delete",
     "browser_folder_rename",
