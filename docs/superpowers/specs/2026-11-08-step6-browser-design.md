@@ -322,3 +322,20 @@ If this section and §1–§9 do not agree, this section is correct.
 
 ### 10.3 Links in notes
 - ⌘-click on a web address in a note (a Markdown link `[text](https://…)`, `<https://…>`, or a bare `https://…`) opens it in a new Browser tab of the current space and shows the Browser (§2.17). This works in the Notes workspace and in Note beside. Only `http` and `https` addresses open.
+
+## 11. Phase 4b addendum: ad and tracker blocker (2026-11-18)
+
+Owner decision (2026-11-18): build the blocker with **EasyList + EasyPrivacy** and the **`objc2-web-kit`** crate. The owner checks the list licence (GPLv3 / CC BY-SA 3.0) before the app is ever published; personal use is fine.
+
+If this section and §1–§10 do not agree, this section is correct.
+
+### 11.1 How it works
+- **Bundled raw lists, converted in Rust.** `src-tauri/adblock/easylist.txt` and `easyprivacy.txt` are committed as downloaded, with `src-tauri/adblock/LICENSE.md` (the lists' licence notice and the download date). They are compiled into the app (`include_str!`). Nothing is downloaded at run time. *(Assistant's call: §3 said "converted once … bundled"; converting the plain lists in Rust keeps the repo small and the converter testable. The converted JSON is never committed.)*
+- **The converter** (`browser/adblock/convert.rs`, pure, tested) turns Adblock Plus syntax into WebKit content-blocker rules. It supports: `||domain^` and plain URL patterns, `|` anchors, `*` and `^`; the options `third-party`, `~third-party`, `script`, `image`, `stylesheet`, `font`, `media`, `xmlhttprequest`, `subdocument`, `domain=`; `@@` exceptions; and `##selector` element hiding (generic and per domain). Every other rule (regex rules, `$redirect`, `$csp`, `$removeparam`, `#?#`, `#@#`, `#$#` and so on) is skipped. The output is split into lists of at most 50 000 rules.
+- **Compiling:** at start, on the main thread, each list is looked up in WebKit's `WKContentRuleListStore` by an identifier that contains a hash of its JSON. A list is compiled only when it is missing, and WebKit keeps compiled lists on disk, so later starts are fast. Until the lists are ready, pages load without blocking.
+- **Attaching:** every browser tab, private tabs included, gets the lists through its `WKUserContentController` (Tauri's `with_webview`). A new tab opens at `about:blank`, gets the lists, and then goes to its address, so its first page load is also blocked.
+- **Per site off:** clicking the safety seal opens a small native menu with a check item **"Block Ads on This Site"** (on by default). Turning it off stores the host in `browser.sqlite` (`adblock_off(host)`, schema v3) and reloads the page. Off hosts make one small extra list with `ignore-previous-rules`, rebuilt when the set changes and attached after the others.
+- **Not in 4b:** a count of blocked items, cosmetic filters beyond `##`, list updates inside the app. YouTube video ads stay a known limit (§5).
+
+### 11.2 Dependencies
+- `objc2`, `objc2-web-kit` and `block2` become direct dependencies. They are already in `Cargo.lock` (Tauri's webview uses them), so the build gets no new crate.
