@@ -387,3 +387,4 @@ export interface Commit {
 export const gitStatus = () => invoke<GitStatus | null>("git_status");
 export const gitLog = (limit: number) => invoke<Commit[]>("git_log", { limit });
 export const gitIgnored = (dir: string) => invoke<string[]>("git_ignored", { dir });
+export const notesWithText = (text: string) => invoke<string[]>("notes_with_text", { text });

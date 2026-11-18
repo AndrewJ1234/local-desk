@@ -17,6 +17,8 @@ import {
   browserTabDelete,
   browserTabKeep,
   browserTabSeen,
+  notesWithText,
+  onIndexChanged,
   onBrowserPage,
   onMenuBrowser,
   type Rect,
@@ -26,13 +28,37 @@ import { Toast } from "./Toast";
 import { throwawayIds } from "./cleanup";
 import { SpaceBox } from "./SpaceBox";
 import { SaveBox } from "./SaveBox";
-import { addedId, badgeText, foldersWith, spaceFolders } from "./folders";
+import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
 import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
 import { displayAddress, sealOf } from "./address";
 import { takePendingUrl } from "./open";
+import { basename } from "../shell/panes";
 import { on } from "../lib/events";
+import { FileSearch } from "../search/FileSearch";
+import { NoteBeside } from "./NoteBeside";
+import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
+import { flushThen } from "./flush";
+import type { NoteEditorHandle } from "../notes/NoteEditor";
+import type { FileHit } from "../lib/api";
+
+const notesOnly = (h: FileHit) => h.root === "notes";
+
+function stored(key: string): string | null {
+  try {
+    return localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function store(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    /* private mode: the panel just forgets */
+  }
+}
 
 function rectOf(el: HTMLElement): Rect {
   const r = el.getBoundingClientRect();
@@ -83,6 +109,15 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const page = useRef<HTMLDivElement>(null);
   const field = useRef<HTMLInputElement>(null);
   const [data, setData] = useState<BrowserData | null>(null);
+  const [notePath, setNotePath] = useState(() => stored("browserNotePath") ?? "");
+  const [noteOpen, setNoteOpen] = useState(() => stored("browserNoteOpen") === "1" && !!stored("browserNotePath"));
+  const [noteWidth, setNoteWidth] = useState(() => {
+    const n = Number(stored("browserNoteWidth"));
+    return n >= 240 ? n : NOTE_DEFAULT;
+  });
+  const [picking, setPicking] = useState(false);
+  const noteRef = useRef<NoteEditorHandle | null>(null);
+  const [noteReady, setNoteReady] = useState(false);
   const [visible, setVisible] = useState(-1);
   const [fresh, setFresh] = useState<number>();
   const [text, setText] = useState("");
@@ -101,6 +136,52 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const visibleRef = useRef(-1);
   const open = useRef(new Set<number>());
   // Mirror of `open` for the tab tiles: a tab is awake when its webview is really open.
+  useEffect(() => {
+    if (!picking) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closePicker();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [picking, notePath]);
+  const rowRef = useRef<HTMLDivElement>(null);
+  // Keep the panel at most 60 % of the row, on load and when the window changes size.
+  useEffect(() => {
+    const row = rowRef.current;
+    if (!row) return;
+    const fit = () => setNoteWidth((w) => clampNoteWidth(w, row.getBoundingClientRect().width));
+    const ro = new ResizeObserver(fit);
+    ro.observe(row);
+    return () => ro.disconnect();
+  }, []);
+  const showNote = (open: boolean) => {
+    setNoteOpen(open);
+    store("browserNoteOpen", open ? "1" : "0");
+  };
+  // Typed text is saved first. If it cannot be saved ("Changed on disk" or a write error),
+  // the editor shows its own banner or error and the current note stays open.
+  const guarded = (next: () => void) => flushThen(noteRef.current, next);
+  const toggleNote = () => {
+    if (noteOpen) void guarded(() => showNote(false));
+    else {
+      showNote(true);
+      if (!notePath) setPicking(true);
+    }
+  };
+  const setNote = (path: string) =>
+    void guarded(() => {
+      setNotePath(path);
+      store("browserNotePath", path);
+    });
+  // Opens the panel on a note; unsaved text in the current note is saved first.
+  const openBeside = (path: string) =>
+    void guarded(() => {
+      setNotePath(path);
+      store("browserNotePath", path);
+      showNote(true);
+    });
+  const closePicker = () => {
+    setPicking(false);
+    if (!notePath) showNote(false);
+  };
   const [openIds, setOpenIds] = useState<Set<number>>(new Set());
   const run = (fn: () => Promise<unknown>) => {
     queue.current = queue.current.then(fn).catch((e) => setError(String(e)));
@@ -109,7 +190,26 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const tab = data?.tabs.find((t) => t.id === visible);
   const visibleSpace = tab?.space ?? -1;
   const url = tab?.url ?? "";
-  const shown = active && !covered && box === null && !saving;
+  const urlRef = useRef(url);
+  urlRef.current = url;
+  // Notes that link to the visible page. A reply for an older page is dropped.
+  const [noteHits, setNoteHits] = useState<string[]>([]);
+  const refreshHits = (u: string) => {
+    if (u === "") return setNoteHits([]);
+    const clean = sansFragment(u);
+    const text = noteSearchText(u);
+    (text === null ? Promise.resolve([] as string[]) : notesWithText(text).catch(() => [] as string[])).then(
+      (r) => sansFragment(urlRef.current) === clean && setNoteHits(r),
+    );
+  };
+  useEffect(() => refreshHits(url), [url]);
+  // The notes index updates after the file watcher's sync (also at app start), then this fires.
+  useEffect(() => {
+    const p = onIndexChanged(() => refreshHits(urlRef.current));
+    return () => void p.then((u) => u());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const shown = active && !covered && box === null && !saving && !picking;
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const activeRef = useRef(active);
@@ -319,6 +419,29 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     setSaving((s) => !s);
   };
 
+  // Adds the visible page as a line to the note beside; the tab stays. Resolves to an error sentence or null.
+  const onSaveNote = async (thought: string): Promise<string | null> => {
+    const h = noteRef.current;
+    const t = dataRef.current?.tabs.find((x) => x.id === visibleRef.current);
+    if (!h || !t) return "There is no note to save into.";
+    try {
+      const ins = h.append(noteLine(t.title, t.url, thought));
+      if (!(await h.flush())) {
+        h.remove(ins);
+        return "The note could not be saved. See the note.";
+      }
+      setSaving(false);
+      const name = basename(notePath).replace(/\.md$/, "");
+      // Undo does nothing when another editor is open by then.
+      say(`Added to ${name}`, () => {
+        if (noteRef.current === h && h.remove(ins)) void h.save();
+      });
+      return null;
+    } catch (e) {
+      return String(e);
+    }
+  };
+
   // Saves the visible page and closes its tab. Resolves to an error sentence for the box, or null.
   const doSave = (to: { folder: number } | { name: string }, thought: string) =>
     new Promise<string | null>((resolve) =>
@@ -380,7 +503,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       await apply(d, first);
     });
 
-  const onFolderAct = (a: FolderAct) => (a.kind === "open" ? addTab(a.url) : openAll(a.folder));
+  const onFolderAct = (a: FolderAct) =>
+    a.kind === "open" ? addTab(a.url) : a.kind === "note" ? openBeside(a.path) : openAll(a.folder);
 
   // Card menus: Remove from Folder, Rename…, Delete Folder…
   const [renaming, setRenaming] = useState<number | null>(null);
@@ -532,8 +656,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   useEffect(() => {
     const unlisten = onMenuBrowser((id) => {
       if (!activeRef.current) return;
-      if (id === "save") openSave();
-      else if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
+      if (id === "save") {
+        const t = saveKeyTarget(noteRef.current?.hasFocus() ?? false, urlRef.current !== "");
+        if (t === "note") void noteRef.current?.save();
+        else if (t === "box") openSave();
+      } else if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
       else if (id === "reload" || id === "back" || id === "forward") nav(id);
       else if (id.startsWith("space-")) {
         const n = Number(id.slice(6)) - 1;
@@ -623,12 +750,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               }
             }}
           />
-          {live && !editing && data && badgeText(foldersWith(data, url)) !== "" && (
+          {live && !editing && data && badgeText(foldersWith(data, url), noteHits.length) !== "" && (
             <button
               className="browser-badge"
-              onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct)}
+              onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct, noteHits)}
             >
-              {badgeText(foldersWith(data, url))}
+              {badgeText(foldersWith(data, url), noteHits.length)}
             </button>
           )}
           {live && (
@@ -655,6 +782,18 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               <path d="M1.8 4.2c0-.8.6-1.4 1.4-1.4h3l1.5 1.6h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
             </svg>
             Folders
+          </button>
+          <button
+            className={`browser-icon browser-notebtn${noteOpen ? " on" : ""}`}
+            title="Note beside"
+            aria-pressed={noteOpen}
+            onClick={toggleNote}
+          >
+            <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
+              <rect x="1.8" y="2.5" width="12.4" height="11" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
+              <path d="M9.5 2.5v11" stroke="currentColor" strokeWidth="1.4" />
+            </svg>
+            Note
           </button>
         </div>
       </div>
@@ -688,9 +827,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           folders={spaceFolders(data, tab.space)}
           pages={data.pages}
           onSave={doSave}
+          note={noteOpen && notePath && noteReady ? { path: notePath, name: basename(notePath).replace(/\.md$/, "") } : undefined}
+          onSaveNote={onSaveNote}
           onCancel={() => setSaving(false)}
         />
       )}
+      <div className="browser-row" ref={rowRef}>
       <div className={`browser-page${data && tab && !live ? " has-cards" : ""}`} ref={page}>
         {data && tab && !live && (
           <FolderCards
@@ -708,6 +850,34 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         )}
         {error && <p className="browser-note">{error}</p>}
       </div>
+      {noteOpen && notePath && (
+        <NoteBeside
+          path={notePath}
+          width={noteWidth}
+          onWidth={setNoteWidth}
+          onWidthDone={(w) => store("browserNoteWidth", String(w))}
+          onPick={() => setPicking(true)}
+          onOpenNote={setNote}
+          onReady={(h) => {
+            noteRef.current = h;
+            setNoteReady(h !== null);
+          }}
+        />
+      )}
+      </div>
+      {picking && (
+        <div className="palette-backdrop" onClick={closePicker}>
+          <div className="palette" onClick={(e) => e.stopPropagation()}>
+            <FileSearch
+              filter={notesOnly}
+              onOpen={(h) => {
+                setNote(h.path);
+                setPicking(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

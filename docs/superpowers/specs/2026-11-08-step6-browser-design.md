@@ -279,3 +279,24 @@ If this section and §1–§7 do not agree, this section is correct.
 - `pages(id, folder, title, url, thought, added_ms)`
 
 Delete Space also deletes the space's folders and their pages (§2.2).
+
+## 9. Phase 3b addendum (2026-11-16)
+
+**Prototype:** `.superpowers/brainstorm/18469-1794879150/content/browser-phase3.html` (the Note button, the note row in the Save box, and "1 note" in the badge). The owner said "merged, continue" after 3a.
+
+Phase 3b builds the rest of §4 item 3: §2.9 Note beside, the note row of the §2.6 Save box, and the note part of the §2.8 badge. If this section and §1–§8 do not agree, this section is correct.
+
+### 9.1 What 3b builds
+- **Note beside:** a **Note** button at the right of the toolbar, after Folders, opens a note editor at the right of the page. A divider between them can be dragged. The page view gets narrower; nothing draws over it.
+- **The editor is the Notes editor.** Its core (CodeMirror, live look, lists, slash menu, links, attachments, autosave, "Changed on disk") moves out of `EditorPane` into one shared component. The Notes workspace and Note beside both use it, so they behave the same.
+- **Choosing the note:** the note name at the top of the panel opens the go-to-file picker, limited to notes. The last note used opens by default.
+- **⌘S** saves the note beside when its editor has focus. Otherwise ⌘S opens the Save box (§2.15).
+- **The Save box** lists the note beside first, under "Note beside", when the panel is open. Saving to it adds `- [Title](url) — thought` at the end of the note (without " — thought" when there is no thought) and saves the note. **The tab stays open.** A toast "Added to <note>" offers Undo, which removes that line if it is still unchanged.
+- **The badge** also counts notes whose text contains the page address (without `#fragment`): "In Rust · 1 note", "2 notes". Its menu lists the folders as before, then each note with "Open Beside".
+
+### 9.2 Calls the assistant made (owner to check)
+1. **The notes lookup uses the existing note index** (`index/`), read only: a note matches when one of its thoughts contains the address text. No new file is read or written.
+2. **The panel's width and the last note** are remembered in the webview's local storage. Width: from 240 px to 60 % of the Browser width; default 360 px. The note path is a file name, kept in the webview's local storage on this Mac, the same as the saved pane layout.
+3. **A `[[link]]` clicked in the note beside opens that note beside**, in place of the current one. A `#tag` opens its timeline in the Notes workspace, as today.
+4. **The picker hides the page while it is open**, the same as ⌘P.
+5. **The panel stays open across tabs and spaces** until the Note button closes it.

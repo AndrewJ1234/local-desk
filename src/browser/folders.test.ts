@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addedId, badgeText, foldersWith, menuTitle, saveRows, spaceFolders } from "./folders";
+import { addedId, badgeText, foldersWith, menuTitle, noteLine, noteSearchText, saveKeyTarget, saveRows, spaceFolders } from "./folders";
 import type { BrowserData, Folder } from "./tabs";
 
 const f = (id: number, space: number, name: string, used_ms: number): Folder => ({ id, space, name, used_ms });
@@ -51,4 +51,43 @@ describe("menuTitle", () => {
     expect(menuTitle("a".repeat(60))).toBe("a".repeat(60));
     expect(menuTitle("a".repeat(61))).toBe("a".repeat(59) + "…");
   });
+});
+
+describe("note beside", () => {
+  it("noteLine", () => {
+    expect(noteLine("A [b]", "https://x.com/a b", "")).toBe("- [A \\[b\\]](<https://x.com/a b>)");
+    expect(noteLine("T", "https://x.com/(a)", " why ")).toBe("- [T](<https://x.com/(a)>) — why");
+    expect(noteLine("", "https://x.com", "  ")).toBe("- [https://x.com](https://x.com)");
+  });
+  it("badgeText with notes", () => {
+    expect(badgeText([], 1)).toBe("1 note");
+    expect(badgeText([f(1, 1, "Rust", 0)], 2)).toBe("In Rust · 2 notes");
+    expect(badgeText([], 0)).toBe("");
+  });
+  it("saveRows note row", () => {
+    const fs = [f(1, 1, "Rust", 1)];
+    const note = { path: "/n/Ideas.md", name: "Ideas" };
+    expect(saveRows(fs, "", note)[0]).toEqual({ kind: "note", ...note });
+    expect(saveRows(fs, "IDE", note)[0]).toEqual({ kind: "note", ...note });
+    expect(saveRows(fs, "ru", note).some((r) => r.kind === "note")).toBe(false);
+  });
+  it("saveKeyTarget", () => {
+    expect(saveKeyTarget(true, true)).toBe("note");
+    expect(saveKeyTarget(true, false)).toBe("note");
+    expect(saveKeyTarget(false, true)).toBe("box");
+    expect(saveKeyTarget(false, false)).toBeNull();
+  });
+});
+
+describe("noteSearchText", () => {
+  it("drops the fragment and one trailing slash", () => {
+    expect(noteSearchText("https://a.com/x/#top")).toBe("https://a.com/x");
+    expect(noteSearchText("https://a.com/x//")).toBe("https://a.com/x/");
+  });
+  it("is null for a site root", () => {
+    expect(noteSearchText("https://github.com")).toBeNull();
+    expect(noteSearchText("https://github.com/")).toBeNull();
+    expect(noteSearchText("https://github.com/#x")).toBeNull();
+  });
+  it("keeps a path", () => expect(noteSearchText("https://github.com/rust")).toBe("https://github.com/rust"));
 });

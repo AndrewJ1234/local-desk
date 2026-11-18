@@ -19,6 +19,7 @@ const COMMANDS: &[&str] = &[
     "note_connections",
     "thought_graph",
     "subject_timeline",
+    "notes_with_text",
     "capture",
     "today_captures",
     "today_path",

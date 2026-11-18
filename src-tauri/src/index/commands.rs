@@ -60,6 +60,11 @@ pub fn subject_timeline(app: AppHandle, subject: String) -> Result<Vec<Hit>, Ind
     with_index(&app, |ix| query::timeline(ix, &notes_dir(), &q))
 }
 
+#[tauri::command]
+pub fn notes_with_text(app: AppHandle, text: String) -> Result<Vec<String>, IndexError> {
+    with_index(&app, |ix| query::notes_containing(ix, &notes_dir(), &text))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
