@@ -1,0 +1,45 @@
+import { describe, expect, it } from "vitest";
+import type { BrowserData, Tab } from "./tabs";
+import { PRIVATE_BASE, isPrivate, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
+
+const tab = (id: number, space: number, url: string, title = ""): Tab =>
+  ({ id, space, url, title, seen_ms: 0, keep_awake: false });
+const data: BrowserData = {
+  spaces: [{ id: 1, name: "Work", color: "blue" }, { id: 2, name: "Home", color: "green" }],
+  tabs: [tab(1, 1, "https://www.a.com/x", "A page"), tab(2, 2, "https://b.com/"), tab(3, 1, "")],
+  folders: [{ id: 5, space: 1, name: "Reading", used_ms: 0 }],
+  pages: [
+    { id: 9, folder: 5, title: "", url: "https://p.com/", thought: "", added_ms: 0 },
+    { id: 10, folder: 5, title: "Named", url: "https://q.com/", thought: "", added_ms: 0 },
+  ],
+};
+
+describe("private tabs", () => {
+  it("knows private ids", () => {
+    expect(isPrivate(PRIVATE_BASE)).toBe(true);
+    expect(isPrivate(PRIVATE_BASE - 1)).toBe(false);
+  });
+  it("next id", () => {
+    expect(nextPrivateId([])).toBe(PRIVATE_BASE);
+    expect(nextPrivateId([tab(PRIVATE_BASE + 4, 1, "u")])).toBe(PRIVATE_BASE + 5);
+  });
+  it("withPrivate appends after the stored tabs of the same space", () => {
+    const p1 = tab(PRIVATE_BASE, 1, "https://z.com/");
+    const p2 = tab(PRIVATE_BASE + 1, 2, "https://y.com/");
+    const out = withPrivate(data, [p2, p1]);
+    expect(out.tabs.map((t) => t.id)).toEqual([1, 3, PRIVATE_BASE, 2, PRIVATE_BASE + 1]);
+    expect(out.spaces).toBe(data.spaces);
+    expect(out.folders).toBe(data.folders);
+    expect(out.pages).toBe(data.pages);
+  });
+  it("palette entries", () => {
+    const priv = [tab(PRIVATE_BASE, 1, "https://z.com/", "Secret")];
+    expect(paletteEntries(data, priv)).toEqual([
+      { kind: "tab", id: 1, url: "https://www.a.com/x", text: "A page — Work" },
+      { kind: "tab", id: PRIVATE_BASE, url: "https://z.com/", text: "Secret — Private" },
+      { kind: "tab", id: 2, url: "https://b.com/", text: "b.com — Home" },
+      { kind: "page", id: 9, url: "https://p.com/", text: "https://p.com/ — Reading" },
+      { kind: "page", id: 10, url: "https://q.com/", text: "Named — Reading" },
+    ]);
+  });
+});

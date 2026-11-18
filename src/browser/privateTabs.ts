@@ -1,0 +1,45 @@
+// Pure rules for private tabs (never saved) and the palette list. Same base as Rust.
+import type { BrowserData, Tab } from "./tabs";
+
+export const PRIVATE_BASE = 2_000_000_000;
+
+export const isPrivate = (id: number): boolean => id >= PRIVATE_BASE;
+
+export const nextPrivateId = (priv: Tab[]): number =>
+  priv.reduce((m, t) => Math.max(m, t.id + 1), PRIVATE_BASE);
+
+/** Private tabs go after the stored tabs of their own space; each space keeps its order. */
+export function withPrivate(d: BrowserData, priv: Tab[]): BrowserData {
+  const tabs = d.spaces.flatMap((s) => [
+    ...d.tabs.filter((t) => t.space === s.id),
+    ...priv.filter((t) => t.space === s.id),
+  ]);
+  return { ...d, tabs };
+}
+
+const host = (url: string): string => {
+  try {
+    return new URL(url).host;
+  } catch {
+    return url;
+  }
+};
+
+export function paletteEntries(
+  d: BrowserData,
+  priv: Tab[],
+): { kind: "tab" | "page"; id: number; url: string; text: string }[] {
+  const tabs = withPrivate(d, priv).tabs
+    .filter((t) => t.url !== "")
+    .map((t) => {
+      const where = isPrivate(t.id) ? "Private" : d.spaces.find((s) => s.id === t.space)?.name ?? "";
+      return { kind: "tab" as const, id: t.id, url: t.url, text: `${t.title || host(t.url)} — ${where}` };
+    });
+  const pages = d.pages.map((p) => ({
+    kind: "page" as const,
+    id: p.id,
+    url: p.url,
+    text: `${p.title || p.url} — ${d.folders.find((f) => f.id === p.folder)?.name ?? ""}`,
+  }));
+  return [...tabs, ...pages];
+}
