@@ -198,6 +198,8 @@ const MAIN_PERMS: &[&str] = &[
     "allow-note-connections",
     "allow-thought-graph",
     "allow-subject-timeline",
+    // Notes index, read only: which notes contain the page address (main window only).
+    "allow-notes-with-text",
     "allow-capture",
     "allow-today-captures",
     "allow-today-path",
@@ -252,7 +254,6 @@ const MAIN_PERMS: &[&str] = &[
     "allow-browser-nav",
     "allow-browser-close",
     "allow-browser-focus-main",
-    "allow-notes-with-text",
     "allow-browser-data",
     "allow-browser-space-add",
     "allow-browser-space-rename",
