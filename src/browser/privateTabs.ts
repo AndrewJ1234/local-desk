@@ -1,5 +1,5 @@
 // Pure rules for private tabs (never saved) and the palette list. Same base as Rust.
-import type { BrowserData, Tab } from "./tabs";
+import { awakeIds, type BrowserData, type Tab } from "./tabs";
 
 export const PRIVATE_BASE = 2_000_000_000;
 
@@ -55,3 +55,13 @@ export function paletteEntries(
   }));
   return [...tabs, ...pages];
 }
+
+/** Awake ids: the stored rule (visible, kept, 4 newest) plus every private tab, which takes no recent place. */
+export function awakeWithPrivate(stored: Tab[], priv: Tab[], vis: number, recent = 4): Set<number> {
+  const awake = awakeIds(stored.filter((t) => !isPrivate(t.id)), vis, recent);
+  for (const t of priv) awake.add(t.id);
+  return awake;
+}
+
+/** Tabs the throwaway cleanup may look at: stored ones only. */
+export const cleanupInput = (d: BrowserData): Tab[] => d.tabs.filter((t) => !isPrivate(t.id));

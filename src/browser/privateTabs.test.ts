@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BrowserData, Tab } from "./tabs";
-import { PRIVATE_BASE, isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
+import { PRIVATE_BASE, isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate, awakeWithPrivate, cleanupInput } from "./privateTabs";
 
 const tab = (id: number, space: number, url: string, title = ""): Tab =>
   ({ id, space, url, title, seen_ms: 0, keep_awake: false });
@@ -66,5 +66,31 @@ describe("nextAfterClose", () => {
   it("is undefined for the only tab of a space or an unknown id", () => {
     expect(nextAfterClose(ts, 2)).toBeUndefined();
     expect(nextAfterClose(ts, 99)).toBeUndefined();
+  });
+});
+
+describe("awakeWithPrivate", () => {
+  const stored = [1, 2, 3, 4, 5, 6, 7].map((i) => ({ ...tab(i, 1, `u${i}`), seen_ms: i }));
+  const privs = [PRIVATE_BASE, PRIVATE_BASE + 1, PRIVATE_BASE + 2, PRIVATE_BASE + 3, PRIVATE_BASE + 4, PRIVATE_BASE + 5]
+    .map((id) => ({ ...tab(id, 1, "p"), seen_ms: 100 }));
+  it("keeps every private tab awake and the visible one", () => {
+    const a = awakeWithPrivate(stored, privs, 1);
+    for (const p of privs) expect(a.has(p.id)).toBe(true);
+    expect(a.has(1)).toBe(true);
+  });
+  it("private tabs take no recent place", () => {
+    const a = awakeWithPrivate(stored, privs, 1);
+    expect([...a].filter((id) => !isPrivate(id)).sort()).toEqual([1, 4, 5, 6, 7]);
+  });
+  it("the visible private id is in", () => {
+    expect(awakeWithPrivate(stored, privs, PRIVATE_BASE + 2).has(PRIVATE_BASE + 2)).toBe(true);
+  });
+});
+
+describe("cleanupInput", () => {
+  it("never holds a private id", () => {
+    const merged = withPrivate(data, [tab(PRIVATE_BASE, 1, "https://z.com/")]);
+    expect(cleanupInput(merged).map((t) => t.id)).toEqual([1, 2, 3]);
+    expect(cleanupInput(data)).toEqual(data.tabs);
   });
 });

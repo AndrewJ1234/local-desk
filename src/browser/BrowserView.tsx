@@ -31,8 +31,8 @@ import { SaveBox } from "./SaveBox";
 import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
 import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
-import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor, type Tab } from "./tabs";
-import { isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
+import { SPACE_COLORS, activeSpaceId, syncPlan, visibleTabId, type BrowserData, type SpaceColor, type Tab } from "./tabs";
+import { awakeWithPrivate, cleanupInput, isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
 import { displayAddress, sealOf } from "./address";
 import { openInBrowser, takePendingUrl } from "./open";
 import { setBrowserActions, setBrowserEntries } from "./store";
@@ -247,8 +247,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     if (!t) return;
     if (prev !== vis && open.current.has(prev)) await browserPlace(prev, null);
     // Private tabs are always awake; they do not take a "recent" place from the stored tabs.
-    const awake = awakeIds(v.tabs.filter((x) => !isPrivate(x.id) || x.id === vis), vis);
-    for (const x of privRef.current) awake.add(x.id);
+    const awake = awakeWithPrivate(next.tabs, privRef.current, vis);
     const plan = syncPlan(open.current, awake, t);
     for (const id of plan.close) {
       await browserClose(id);
@@ -266,6 +265,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     setFresh(undefined);
     if (id === visibleRef.current) return;
     if (isPrivate(id)) {
+      setSaving(false);
       // Private: no stored command; its seen time is kept here.
       setPrivate(privRef.current.map((t) => (t.id === id ? { ...t, seen_ms: Date.now() } : t)));
       return apply(dataRef.current!, id);
@@ -282,7 +282,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
 
   const newPrivateTab = () =>
     run(async () => {
-      const d0 = dataRef.current!;
+      const d0 = dataRef.current;
+      if (!d0) return;
       const cur = viewOf(d0).tabs.find((t) => t.id === visibleRef.current)!;
       const id = nextPrivateId(privRef.current);
       setPrivate([...privRef.current, { id, space: cur.space, url: "", title: "", seen_ms: Date.now(), keep_awake: false }]);
@@ -409,8 +410,14 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         open.current.delete(o.id);
       }
       // Private others close too, without Undo.
-      for (const p of privRef.current.filter((x) => x.space === t.space && x.id !== id)) await closePrivate(p.id);
-      if (others.length) say(others.length === 1 ? "Closed tab" : `Closed ${others.length} tabs`, () => reopen(closed));
+      const privOthers = privRef.current.filter((x) => x.space === t.space && x.id !== id);
+      for (const p of privOthers) await closePrivate(p.id);
+      const n = others.length + privOthers.length;
+      if (n)
+        say(
+          privOthers.length ? `Closed ${n} tabs (private tabs are not restored)` : n === 1 ? "Closed tab" : `Closed ${n} tabs`,
+          () => reopen(closed),
+        );
       setFresh(undefined);
       await apply(isPrivate(id) ? d : await browserTabSeen(id), id);
     });
@@ -452,7 +459,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     } else {
       const sp = d.spaces.find((s) => s.id === visibleSpace);
       if (!sp) return;
-      const n = d.tabs.filter((t) => t.space === sp.id).length;
+      const n = viewOf(d).tabs.filter((t) => t.space === sp.id).length;
       const { ask } = await import("@tauri-apps/plugin-dialog");
       const ok = await ask(`Delete “${sp.name}”? Its ${n} ${n === 1 ? "tab is" : "tabs are"} closed. Logins stay.`, {
         kind: "warning",
@@ -660,7 +667,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       run(async () => {
         const d0 = dataRef.current;
         if (!d0) return;
-        const ids = throwawayIds(d0.tabs, visibleRef.current, Date.now());
+        const ids = throwawayIds(cleanupInput(d0), visibleRef.current, Date.now());
         if (!ids.length) return;
         const closed = closedOf(d0, ids);
         let d1 = d0;
