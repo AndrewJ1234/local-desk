@@ -28,7 +28,7 @@ import { Toast } from "./Toast";
 import { throwawayIds } from "./cleanup";
 import { SpaceBox } from "./SpaceBox";
 import { SaveBox } from "./SaveBox";
-import { addedId, badgeText, foldersWith, noteLine, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
+import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
 import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
@@ -197,9 +197,10 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const refreshHits = (u: string) => {
     if (u === "") return setNoteHits([]);
     const clean = sansFragment(u);
-    notesWithText(clean)
-      .catch(() => [] as string[])
-      .then((r) => sansFragment(urlRef.current) === clean && setNoteHits(r));
+    const text = noteSearchText(u);
+    (text === null ? Promise.resolve([] as string[]) : notesWithText(text).catch(() => [] as string[])).then(
+      (r) => sansFragment(urlRef.current) === clean && setNoteHits(r),
+    );
   };
   useEffect(() => refreshHits(url), [url]);
   // The notes index updates after the file watcher's sync (also at app start), then this fires.
@@ -425,7 +426,10 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     if (!h || !t) return "There is no note to save into.";
     try {
       const ins = h.append(noteLine(t.title, t.url, thought));
-      await h.save();
+      if (!(await h.flush())) {
+        h.remove(ins);
+        return "The note could not be saved. See the note.";
+      }
       setSaving(false);
       const name = basename(notePath).replace(/\.md$/, "");
       // Undo does nothing when another editor is open by then.

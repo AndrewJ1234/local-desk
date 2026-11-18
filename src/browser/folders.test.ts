@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addedId, badgeText, foldersWith, menuTitle, noteLine, saveKeyTarget, saveRows, spaceFolders } from "./folders";
+import { addedId, badgeText, foldersWith, menuTitle, noteLine, noteSearchText, saveKeyTarget, saveRows, spaceFolders } from "./folders";
 import type { BrowserData, Folder } from "./tabs";
 
 const f = (id: number, space: number, name: string, used_ms: number): Folder => ({ id, space, name, used_ms });
@@ -77,4 +77,17 @@ describe("note beside", () => {
     expect(saveKeyTarget(false, true)).toBe("box");
     expect(saveKeyTarget(false, false)).toBeNull();
   });
+});
+
+describe("noteSearchText", () => {
+  it("drops the fragment and one trailing slash", () => {
+    expect(noteSearchText("https://a.com/x/#top")).toBe("https://a.com/x");
+    expect(noteSearchText("https://a.com/x//")).toBe("https://a.com/x/");
+  });
+  it("is null for a site root", () => {
+    expect(noteSearchText("https://github.com")).toBeNull();
+    expect(noteSearchText("https://github.com/")).toBeNull();
+    expect(noteSearchText("https://github.com/#x")).toBeNull();
+  });
+  it("keeps a path", () => expect(noteSearchText("https://github.com/rust")).toBe("https://github.com/rust"));
 });

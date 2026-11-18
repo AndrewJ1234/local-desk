@@ -3,6 +3,12 @@ import type { BrowserData, Folder } from "./tabs";
 
 export const sansFragment = (url: string): string => url.split("#")[0];
 
+/** Text to look for in notes: no fragment, one trailing "/" dropped; null for a site root. */
+export function noteSearchText(url: string): string | null {
+  const t = sansFragment(url).replace(/\/$/, "");
+  return /^[a-z][a-z0-9+.-]*:\/\/[^/]*$/i.test(t) ? null : t;
+}
+
 export const spaceFolders = (d: BrowserData, space: number): Folder[] =>
   d.folders.filter((f) => f.space === space);
 
