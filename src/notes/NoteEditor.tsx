@@ -135,6 +135,8 @@ export interface Insert {
 
 export interface NoteEditorHandle {
   save(): Promise<void>;
+  /** True when nothing unsaved remains (not dirty, or the write worked); false when a dirty doc could not be saved. */
+  flush(): Promise<boolean>;
   append(text: string): Insert;
   remove(ins: Insert): boolean;
   hasFocus(): boolean;
@@ -244,6 +246,11 @@ export function NoteEditor(props: NoteEditorProps) {
         if (line !== undefined) jumpToLine(view, line);
         cb.current.onReady?.({
           save,
+          async flush() {
+            if (!dirtyRef.current) return true; // writes nothing, so a missing file is not created
+            await save(); // "Changed on disk" or a write error leaves it dirty, banner/error stays up
+            return !dirtyRef.current;
+          },
           append(text) {
             const v = view!;
             const insert = appendText(v.state.doc.toString(), text);

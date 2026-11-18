@@ -1,10 +1,10 @@
-/** Saves the note, then runs `next`. On a save error `next` does not run; returns the error text (or null). */
-export async function flushThen(handle: { save(): Promise<void> } | null, next: () => void): Promise<string | null> {
+/** Runs `next` only when nothing unsaved remains (no editor, or `flush()` is true). Returns false when it did not run. */
+export async function flushThen(handle: { flush(): Promise<boolean> } | null, next: () => void): Promise<boolean> {
   try {
-    await handle?.save();
-  } catch (e) {
-    return String(e);
+    if (handle && !(await handle.flush())) return false;
+  } catch {
+    return false;
   }
   next();
-  return null;
+  return true;
 }

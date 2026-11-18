@@ -152,11 +152,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     setNoteOpen(open);
     store("browserNoteOpen", open ? "1" : "0");
   };
-  // Typed text is saved first; on a save error the current note stays open.
-  const guarded = async (next: () => void) => {
-    const err = await flushThen(noteRef.current, next);
-    if (err) setError(err);
-  };
+  // Typed text is saved first. If it cannot be saved ("Changed on disk" or a write error),
+  // the editor shows its own banner or error and the current note stays open.
+  const guarded = (next: () => void) => flushThen(noteRef.current, next);
   const toggleNote = () => {
     if (noteOpen) void guarded(() => showNote(false));
     else {
