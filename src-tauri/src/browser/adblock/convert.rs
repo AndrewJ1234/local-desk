@@ -6,15 +6,17 @@
 //! - `*` -> `.*` (leading/trailing `*` dropped); `.` `+` `?` escaped with `\`
 //! - `^` (separator) in the middle -> `[/:?=&]`. Right after a `||host` (end of pattern) ->
 //!   `[/:?]` (WebKit normalises URLs, so a host is followed by `/`, `:` or `?`), so
-//!   `||a.com^` does not match `a.com.evil.org`. Any other trailing `^` is dropped (an
-//!   optional atom at the end matches nothing), or becomes `$` when followed by `|`.
+//!   `||a.com^` does not match `a.com.evil.org`. Any other trailing `^` -> `([/:?=&].*)?$`
+//!   (separator or end of URL); when followed by `|` it is just `$`.
+//!   A mid-pattern `^` is narrower than ABP (ABP also allows end of URL): the safe direction.
 //! - patterns with `( ) { } [ ] \`, whitespace or non-ASCII -> skipped
 //! - `/regex/` -> skipped. Pattern is lowercased unless `$match-case`.
 //!
 //! Options: `third-party`/`~third-party` -> load-type; `script image stylesheet
-//! xmlhttprequest subdocument media font popup ping websocket` -> resource-type
-//! (`subdocument`->document, `stylesheet`->style-sheet, `xmlhttprequest`/`ping`/
-//! `websocket`->raw); `domain=` -> if-domain or unless-domain (mixed -> skipped);
+//! xmlhttprequest subdocument media font popup` -> resource-type
+//! (`subdocument`->document + `load-context: child-frame`, a separate rule when mixed with
+//! other types; `stylesheet`->style-sheet, `xmlhttprequest`->raw; `ping`/`websocket` are
+//! skipped because the WebKit target is not verified to accept those types); `domain=` -> if-domain or unless-domain (mixed -> skipped);
 //! `important` is ignored; anything else -> skipped.
 //!
 //! Element hiding: `##sel` and `a.com,b.com##sel` only; generic selectors are batched
@@ -74,7 +76,7 @@ fn convert_counted(list: &str, stats: &mut Stats) -> Parts {
             Some(b) => (true, b),
             None => (false, line),
         };
-        if let Some(trigger) = network(body, stats) {
+        for trigger in network(body, stats) {
             if exception {
                 allow
                     .push(json!({"trigger": trigger, "action": {"type": "ignore-previous-rules"}}));
@@ -163,17 +165,19 @@ fn domain_entry(d: &str) -> Option<String> {
     ok.then(|| format!("*{d}"))
 }
 
-fn network(body: &str, stats: &mut Stats) -> Option<Value> {
+/// One ABP rule -> its triggers (two when `subdocument` is mixed with other types).
+fn network(body: &str, stats: &mut Stats) -> Vec<Value> {
     let (pat, opts) = match body.rfind('$') {
         Some(i) => (&body[..i], &body[i + 1..]),
         None => (body, ""),
     };
     if pat.len() > 1 && pat.starts_with('/') && pat.ends_with('/') {
         skip(stats, "regex");
-        return None;
+        return vec![];
     }
     let mut trigger = serde_json::Map::new();
     let mut types: Vec<&str> = vec![];
+    let mut sub = false;
     let (mut inc, mut exc) = (vec![], vec![]);
     let mut case = false;
     for o in opts.split(',').filter(|o| !o.is_empty()) {
@@ -192,8 +196,8 @@ fn network(body: &str, stats: &mut Stats) -> Option<Value> {
             "font" => types.push("font"),
             "popup" => types.push("popup"),
             "stylesheet" => types.push("style-sheet"),
-            "subdocument" => types.push("document"),
-            "xmlhttprequest" | "ping" | "websocket" => types.push("raw"),
+            "subdocument" => sub = true,
+            "xmlhttprequest" => types.push("raw"),
             _ => match o.strip_prefix("domain=") {
                 Some(list) => {
                     for d in list.split('|') {
@@ -203,38 +207,50 @@ fn network(body: &str, stats: &mut Stats) -> Option<Value> {
                             Some(e) => inc.push(e),
                             None => {
                                 skip(stats, "bad-domain");
-                                return None;
+                                return vec![];
                             }
                         }
                     }
                 }
                 None => {
                     skip(stats, "unsupported-option");
-                    return None;
+                    return vec![];
                 }
             },
         }
     }
     if !inc.is_empty() && !exc.is_empty() {
         skip(stats, "mixed-or-negated-domains");
-        return None;
+        return vec![];
     }
-    let filter = url_filter(pat, case, stats)?;
+    let Some(filter) = url_filter(pat, case, stats) else {
+        return vec![];
+    };
     trigger.insert("url-filter".into(), json!(filter));
     if case {
         trigger.insert("url-filter-is-case-sensitive".into(), json!(true));
     }
-    if !types.is_empty() {
-        types.dedup();
-        trigger.insert("resource-type".into(), json!(types));
-    }
+    types.dedup();
     if !inc.is_empty() {
         trigger.insert("if-domain".into(), json!(inc));
     }
     if !exc.is_empty() {
         trigger.insert("unless-domain".into(), json!(exc));
     }
-    Some(Value::Object(trigger))
+    let mut out = vec![];
+    if !types.is_empty() || !sub {
+        let mut t = trigger.clone();
+        if !types.is_empty() {
+            t.insert("resource-type".into(), json!(types));
+        }
+        out.push(Value::Object(t));
+    }
+    if sub {
+        trigger.insert("resource-type".into(), json!(["document"]));
+        trigger.insert("load-context".into(), json!(["child-frame"]));
+        out.push(Value::Object(trigger));
+    }
+    out
 }
 
 fn url_filter(pat: &str, case: bool, stats: &mut Stats) -> Option<String> {
@@ -251,11 +267,12 @@ fn url_filter(pat: &str, case: bool, stats: &mut Stats) -> Option<String> {
     if anchored_end {
         p = &p[..p.len() - 1];
     }
-    let mut host_sep = false;
+    let (mut host_sep, mut sep_end) = (false, false);
     if p.ends_with('^') {
         p = &p[..p.len() - 1];
         host_sep =
             out.starts_with("^[a-z]") && !anchored_end && !p.contains(['/', '?', '*', '^', ':']);
+        sep_end = !host_sep && !anchored_end;
     }
     let mut p = p.to_string();
     if out.is_empty() {
@@ -289,6 +306,9 @@ fn url_filter(pat: &str, case: bool, stats: &mut Stats) -> Option<String> {
     if host_sep {
         out.push_str("[/:?]");
     }
+    if sep_end {
+        out.push_str("([/:?=&].*)?$");
+    }
     if anchored_end {
         out.push('$');
     }
@@ -319,10 +339,16 @@ fn bundled_counted(stats: &mut Stats) -> Parts {
 
 /// Network lists first (each ends with all exceptions), then element-hiding lists.
 fn assemble(p: Parts, max: usize) -> Vec<(Kind, String)> {
+    let too_many = p.allow.len() >= max;
+    debug_assert!(!too_many, "exceptions fill a whole list");
+    if too_many {
+        eprintln!("adblock: exceptions fill a whole list; network lists skipped");
+    }
     let per = max.saturating_sub(p.allow.len()).max(1);
     let mut out: Vec<(Kind, String)> = p
         .block
         .chunks(per)
+        .filter(|_| !too_many)
         .map(|c| {
             (
                 Kind::Network,
@@ -397,12 +423,51 @@ mod tests {
         assert_eq!(r["trigger"]["load-type"], json!(["third-party"]));
         assert_eq!(r["trigger"]["resource-type"], json!(["script", "image"]));
         assert_eq!(r["trigger"]["url-filter"], "/ads/banner");
-        let r = one("foo$~third-party,stylesheet,subdocument,xmlhttprequest").unwrap();
+        let r = one("foo$~third-party,stylesheet,xmlhttprequest").unwrap();
         assert_eq!(r["trigger"]["load-type"], json!(["first-party"]));
-        assert_eq!(
-            r["trigger"]["resource-type"],
-            json!(["style-sheet", "document", "raw"])
-        );
+        assert_eq!(r["trigger"]["resource-type"], json!(["style-sheet", "raw"]));
+    }
+
+    #[test]
+    fn subdocument_only_applies_to_child_frames() {
+        let r = one("/ads/300.$subdocument").unwrap();
+        assert_eq!(r["trigger"]["resource-type"], json!(["document"]));
+        assert_eq!(r["trigger"]["load-context"], json!(["child-frame"]));
+        let r = convert("/x$image,subdocument,third-party");
+        assert_eq!(r.len(), 2);
+        assert_eq!(r[0]["trigger"]["resource-type"], json!(["image"]));
+        assert!(r[0]["trigger"].get("load-context").is_none());
+        assert_eq!(r[1]["trigger"]["resource-type"], json!(["document"]));
+        assert_eq!(r[1]["trigger"]["load-context"], json!(["child-frame"]));
+        assert_eq!(r[1]["trigger"]["load-type"], json!(["third-party"]));
+    }
+
+    #[test]
+    fn trailing_separator_matches_end_or_separator() {
+        let f = one("/ads^").unwrap()["trigger"]["url-filter"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_eq!(f, "/ads([/:?=&].*)?$");
+        check_filter(&f);
+    }
+
+    #[test]
+    fn ping_and_websocket_are_skipped() {
+        assert!(convert("||a.com^$ping").is_empty());
+        assert!(convert("||a.com^$websocket").is_empty());
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "exceptions")]
+    fn too_many_exceptions_panic_in_debug() {
+        let parts = Parts {
+            block: vec![json!({})],
+            allow: vec![json!({}); 5],
+            hide: vec![],
+        };
+        assemble(parts, 5);
     }
 
     #[test]
