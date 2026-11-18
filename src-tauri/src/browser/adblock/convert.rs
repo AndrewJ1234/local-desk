@@ -4,9 +4,10 @@
 //! - `||host...` -> `^[a-z]+://([^/]*\.)?host...` (host and subdomains)
 //! - leading `|` -> `^`; trailing `|` -> `$`; other `|` -> rule skipped
 //! - `*` -> `.*` (leading/trailing `*` dropped); `.` `+` `?` escaped with `\`
-//! - `^` (separator) in the middle -> `[/:?=&]`; at the end -> dropped (an optional
-//!   atom at the end matches nothing), or `$` when followed by `|`.
-//!   Approximation: `||ads.com^` also matches `ads.com.evil.org`.
+//! - `^` (separator) in the middle -> `[/:?=&]`. Right after a `||host` (end of pattern) ->
+//!   `[/:?]` (WebKit normalises URLs, so a host is followed by `/`, `:` or `?`), so
+//!   `||a.com^` does not match `a.com.evil.org`. Any other trailing `^` is dropped (an
+//!   optional atom at the end matches nothing), or becomes `$` when followed by `|`.
 //! - patterns with `( ) { } [ ] \`, whitespace or non-ASCII -> skipped
 //! - `/regex/` -> skipped. Pattern is lowercased unless `$match-case`.
 //!
@@ -17,7 +18,12 @@
 //! `important` is ignored; anything else -> skipped.
 //!
 //! Element hiding: `##sel` and `a.com,b.com##sel` only; generic selectors are batched
-//! 1000 per `css-display-none` rule. Exceptions/procedural/scriptlet forms are skipped.
+//! 1000 per `css-display-none` rule. Exceptions/procedural/scriptlet forms are skipped,
+//! as are selectors WebKit is likely to reject (`:has(`, `:if(`, `[-ext-` ...).
+//!
+//! Output lists: every network list is `[its blocking rules..., ALL exception rules]`
+//! (`ignore-previous-rules` only acts inside its own list); element hiding is in separate
+//! lists, after the network ones.
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
 
@@ -30,11 +36,20 @@ fn skip(stats: &mut Stats, why: &'static str) {
     *stats.entry(why).or_default() += 1;
 }
 
-pub fn convert(list: &str) -> Vec<Value> {
-    convert_counted(list, &mut Stats::new())
+#[derive(Default)]
+struct Parts {
+    block: Vec<Value>,
+    allow: Vec<Value>,
+    hide: Vec<Value>,
 }
 
-fn convert_counted(list: &str, stats: &mut Stats) -> Vec<Value> {
+/// Rules in one flat order: blocking, exceptions, element hiding.
+pub fn convert(list: &str) -> Vec<Value> {
+    let p = convert_counted(list, &mut Stats::new());
+    [p.block, p.allow, p.hide].concat()
+}
+
+fn convert_counted(list: &str, stats: &mut Stats) -> Parts {
     let (mut block, mut allow, mut hide, mut generic) = (vec![], vec![], vec![], vec![]);
     for line in list.lines() {
         let line = line.trim();
@@ -74,9 +89,7 @@ fn convert_counted(list: &str, stats: &mut Stats) -> Vec<Value> {
             "action": {"type": "css-display-none", "selector": batch.join(", ")}
         }));
     }
-    block.extend(allow);
-    block.extend(hide);
-    block
+    Parts { block, allow, hide }
 }
 
 /// Earliest cosmetic marker in the line, if any.
@@ -88,7 +101,7 @@ fn cosmetic_marker(line: &str) -> Option<(usize, &'static str)> {
 }
 
 fn cosmetic(domains: &str, sel: &str, stats: &mut Stats) -> Option<(Option<Vec<String>>, String)> {
-    const PROCEDURAL: [&str; 12] = [
+    const PROCEDURAL: [&str; 15] = [
         "+js(",
         ":-abp-",
         ":has-text(",
@@ -101,7 +114,15 @@ fn cosmetic(domains: &str, sel: &str, stats: &mut Stats) -> Option<(Option<Vec<S
         ":nth-ancestor(",
         ":min-text-length(",
         ":contains(",
+        ":watch-attr(",
+        "[-ext-",
+        ":if(",
     ];
+    // WebKit may reject these; one bad selector fails a whole list, so drop them.
+    if sel.contains(":has(") || sel.contains(":if-not(") {
+        skip(stats, "cosmetic-webkit-risky-selector");
+        return None;
+    }
     let balanced = |o: char, c: char| sel.matches(o).count() == sel.matches(c).count();
     if sel.is_empty()
         || PROCEDURAL.iter().any(|p| sel.contains(p))
@@ -230,9 +251,11 @@ fn url_filter(pat: &str, case: bool, stats: &mut Stats) -> Option<String> {
     if anchored_end {
         p = &p[..p.len() - 1];
     }
-    let had_sep_end = p.ends_with('^');
-    if had_sep_end {
+    let mut host_sep = false;
+    if p.ends_with('^') {
         p = &p[..p.len() - 1];
+        host_sep =
+            out.starts_with("^[a-z]") && !anchored_end && !p.contains(['/', '?', '*', '^', ':']);
     }
     let mut p = p.to_string();
     if out.is_empty() {
@@ -263,6 +286,9 @@ fn url_filter(pat: &str, case: bool, stats: &mut Stats) -> Option<String> {
             c => out.push(c),
         }
     }
+    if host_sep {
+        out.push_str("[/:?]");
+    }
     if anchored_end {
         out.push('$');
     }
@@ -276,17 +302,45 @@ pub fn chunks(rules: &[Value], max: usize) -> Vec<String> {
         .collect()
 }
 
-fn bundled_counted(stats: &mut Stats) -> Vec<Value> {
-    let mut rules = convert_counted(include_str!("../../../adblock/easylist.txt"), stats);
-    rules.extend(convert_counted(
-        include_str!("../../../adblock/easyprivacy.txt"),
-        stats,
-    ));
-    rules
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Kind {
+    Network,
+    Cosmetic,
 }
 
-pub fn bundled() -> Vec<String> {
-    chunks(&bundled_counted(&mut Stats::new()), CHUNK)
+fn bundled_counted(stats: &mut Stats) -> Parts {
+    let mut all = convert_counted(include_str!("../../../adblock/easylist.txt"), stats);
+    let p = convert_counted(include_str!("../../../adblock/easyprivacy.txt"), stats);
+    all.block.extend(p.block);
+    all.allow.extend(p.allow);
+    all.hide.extend(p.hide);
+    all
+}
+
+/// Network lists first (each ends with all exceptions), then element-hiding lists.
+fn assemble(p: Parts, max: usize) -> Vec<(Kind, String)> {
+    let per = max.saturating_sub(p.allow.len()).max(1);
+    let mut out: Vec<(Kind, String)> = p
+        .block
+        .chunks(per)
+        .map(|c| {
+            (
+                Kind::Network,
+                Value::Array([c, &p.allow].concat()).to_string(),
+            )
+        })
+        .collect();
+    out.extend(
+        chunks(&p.hide, max)
+            .into_iter()
+            .map(|c| (Kind::Cosmetic, c)),
+    );
+    out
+}
+
+/// Order: network chunks, then cosmetic chunks.
+pub fn bundled() -> Vec<(Kind, String)> {
+    assemble(bundled_counted(&mut Stats::new()), CHUNK)
 }
 
 /// `adblock-<n>-<16 hex of FNV-1a 64 of the chunk JSON>`: changes whenever the rules change.
@@ -295,23 +349,6 @@ pub fn list_id(n: usize, json: &str) -> String {
         (h ^ b as u64).wrapping_mul(0x100000001b3)
     });
     format!("adblock-{n}-{h:016x}")
-}
-
-/// Per-site "ads off" list: one ignore-previous-rules rule per host.
-pub fn allow_list(hosts: &[String]) -> Option<String> {
-    if hosts.is_empty() {
-        return None;
-    }
-    let rules: Vec<Value> = hosts
-        .iter()
-        .map(|h| {
-            json!({
-                "trigger": {"url-filter": ".*", "if-domain": [format!("*{}", h.to_ascii_lowercase())]},
-                "action": {"type": "ignore-previous-rules"}
-            })
-        })
-        .collect();
-    Some(Value::Array(rules).to_string())
 }
 
 #[cfg(test)]
@@ -345,8 +382,12 @@ mod tests {
         let r = one("||ads.example.com^").unwrap();
         assert_eq!(
             r["trigger"]["url-filter"],
-            "^[a-z]+://([^/]*\\.)?ads\\.example\\.com"
+            "^[a-z]+://([^/]*\\.)?ads\\.example\\.com[/:?]"
         );
+        let r = one("||a.com^").unwrap();
+        let f = r["trigger"]["url-filter"].as_str().unwrap();
+        assert!(f.ends_with("a\\.com[/:?]"), "{f}");
+        check_filter(f);
         assert_eq!(r["action"]["type"], "block");
     }
 
@@ -424,6 +465,10 @@ mod tests {
             "*",
             "||",
             "a.com##div:has-text(x)",
+            "##div:has(.x)",
+            "##a[-ext-has=x]",
+            "##a:if(b)",
+            "##a:if-not(b)",
             "a.com##+js(aopr, x)",
             "foo$domain=a.com|~b.com",
         ] {
@@ -440,31 +485,56 @@ mod tests {
     }
 
     #[test]
-    fn allow_list_rules() {
-        assert!(allow_list(&[]).is_none());
-        let v: Value = serde_json::from_str(&allow_list(&["Example.com".into()]).unwrap()).unwrap();
-        assert_eq!(v[0]["trigger"]["if-domain"], json!(["*example.com"]));
-        assert_eq!(v[0]["action"]["type"], "ignore-previous-rules");
+    fn network_chunks_repeat_exceptions() {
+        let parts = Parts {
+            block: vec![json!({"action": {"type": "block"}}); 120_000],
+            allow: vec![json!({"action": {"type": "ignore-previous-rules"}}); 100],
+            hide: vec![json!({"action": {"type": "css-display-none"}}); 3],
+        };
+        let out = assemble(parts, 50_000);
+        let net: Vec<_> = out.iter().filter(|(k, _)| *k == Kind::Network).collect();
+        assert_eq!(net.len(), 3);
+        for (_, c) in &net {
+            let v: Vec<Value> = serde_json::from_str(c).unwrap();
+            assert!(v.len() <= 50_000);
+            assert!(
+                v[v.len() - 100..]
+                    .iter()
+                    .all(|r| r["action"]["type"] == "ignore-previous-rules")
+            );
+            assert!(
+                v[..v.len() - 100]
+                    .iter()
+                    .all(|r| r["action"]["type"] == "block")
+            );
+        }
+        assert!(out[..3].iter().all(|(k, _)| *k == Kind::Network));
+        assert_eq!(out.len(), 4);
+        assert_eq!(out[3].0, Kind::Cosmetic);
     }
 
     #[test]
     fn bundled_lists_are_valid() {
         let mut stats = Stats::new();
-        let rules = bundled_counted(&mut stats);
-        let chunks = chunks(&rules, CHUNK);
-        eprintln!(
-            "rules={} chunks={} skipped={stats:?}",
-            rules.len(),
-            chunks.len()
-        );
-        assert!(!chunks.is_empty());
-        for c in &chunks {
+        let parts = bundled_counted(&mut stats);
+        let out = assemble(parts, CHUNK);
+        let sizes: Vec<_> = out
+            .iter()
+            .map(|(k, c)| (*k, c.matches("\"trigger\"").count()))
+            .collect();
+        eprintln!("chunks={sizes:?} skipped={stats:?}");
+        assert!(out.iter().any(|(k, _)| *k == Kind::Network));
+        for (k, c) in &out {
             let v: Vec<Value> = serde_json::from_str(c).unwrap();
             assert!(v.len() <= CHUNK);
             for r in v {
                 check_filter(r["trigger"]["url-filter"].as_str().unwrap());
+                assert_eq!(
+                    r["action"]["type"] == "css-display-none",
+                    *k == Kind::Cosmetic
+                );
             }
         }
-        assert_eq!(bundled().len(), chunks.len());
+        assert_eq!(bundled().len(), out.len());
     }
 }
