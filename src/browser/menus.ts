@@ -52,6 +52,16 @@ export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
   await (await Menu.new({ items })).popup();
 }
 
+export async function sealMenu(secure: boolean, blocking: boolean, act: (off: boolean) => void) {
+  const items = [
+    await MenuItem.new({ text: secure ? "Secure connection" : "Not secure", enabled: false }),
+    await PredefinedMenuItem.new({ item: "Separator" }),
+    await CheckMenuItem.new({ text: "Block Ads on This Site", checked: blocking, action: () => act(blocking) }),
+  ];
+  // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
+  await (await Menu.new({ items })).popup();
+}
+
 export async function plusMenu(act: () => void) {
   // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
   await (await Menu.new({ items: [await MenuItem.new({ text: "New Private Tab", action: act })] })).popup();

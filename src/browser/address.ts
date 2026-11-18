@@ -33,3 +33,9 @@ export function sealOf(url: string): "secure" | "insecure" | null {
   const protocol = parse(url)?.protocol;
   return protocol === "https:" ? "secure" : protocol === "http:" ? "insecure" : null;
 }
+
+/** The lowercased host of an http(s) page, else null. */
+export function hostOf(url: string): string | null {
+  const u = parse(url);
+  return u && (u.protocol === "https:" || u.protocol === "http:") ? u.hostname.toLowerCase() : null;
+}

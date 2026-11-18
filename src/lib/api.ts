@@ -337,6 +337,8 @@ export const browserPlace = (id: number, rect: Rect | null) =>
 export const browserGo = (id: number, input: string) => invoke<void>("browser_go", { id, input });
 export const browserNav = (id: number, action: "back" | "forward" | "reload") =>
   invoke<void>("browser_nav", { id, action });
+export const browserAdblockSite = (host: string, off: boolean) =>
+  invoke<BrowserData>("browser_adblock_site", { host, off });
 export const browserData = () => invoke<BrowserData>("browser_data");
 export const browserSpaceAdd = (name: string, color: SpaceColor) =>
   invoke<BrowserData>("browser_space_add", { name, color });
