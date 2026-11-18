@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import * as api from "../lib/api";
 import { NoteEditor, type NoteEditorHandle } from "../notes/NoteEditor";
 import { openPane, basename } from "../shell/panes";
 import { shell } from "../shell/actions";
@@ -22,6 +23,23 @@ export function NoteBeside(props: {
     if (drag.current) props.onWidthDone(last.current);
     drag.current = null;
   };
+  // A missing note is not opened (the editor would create it): ask for another one.
+  const [missing, setMissing] = useState(false);
+  const pick = useRef(props.onPick);
+  pick.current = props.onPick;
+  useEffect(() => {
+    let live = true;
+    setMissing(false);
+    api.readText(props.path).catch((e: unknown) => {
+      if (live && e === "NotFound") {
+        setMissing(true);
+        pick.current();
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [props.path]);
   const name = basename(props.path).replace(/\.md$/, "");
 
   return (
@@ -52,6 +70,9 @@ export function NoteBeside(props: {
           </button>
         </div>
         <div className="editor-pane">
+          {missing ? (
+            <p className="browser-note">Note not found. Choose a note.</p>
+          ) : (
           <NoteEditor
             key={props.path}
             path={props.path}
@@ -62,6 +83,7 @@ export function NoteBeside(props: {
             }}
             onReady={props.onReady}
           />
+          )}
         </div>
       </div>
     </>
