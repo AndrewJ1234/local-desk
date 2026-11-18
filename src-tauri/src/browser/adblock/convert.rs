@@ -20,14 +20,16 @@
 //! `important` is ignored; anything else -> skipped.
 //!
 //! Element hiding: `##sel` and `a.com,b.com##sel` only; generic selectors are batched
-//! 1000 per `css-display-none` rule. Exceptions/procedural/scriptlet forms are skipped,
-//! as are selectors WebKit is likely to reject (`:has(`, `:if(`, `[-ext-` ...).
+//! 1000 per `css-display-none` rule. A selector with any `#@#` exception (on any domain, in
+//! either list) is left out of the generic batch; per-domain `##` rules are kept.
+//! Procedural/scriptlet forms are skipped, as are selectors WebKit is likely to reject
+//! (`:has(`, `:if(`, `[-ext-` ...).
 //!
 //! Output lists: every network list is `[its blocking rules..., ALL exception rules]`
 //! (`ignore-previous-rules` only acts inside its own list); element hiding is in separate
 //! lists, after the network ones.
 use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 const SELECTORS_PER_RULE: usize = 1000;
 const CHUNK: usize = 50_000;
@@ -43,23 +45,55 @@ struct Parts {
     block: Vec<Value>,
     allow: Vec<Value>,
     hide: Vec<Value>,
+    /// Generic `##` selectors, batched by `finish`.
+    generic: Vec<String>,
+    /// Selectors with a `#@#` exception (any domain): never hidden generically.
+    unhide: HashSet<String>,
+}
+
+impl Parts {
+    /// Batches the generic selectors into `hide`, minus those with an exception.
+    fn finish(mut self, stats: &mut Stats) -> Parts {
+        let generic = std::mem::take(&mut self.generic);
+        let kept: Vec<String> = generic
+            .into_iter()
+            .filter(|sel| {
+                let drop = self.unhide.contains(sel);
+                if drop {
+                    skip(stats, "cosmetic-generic-with-exception");
+                }
+                !drop
+            })
+            .collect();
+        for batch in kept.chunks(SELECTORS_PER_RULE) {
+            self.hide.push(json!({
+                "trigger": {"url-filter": ".*"},
+                "action": {"type": "css-display-none", "selector": batch.join(", ")}
+            }));
+        }
+        self
+    }
 }
 
 /// Rules in one flat order: blocking, exceptions, element hiding.
 pub fn convert(list: &str) -> Vec<Value> {
-    let p = convert_counted(list, &mut Stats::new());
+    let mut stats = Stats::new();
+    let p = convert_counted(list, &mut stats).finish(&mut stats);
     [p.block, p.allow, p.hide].concat()
 }
 
 fn convert_counted(list: &str, stats: &mut Stats) -> Parts {
     let (mut block, mut allow, mut hide, mut generic) = (vec![], vec![], vec![], vec![]);
+    let mut unhide = HashSet::new();
     for line in list.lines() {
         let line = line.trim();
         if line.is_empty() || line.starts_with('!') || line.starts_with("[Adblock") {
             continue;
         }
         if let Some((pos, kind)) = cosmetic_marker(line) {
-            if kind != "##" {
+            if kind == "#@#" {
+                unhide.insert(line[pos + 3..].to_string());
+            } else if kind != "##" {
                 skip(stats, "cosmetic-unsupported-form");
             } else if let Some((domains, sel)) = cosmetic(&line[..pos], &line[pos + 2..], stats) {
                 match domains {
@@ -85,13 +119,13 @@ fn convert_counted(list: &str, stats: &mut Stats) -> Parts {
             }
         }
     }
-    for batch in generic.chunks(SELECTORS_PER_RULE) {
-        hide.push(json!({
-            "trigger": {"url-filter": ".*"},
-            "action": {"type": "css-display-none", "selector": batch.join(", ")}
-        }));
+    Parts {
+        block,
+        allow,
+        hide,
+        generic,
+        unhide,
     }
-    Parts { block, allow, hide }
 }
 
 /// Earliest cosmetic marker in the line, if any.
@@ -334,7 +368,9 @@ fn bundled_counted(stats: &mut Stats) -> Parts {
     all.block.extend(p.block);
     all.allow.extend(p.allow);
     all.hide.extend(p.hide);
-    all
+    all.generic.extend(p.generic);
+    all.unhide.extend(p.unhide);
+    all.finish(stats)
 }
 
 /// Network lists first (each ends with all exceptions), then element-hiding lists.
@@ -465,7 +501,7 @@ mod tests {
         let parts = Parts {
             block: vec![json!({})],
             allow: vec![json!({}); 5],
-            hide: vec![],
+            ..Default::default()
         };
         assemble(parts, 5);
     }
@@ -514,6 +550,24 @@ mod tests {
     }
 
     #[test]
+    fn hiding_exceptions_drop_generic_selectors() {
+        let hidden = |r: &[Value]| -> Vec<String> {
+            r.iter()
+                .filter(|r| r["action"]["type"] == "css-display-none")
+                .map(|r| r["action"]["selector"].as_str().unwrap().to_string())
+                .collect()
+        };
+        assert!(hidden(&convert("##.x\na.com#@#.x")).is_empty());
+        assert!(hidden(&convert("##.x\n#@#.x")).is_empty());
+        assert_eq!(hidden(&convert("##.y")), [".y"]);
+        assert_eq!(hidden(&convert("##.x\n##.y\na.com#@#.x")), [".y"]);
+        // Per-domain hiding is kept even when the selector has an exception.
+        let r = convert("b.com##.x\na.com#@#.x");
+        assert_eq!(r.len(), 1);
+        assert_eq!(r[0]["trigger"]["if-domain"], json!(["*b.com"]));
+    }
+
+    #[test]
     fn skipped_lines() {
         for l in [
             "! comment",
@@ -555,6 +609,7 @@ mod tests {
             block: vec![json!({"action": {"type": "block"}}); 120_000],
             allow: vec![json!({"action": {"type": "ignore-previous-rules"}}); 100],
             hide: vec![json!({"action": {"type": "css-display-none"}}); 3],
+            ..Default::default()
         };
         let out = assemble(parts, 50_000);
         let net: Vec<_> = out.iter().filter(|(k, _)| *k == Kind::Network).collect();
