@@ -263,6 +263,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-browser-tab-seen",
     "allow-menu-browser-keys",
     "allow-browser-tab-keep",
+    "allow-browser-adblock-site",
     "allow-browser-save",
     "allow-browser-page-delete",
     "allow-browser-folder-rename",
