@@ -92,6 +92,8 @@ pub fn run() {
             if let Err(e) = &browser_db {
                 eprintln!("browser tabs unavailable: {e}");
             }
+            let off = browser_db.as_ref().ok().and_then(|db| db.data().ok());
+            browser::adblock::start(app.handle(), off.map(|d| d.adblock_off).unwrap_or_default());
             app.manage(browser::tabs::BrowserState {
                 db: std::sync::Mutex::new(browser_db),
             });

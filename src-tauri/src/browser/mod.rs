@@ -70,7 +70,9 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
     let url = search_or_url(&input)?;
     let window = app.get_window("main").ok_or("no main window")?;
     let (load_app, title_app, popup_app) = (app.clone(), app.clone(), app.clone());
-    let builder = WebviewBuilder::new(label(id), WebviewUrl::External(url))
+    // Opens at about:blank so the ad-block lists are on before the first real load.
+    let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
+    let builder = WebviewBuilder::new(label(id), WebviewUrl::External(blank))
         .incognito(is_private(id))
         .on_navigation(allowed_nav)
         .on_download(|_, _| false)
@@ -87,7 +89,8 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             NewWindowResponse::Deny
         })
         .on_page_load(move |_, load| {
-            if load.event() == PageLoadEvent::Finished {
+            // The about:blank start page is not a page of the tab: no store, no event.
+            if load.event() == PageLoadEvent::Finished && load.url().as_str() != "about:blank" {
                 let url = load.url().to_string();
                 tabs::save_page(&load_app, id, &url, None);
                 send_page(&load_app, id, url, None);
@@ -98,14 +101,16 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             tabs::save_page(&title_app, id, &url, Some(&title));
             send_page(&title_app, id, url, Some(title));
         });
-    window
+    let webview = window
         .add_child(
             builder,
             LogicalPosition::new(rect.x, rect.y),
             LogicalSize::new(rect.w, rect.h),
         )
         .map_err(|e| e.to_string())?;
-    Ok(())
+    // Both calls go to the main thread in order, so the lists are attached before the load.
+    adblock::attach_for(&webview, &adblock::host_of(&url));
+    webview.navigate(url).map_err(|e| e.to_string())
 }
 
 /// Put the tab over the page area, or hide it (`None`).
