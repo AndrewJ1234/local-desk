@@ -6,7 +6,7 @@ import { rankFiles } from "./rankFiles";
 import { on } from "../lib/events";
 
 /** Search box + results over every project and notes file name. Rendered only while visible. */
-export function FileSearch(props: { onOpen: (hit: api.FileHit) => void }) {
+export function FileSearch(props: { onOpen: (hit: api.FileHit) => void; filter?: (h: api.FileHit) => boolean }) {
   const [hits, setHits] = useState<api.FileHit[]>([]);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState("");
@@ -32,7 +32,8 @@ export function FileSearch(props: { onOpen: (hit: api.FileHit) => void }) {
     };
   }, [load]);
 
-  const results = useMemo(() => rankFiles(hits, query), [hits, query]);
+  const { filter } = props;
+  const results = useMemo(() => rankFiles(filter ? hits.filter(filter) : hits, query), [hits, query, filter]);
   // We rank ourselves (cmdk's own filter is off), so keep the highlight on the best match.
   useEffect(() => setSelected(results[0]?.path ?? ""), [results]);
 
