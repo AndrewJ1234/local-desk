@@ -37,7 +37,7 @@ whisper-rs = { version = "0.16", features = ["metal"] }
 mac-notification-sys = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGEventSource", "CGEventTypes"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError", "NSFileManager", "NSURL"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError", "NSFileManager", "NSURL", "NSArray"] }
 quick-xml = "0.42.0"
 
 # Ad blocker WebKit glue. Already in Cargo.lock through wry, so no new crate.

@@ -4,7 +4,7 @@
 use block2::RcBlock;
 use objc2::MainThreadMarker;
 use objc2::rc::Retained;
-use objc2_foundation::{NSError, NSString};
+use objc2_foundation::{NSArray, NSError, NSString};
 use objc2_web_kit::{WKContentRuleList, WKContentRuleListStore, WKUserContentController};
 use std::cell::RefCell;
 use tauri::{AppHandle, Webview};
@@ -15,25 +15,75 @@ thread_local! {
     static READY: RefCell<Vec<Retained<WKContentRuleList>>> = const { RefCell::new(Vec::new()) };
 }
 
-/// Looks up each list by id and compiles the missing ones. Must run on the main thread.
-pub fn start(app: AppHandle, lists: Vec<(String, String)>) {
+fn store() -> Option<Retained<WKContentRuleListStore>> {
     let Some(mtm) = MainThreadMarker::new() else {
         eprintln!("ad blocker: not on the main thread, lists not loaded");
-        return;
+        return None;
     };
     // SAFETY: called on the main thread, which `mtm` proves.
-    let Some(store) = (unsafe { WKContentRuleListStore::defaultStore(mtm) }) else {
+    let store = unsafe { WKContentRuleListStore::defaultStore(mtm) };
+    if store.is_none() {
         eprintln!("ad blocker: no WebKit rule list store");
-        return;
+    }
+    store
+}
+
+/// Asks WebKit which lists it has stored: removes our old ones, and loads the current ones
+/// without converting when all are there (else converts first). Must run on the main thread.
+pub fn start(app: AppHandle, hash: String) {
+    let Some(store) = store() else { return };
+    let store2 = store.clone();
+    let have = RcBlock::new(move |ids: *mut NSArray<NSString>| {
+        // SAFETY: WebKit passes either null or a valid array of strings, alive for this call.
+        let ids: Vec<String> = unsafe { ids.as_ref() }
+            .map(|a| a.to_vec().iter().map(|s| s.to_string()).collect())
+            .unwrap_or_default();
+        let plan = super::plan(&ids, &hash);
+        for id in &plan.stale {
+            remove(&store2, id);
+        }
+        match plan.complete {
+            Some(ids) => open(app.clone(), ids.into_iter().map(|id| (id, None)).collect()),
+            None => super::convert_and_compile(app.clone(), hash.clone()),
+        }
+    });
+    // SAFETY: `have` is a valid block; WebKit copies it for the call.
+    unsafe { store.getAvailableContentRuleListIdentifiers(Some(&have)) };
+}
+
+fn remove(store: &WKContentRuleListStore, id: &str) {
+    let name = id.to_string();
+    let done = RcBlock::new(move |err: *mut NSError| {
+        // SAFETY: WebKit passes either null or a valid NSError, alive for this call.
+        if let Some(e) = unsafe { err.as_ref() } {
+            eprintln!(
+                "ad blocker: could not remove old list {name}: {}",
+                e.localizedDescription()
+            );
+        }
+    });
+    // SAFETY: the id string and `done` are valid objects; WebKit copies them for the call.
+    unsafe {
+        store.removeContentRuleListForIdentifier_completionHandler(
+            Some(&NSString::from_str(id)),
+            Some(&done),
+        )
     };
+}
+
+/// Looks up each list by id; compiles it from its JSON when WebKit lacks it (no JSON: the
+/// list was reported stored, so a miss is only logged). Must run on the main thread.
+pub fn open(app: AppHandle, lists: Vec<(String, Option<String>)>) {
+    let Some(store) = store() else { return };
     for (id, json) in lists {
         let id = NSString::from_str(&id);
         let (store2, id2, app2) = (store.clone(), id.clone(), app.clone());
         let found = RcBlock::new(move |list: *mut WKContentRuleList, _: *mut NSError| {
             // SAFETY: WebKit passes either null or a valid rule list; `retain` keeps it alive.
-            match unsafe { Retained::retain(list) } {
-                Some(list) => ready(&app2, list),
-                None => compile(&store2, &id2, &json, app2.clone()),
+            match (unsafe { Retained::retain(list) }, &json) {
+                (Some(list), _) => ready(&app2, list),
+                (None, Some(json)) => compile(&store2, &id2, json, app2.clone()),
+                (None, None) => eprintln!("ad blocker: stored list {id2} is gone"),
             }
         });
         // SAFETY: `id` and `found` are valid objects; WebKit copies/retains them for the call.

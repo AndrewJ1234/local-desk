@@ -405,12 +405,25 @@ pub fn bundled() -> Vec<(Kind, String)> {
     assemble(bundled_counted(&mut Stats::new()), CHUNK)
 }
 
-/// `adblock-<n>-<16 hex of FNV-1a 64 of the chunk JSON>`: changes whenever the rules change.
-pub fn list_id(n: usize, json: &str) -> String {
-    let h = json.bytes().fold(0xcbf29ce484222325u64, |h, b| {
-        (h ^ b as u64).wrapping_mul(0x100000001b3)
-    });
-    format!("adblock-{n}-{h:016x}")
+/// FNV-1a 64 over `parts`, as 16 hex digits.
+fn fnv(parts: &[&str]) -> String {
+    let h = parts
+        .iter()
+        .flat_map(|p| p.bytes())
+        .fold(0xcbf29ce484222325u64, |h, b| {
+            (h ^ b as u64).wrapping_mul(0x100000001b3)
+        });
+    format!("{h:016x}")
+}
+
+/// Hash of both lists and of this converter's source: it changes whenever `bundled()` can
+/// change, so stored WebKit lists are reused without converting (and no hand-bumped version).
+pub fn bundle_hash() -> String {
+    fnv(&[
+        include_str!("../../../adblock/easylist.txt"),
+        include_str!("../../../adblock/easyprivacy.txt"),
+        include_str!("convert.rs"),
+    ])
 }
 
 #[cfg(test)]
@@ -599,8 +612,10 @@ mod tests {
     fn chunking_and_ids() {
         let rules = vec![json!({}); 120_001];
         assert_eq!(chunks(&rules, 50_000).len(), 3);
-        assert_eq!(list_id(0, ""), "adblock-0-cbf29ce484222325");
-        assert_ne!(list_id(0, "a"), list_id(0, "b"));
+        assert_eq!(fnv(&[]), "cbf29ce484222325");
+        assert_eq!(fnv(&["a", "b"]), fnv(&["ab"]));
+        assert_ne!(fnv(&["a"]), fnv(&["b"]));
+        assert_eq!(bundle_hash().len(), 16);
     }
 
     #[test]
