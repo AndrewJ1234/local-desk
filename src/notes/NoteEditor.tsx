@@ -127,6 +127,11 @@ export function appendText(doc: string, text: string): string {
   return `${doc === "" || doc.endsWith("\n") ? "" : "\n"}${text}\n`;
 }
 
+/** True when the inserted line is still exactly where `append` put it. */
+export function canRemove(doc: string, ins: Insert): boolean {
+  return ins.to <= doc.length && doc.slice(ins.from, ins.to) === ins.text;
+}
+
 export interface Insert {
   from: number;
   to: number;
@@ -260,7 +265,7 @@ export function NoteEditor(props: NoteEditorProps) {
           },
           remove(ins) {
             const v = view!;
-            if (ins.to > v.state.doc.length || v.state.sliceDoc(ins.from, ins.to) !== ins.text) return false;
+            if (!canRemove(v.state.doc.toString(), ins)) return false;
             v.dispatch({ changes: { from: ins.from, to: ins.to } });
             return true;
           },
