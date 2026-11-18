@@ -3,6 +3,7 @@ import { Command } from "cmdk";
 import { COMMANDS, type CommandInput } from "./commands";
 import { browserStore } from "../browser/store";
 import { openInBrowser } from "../browser/open";
+import { HIDDEN, paletteScore } from "./score";
 import { shell } from "../shell/actions";
 
 interface Asking {
@@ -50,7 +51,7 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
           {list.map((e) => (
             <Command.Item
               key={`${kind}-${e.id}`}
-              value={`${e.text}\u2063${kind}${e.id}`}
+              value={`${e.text}${HIDDEN}${kind}${e.id}`}
               onSelect={() => {
                 props.onClose();
                 if (kind === "tab") showTab(e.id);
@@ -90,7 +91,7 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
             <div cmdk-group-heading="">{asking.label} · Enter confirms · Esc cancels</div>
           </form>
         ) : (
-          <Command label="Command palette">
+          <Command label="Command palette" filter={paletteScore}>
             <Command.Input autoFocus placeholder="Type a command…" />
             <Command.List>
               <Command.Empty>No matching commands</Command.Empty>
