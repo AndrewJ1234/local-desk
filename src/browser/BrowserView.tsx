@@ -26,7 +26,7 @@ import { Toast } from "./Toast";
 import { throwawayIds } from "./cleanup";
 import { SpaceBox } from "./SpaceBox";
 import { SaveBox } from "./SaveBox";
-import { addedId, badgeText, foldersWith, spaceFolders } from "./folders";
+import { addedId, badgeText, foldersWith, noteLine, saveKeyTarget, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
 import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
@@ -179,6 +179,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const tab = data?.tabs.find((t) => t.id === visible);
   const visibleSpace = tab?.space ?? -1;
   const url = tab?.url ?? "";
+  const urlRef = useRef(url);
+  urlRef.current = url;
   const shown = active && !covered && box === null && !saving && !picking;
   const shownRef = useRef(shown);
   shownRef.current = shown;
@@ -387,6 +389,26 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     if (!cur || cur.url === "") return;
     setBox(null);
     setSaving((s) => !s);
+  };
+
+  // Adds the visible page as a line to the note beside; the tab stays. Resolves to an error sentence or null.
+  const onSaveNote = async (thought: string): Promise<string | null> => {
+    const h = noteRef.current;
+    const t = dataRef.current?.tabs.find((x) => x.id === visibleRef.current);
+    if (!h || !t) return "There is no note to save into.";
+    try {
+      const ins = h.append(noteLine(t.title, t.url, thought));
+      await h.save();
+      setSaving(false);
+      const name = (notePath.split("/").pop() ?? notePath).replace(/\.md$/, "");
+      // Undo does nothing when another editor is open by then.
+      say(`Added to ${name}`, () => {
+        if (noteRef.current === h && h.remove(ins)) void h.save();
+      });
+      return null;
+    } catch (e) {
+      return String(e);
+    }
   };
 
   // Saves the visible page and closes its tab. Resolves to an error sentence for the box, or null.
@@ -602,7 +624,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   useEffect(() => {
     const unlisten = onMenuBrowser((id) => {
       if (!activeRef.current) return;
-      if (id === "save") openSave();
+      if (id === "save") {
+        const t = saveKeyTarget(noteRef.current?.hasFocus() ?? false, urlRef.current !== "");
+        if (t === "note") void noteRef.current?.save();
+        else if (t === "box") openSave();
+      }
       else if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
       else if (id === "reload" || id === "back" || id === "forward") nav(id);
       else if (id.startsWith("space-")) {
@@ -770,6 +796,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           folders={spaceFolders(data, tab.space)}
           pages={data.pages}
           onSave={doSave}
+          note={noteOpen && notePath && noteRef.current ? { path: notePath, name: (notePath.split("/").pop() ?? notePath).replace(/\.md$/, "") } : undefined}
+          onSaveNote={onSaveNote}
           onCancel={() => setSaving(false)}
         />
       )}
