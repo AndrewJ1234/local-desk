@@ -413,11 +413,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       const privOthers = privRef.current.filter((x) => x.space === t.space && x.id !== id);
       for (const p of privOthers) await closePrivate(p.id);
       const n = others.length + privOthers.length;
-      if (n)
-        say(
-          privOthers.length ? `Closed ${n} tabs (private tabs are not restored)` : n === 1 ? "Closed tab" : `Closed ${n} tabs`,
-          () => reopen(closed),
-        );
+      // Undo restores stored tabs only; private tabs leave nothing to restore.
+      const text = n === 1 ? "Closed tab" : `Closed ${n} tabs`;
+      if (n) say(privOthers.length && others.length ? `${text} (private tabs are not restored)` : text, others.length ? () => reopen(closed) : undefined);
       setFresh(undefined);
       await apply(isPrivate(id) ? d : await browserTabSeen(id), id);
     });
