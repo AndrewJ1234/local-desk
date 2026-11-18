@@ -45,6 +45,7 @@ describe("activeSpaceId / visibleTabId", () => {
     tabs: [tab(1, 10), tab(2, 50, { space: 2 }), tab(3, 30, { space: 2 })],
     folders: [],
     pages: [],
+    adblock_off: [],
   };
   it("pick the largest seen_ms", () => {
     expect(activeSpaceId(d)).toBe(2);
