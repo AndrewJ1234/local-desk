@@ -42,4 +42,15 @@ describe("private tabs", () => {
       { kind: "page", id: 10, url: "https://q.com/", text: "Named — Reading" },
     ]);
   });
+
+  it("keeps tabs of an unknown space at the end", () => {
+    const orphan = tab(PRIVATE_BASE, 99, "https://o.com/");
+    expect(withPrivate(data, [orphan]).tabs[3]).toBe(orphan);
+  });
+  it("palette falls back to the url when there is no host", () => {
+    const d = { ...data, tabs: [tab(1, 1, "not a url")] };
+    expect(paletteEntries(d, [])[0].text).toBe("not a url — Work");
+    const f = { ...data, tabs: [tab(1, 1, "about:blank")] };
+    expect(paletteEntries(f, [])[0].text).toBe("about:blank — Work");
+  });
 });

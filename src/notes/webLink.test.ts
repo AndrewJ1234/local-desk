@@ -25,4 +25,32 @@ describe("webLinkAt", () => {
     expect(webLinkAt("<javascript:alert(1)>", 5)).toBeNull();
     expect(webLinkAt("[[note]]", 3)).toBeNull();
   });
+
+  it("keeps balanced parentheses in a markdown url", () => {
+    const t = "[w](https://en.wikipedia.org/wiki/Foo_(bar))";
+    expect(webLinkAt(t, 1)).toBe("https://en.wikipedia.org/wiki/Foo_(bar)");
+    expect(webLinkAt(t, 20)).toBe("https://en.wikipedia.org/wiki/Foo_(bar)");
+  });
+  it("strips trailing punctuation from bare urls", () => {
+    expect(webLinkAt("see https://a.com.", 6)).toBe("https://a.com");
+    expect(webLinkAt("see https://a.com, ok", 6)).toBe("https://a.com");
+    expect(webLinkAt("see https://a.com.", 17)).toBeNull();
+  });
+  it("ignores a markdown link title", () => {
+    const t = '[x](https://a.com "t")';
+    expect(webLinkAt(t, 1)).toBe("https://a.com");
+    expect(webLinkAt(t, 8)).toBe("https://a.com");
+  });
+  it("uses the clicked character: end is outside, next link starts there", () => {
+    expect(webLinkAt("[x](https://a.com)", 18)).toBeNull();
+    const t = "<https://a.com><https://b.com>";
+    expect(webLinkAt(t, 14)).toBe("https://a.com");
+    expect(webLinkAt(t, 15)).toBe("https://b.com");
+  });
+  it("scheme check is case-insensitive and strict", () => {
+    expect(webLinkAt("[x](JAVASCRIPT:alert(1))", 2)).toBeNull();
+    expect(webLinkAt("<JAVASCRIPT:alert(1)>", 5)).toBeNull();
+    expect(webLinkAt("[x](data:text/html,hi)", 2)).toBeNull();
+    expect(webLinkAt("HTTPS://A.COM", 3)).toBe("HTTPS://A.COM");
+  });
 });

@@ -10,16 +10,19 @@ export const nextPrivateId = (priv: Tab[]): number =>
 
 /** Private tabs go after the stored tabs of their own space; each space keeps its order. */
 export function withPrivate(d: BrowserData, priv: Tab[]): BrowserData {
+  const known = new Set(d.spaces.map((s) => s.id));
   const tabs = d.spaces.flatMap((s) => [
     ...d.tabs.filter((t) => t.space === s.id),
     ...priv.filter((t) => t.space === s.id),
   ]);
-  return { ...d, tabs };
+  // A tab of an unknown space is kept, at the end, never dropped.
+  const orphans = [...d.tabs, ...priv].filter((t) => !known.has(t.space));
+  return { ...d, tabs: [...tabs, ...orphans] };
 }
 
 const host = (url: string): string => {
   try {
-    return new URL(url).host;
+    return new URL(url).host || url;
   } catch {
     return url;
   }
