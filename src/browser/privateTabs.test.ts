@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { BrowserData, Tab } from "./tabs";
-import { PRIVATE_BASE, isPrivate, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
+import { PRIVATE_BASE, isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
 
 const tab = (id: number, space: number, url: string, title = ""): Tab =>
   ({ id, space, url, title, seen_ms: 0, keep_awake: false });
@@ -52,5 +52,19 @@ describe("private tabs", () => {
     expect(paletteEntries(d, [])[0].text).toBe("not a url — Work");
     const f = { ...data, tabs: [tab(1, 1, "about:blank")] };
     expect(paletteEntries(f, [])[0].text).toBe("about:blank — Work");
+  });
+});
+
+describe("nextAfterClose", () => {
+  const ts = [tab(1, 1, "a"), tab(2, 2, "b"), tab(PRIVATE_BASE, 1, "p"), tab(PRIVATE_BASE + 1, 1, "q")];
+  it("takes the next tab of the same space", () => {
+    expect(nextAfterClose(ts, PRIVATE_BASE)?.id).toBe(PRIVATE_BASE + 1);
+  });
+  it("takes the previous one when it is last", () => {
+    expect(nextAfterClose(ts, PRIVATE_BASE + 1)?.id).toBe(PRIVATE_BASE);
+  });
+  it("is undefined for the only tab of a space or an unknown id", () => {
+    expect(nextAfterClose(ts, 2)).toBeUndefined();
+    expect(nextAfterClose(ts, 99)).toBeUndefined();
   });
 });

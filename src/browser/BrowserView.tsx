@@ -31,7 +31,8 @@ import { SaveBox } from "./SaveBox";
 import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
 import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
-import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
+import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor, type Tab } from "./tabs";
+import { isPrivate, nextAfterClose, nextPrivateId, withPrivate } from "./privateTabs";
 import { displayAddress, sealOf } from "./address";
 import { takePendingUrl } from "./open";
 import { basename } from "../shell/panes";
@@ -134,6 +135,14 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const dataRef = useRef<BrowserData | null>(null);
   const visibleRef = useRef(-1);
+  // Private tabs live only here, in memory. `data` is exactly what Rust stored; `view` adds the private tabs.
+  const [priv, setPriv] = useState<Tab[]>([]);
+  const privRef = useRef<Tab[]>([]);
+  const setPrivate = (next: Tab[]) => {
+    privRef.current = next;
+    setPriv(next);
+  };
+  const viewOf = (d: BrowserData) => withPrivate(d, privRef.current);
   const open = useRef(new Set<number>());
   // Mirror of `open` for the tab tiles: a tab is awake when its webview is really open.
   useEffect(() => {
@@ -187,7 +196,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     queue.current = queue.current.then(fn).catch((e) => setError(String(e)));
   };
 
-  const tab = data?.tabs.find((t) => t.id === visible);
+  const view = data && withPrivate(data, priv);
+  const tab = view?.tabs.find((t) => t.id === visible);
+  const visPrivate = isPrivate(visible);
   const visibleSpace = tab?.space ?? -1;
   const url = tab?.url ?? "";
   const urlRef = useRef(url);
@@ -195,14 +206,15 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Notes that link to the visible page. A reply for an older page is dropped.
   const [noteHits, setNoteHits] = useState<string[]>([]);
   const refreshHits = (u: string) => {
-    if (u === "") return setNoteHits([]);
+    // A private page is never looked up in the notes.
+    if (u === "" || isPrivate(visibleRef.current)) return setNoteHits([]);
     const clean = sansFragment(u);
     const text = noteSearchText(u);
     (text === null ? Promise.resolve([] as string[]) : notesWithText(text).catch(() => [] as string[])).then(
       (r) => sansFragment(urlRef.current) === clean && setNoteHits(r),
     );
   };
-  useEffect(() => refreshHits(url), [url]);
+  useEffect(() => refreshHits(url), [url, visible]);
   // The notes index updates after the file watcher's sync (also at app start), then this fires.
   useEffect(() => {
     const p = onIndexChanged(() => refreshHits(urlRef.current));
@@ -219,18 +231,24 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const apply = async (next: BrowserData, vis: number) => {
     const prev = visibleRef.current;
     // The tab being left counts as seen now; then `vis` is seen last, so it stays the newest.
-    if (prev !== vis && next.tabs.some((x) => x.id === prev) && next.tabs.some((x) => x.id === vis)) {
-      await browserTabSeen(prev);
-      next = await browserTabSeen(vis);
+    const v0 = viewOf(next);
+    if (prev !== vis && v0.tabs.some((x) => x.id === prev) && v0.tabs.some((x) => x.id === vis)) {
+      // A private id never reaches a stored-tab command.
+      if (!isPrivate(prev)) await browserTabSeen(prev);
+      if (!isPrivate(vis)) next = await browserTabSeen(vis);
     }
     dataRef.current = next;
     visibleRef.current = vis;
     setData(next);
     setVisible(vis);
-    const t = next.tabs.find((x) => x.id === vis);
+    const v = viewOf(next);
+    const t = v.tabs.find((x) => x.id === vis);
     if (!t) return;
     if (prev !== vis && open.current.has(prev)) await browserPlace(prev, null);
-    const plan = syncPlan(open.current, awakeIds(next.tabs, vis), t);
+    // Private tabs are always awake; they do not take a "recent" place from the stored tabs.
+    const awake = awakeIds(v.tabs.filter((x) => !isPrivate(x.id) || x.id === vis), vis);
+    for (const x of privRef.current) awake.add(x.id);
+    const plan = syncPlan(open.current, awake, t);
     for (const id of plan.close) {
       await browserClose(id);
       open.current.delete(id);
@@ -245,15 +263,37 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
 
   const switchTo = async (id: number) => {
     setFresh(undefined);
-    if (id !== visibleRef.current) await apply(await browserTabSeen(id), id);
+    if (id === visibleRef.current) return;
+    if (isPrivate(id)) {
+      // Private: no stored command; its seen time is kept here.
+      setPrivate(privRef.current.map((t) => (t.id === id ? { ...t, seen_ms: Date.now() } : t)));
+      return apply(dataRef.current!, id);
+    }
+    await apply(await browserTabSeen(id), id);
   };
   const pick = (id: number) => run(() => switchTo(id));
+
+  // Where a new stored tab goes: after the visible tab, or at the end of the space when that one is private.
+  const storedAt = (d: BrowserData, cur: Tab) => {
+    const mates = d.tabs.filter((t) => t.space === cur.space);
+    return isPrivate(cur.id) ? mates.length : mates.findIndex((t) => t.id === cur.id) + 1;
+  };
+
+  const newPrivateTab = () =>
+    run(async () => {
+      const d0 = dataRef.current!;
+      const cur = viewOf(d0).tabs.find((t) => t.id === visibleRef.current)!;
+      const id = nextPrivateId(privRef.current);
+      setPrivate([...privRef.current, { id, space: cur.space, url: "", title: "", seen_ms: Date.now(), keep_awake: false }]);
+      setFresh(id);
+      await apply(d0, id);
+    });
 
   const addTab = (url: string) =>
     run(async () => {
       const d0 = dataRef.current!;
-      const cur = d0.tabs.find((t) => t.id === visibleRef.current)!;
-      const at = d0.tabs.filter((t) => t.space === cur.space).findIndex((t) => t.id === cur.id) + 1;
+      const cur = viewOf(d0).tabs.find((t) => t.id === visibleRef.current)!;
+      const at = storedAt(d0, cur);
       const d1 = await browserTabAdd(cur.space, at, url);
       const known = new Set(d0.tabs.map((t) => t.id));
       const id = d1.tabs.find((t) => !known.has(t.id))!.id;
@@ -290,9 +330,26 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       if (count === 1) await switchTo(last);
     });
 
+  // Closes a private tab: its webview and its entry here. No stored command, no Undo.
+  const closePrivate = async (id: number) => {
+    setPrivate(privRef.current.filter((x) => x.id !== id));
+    if (open.current.has(id)) await browserClose(id);
+    open.current.delete(id);
+  };
+
   const closeTab = (id: number) =>
     run(async () => {
       const d0 = dataRef.current!;
+      if (isPrivate(id)) {
+        const v = viewOf(d0);
+        const t = v.tabs.find((x) => x.id === id);
+        if (!t) return;
+        const next = nextAfterClose(v.tabs, id);
+        await closePrivate(id);
+        if (id !== visibleRef.current) return apply(d0, visibleRef.current);
+        if (!next) return apply(d0, visibleTabId(d0, t.space));
+        return switchTo(next.id);
+      }
       const t = d0.tabs.find((x) => x.id === id);
       if (!t) return;
       const mates = d0.tabs.filter((x) => x.space === t.space);
@@ -311,6 +368,16 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const duplicateTab = (id: number) =>
     run(async () => {
       const d0 = dataRef.current!;
+      if (isPrivate(id)) {
+        const t = privRef.current.find((x) => x.id === id);
+        if (!t) return;
+        const nid = nextPrivateId(privRef.current);
+        const i = privRef.current.findIndex((x) => x.id === id);
+        const copy = { ...t, id: nid, seen_ms: Date.now() };
+        setPrivate([...privRef.current.slice(0, i + 1), copy, ...privRef.current.slice(i + 1)]);
+        setFresh(nid);
+        return apply(d0, nid);
+      }
       const t = d0.tabs.find((x) => x.id === id);
       if (!t) return;
       const at = d0.tabs.filter((x) => x.space === t.space).findIndex((x) => x.id === id) + 1;
@@ -323,24 +390,27 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
 
   const closeOthers = (id: number) =>
     run(async () => {
-      const d0 = dataRef.current!;
-      const t = d0.tabs.find((x) => x.id === id);
+      let d = dataRef.current!;
+      const t = viewOf(d).tabs.find((x) => x.id === id);
       if (!t) return;
-      const others = d0.tabs.filter((x) => x.space === t.space && x.id !== id);
-      const closed = closedOf(d0, others.map((o) => o.id));
+      const others = d.tabs.filter((x) => x.space === t.space && x.id !== id);
+      const closed = closedOf(d, others.map((o) => o.id));
       for (const o of others) {
-        await browserTabDelete(o.id);
+        d = await browserTabDelete(o.id);
         open.current.delete(o.id);
       }
+      // Private others close too, without Undo.
+      for (const p of privRef.current.filter((x) => x.space === t.space && x.id !== id)) await closePrivate(p.id);
       if (others.length) say(others.length === 1 ? "Closed tab" : `Closed ${others.length} tabs`, () => reopen(closed));
       setFresh(undefined);
-      await apply(await browserTabSeen(id), id);
+      await apply(isPrivate(id) ? d : await browserTabSeen(id), id);
     });
 
   const onTabMenu = async (id: number) => {
-    const t = dataRef.current?.tabs.find((x) => x.id === id);
+    const t = viewOf(dataRef.current!).tabs.find((x) => x.id === id);
     if (!t) return;
     await tabMenu(t, (a: TabAct) => {
+      if (isPrivate(id) && (a === "keep" || a === "save")) return; // never offered; never run
       if (a === "keep")
         run(async () => {
           const cur = dataRef.current?.tabs.find((x) => x.id === id);
@@ -364,7 +434,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     if (a.kind === "switch")
       run(async () => {
         const cur = dataRef.current;
-        if (cur) await switchTo(visibleTabId(cur, a.id));
+        if (cur) await switchTo(visibleTabId(viewOf(cur), a.id));
       });
     else if (a.kind === "new" || a.kind === "rename") {
       setBoxError(null);
@@ -387,10 +457,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     run(async () => {
       const d0 = dataRef.current!;
       for (const t of d0.tabs) if (t.space === id) open.current.delete(t.id);
+      for (const p of privRef.current.filter((x) => x.space === id)) await closePrivate(p.id);
       const d1 = await browserSpaceDelete(id);
-      const vis = d1.tabs.some((t) => t.id === visibleRef.current)
+      const vis = viewOf(d1).tabs.some((t) => t.id === visibleRef.current)
         ? visibleRef.current
-        : visibleTabId(d1, activeSpaceId(d1));
+        : visibleTabId(viewOf(d1), activeSpaceId(d1));
       setFresh(undefined);
       await apply(d1, vis);
     });
@@ -413,6 +484,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     });
 
   const openSave = () => {
+    if (isPrivate(visibleRef.current)) return; // a private page is never saved
     const cur = dataRef.current?.tabs.find((t) => t.id === visibleRef.current);
     if (!cur || cur.url === "") return;
     setBox(null);
@@ -422,6 +494,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Adds the visible page as a line to the note beside; the tab stays. Resolves to an error sentence or null.
   const onSaveNote = async (thought: string): Promise<string | null> => {
     const h = noteRef.current;
+    if (isPrivate(visibleRef.current)) return "A private page is not saved.";
     const t = dataRef.current?.tabs.find((x) => x.id === visibleRef.current);
     if (!h || !t) return "There is no note to save into.";
     try {
@@ -449,6 +522,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
        try {
         const d0 = dataRef.current!;
         const id = visibleRef.current;
+        if (isPrivate(id)) return resolve("A private page is not saved.");
         const t = d0.tabs.find((x) => x.id === id);
         if (!t) return resolve("There is no page to save.");
         const mates = d0.tabs.filter((x) => x.space === t.space);
@@ -488,8 +562,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const openAll = (folder: number) =>
     run(async () => {
       const d0 = dataRef.current!;
-      const cur = d0.tabs.find((t) => t.id === visibleRef.current)!;
-      const at = d0.tabs.filter((t) => t.space === cur.space).findIndex((t) => t.id === cur.id) + 1;
+      const cur = viewOf(d0).tabs.find((t) => t.id === visibleRef.current)!;
+      const at = storedAt(d0, cur);
       let d = d0;
       let first: number | undefined;
       let n = 0;
@@ -596,6 +670,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
 
   useEffect(() => {
     const unlisten = onBrowserPage((p) => {
+      if (isPrivate(p.id)) {
+        // A private page only updates the in-memory list.
+        setPrivate(privRef.current.map((t) => (t.id === p.id ? { ...t, url: p.url, title: p.title ?? t.title } : t)));
+        return;
+      }
       setData((d) =>
         d && { ...d, tabs: d.tabs.map((t) => (t.id === p.id ? { ...t, url: p.url, title: p.title ?? t.title } : t)) });
       dataRef.current &&= {
@@ -657,7 +736,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     const unlisten = onMenuBrowser((id) => {
       if (!activeRef.current) return;
       if (id === "save") {
-        const t = saveKeyTarget(noteRef.current?.hasFocus() ?? false, urlRef.current !== "");
+        const t = saveKeyTarget(noteRef.current?.hasFocus() ?? false, urlRef.current !== "" && !isPrivate(visibleRef.current));
         if (t === "note") void noteRef.current?.save();
         else if (t === "box") openSave();
       } else if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
@@ -666,7 +745,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         const n = Number(id.slice(6)) - 1;
         run(async () => {
           const d = dataRef.current;
-          if (d?.spaces[n]) await switchTo(visibleTabId(d, d.spaces[n].id));
+          if (d?.spaces[n]) await switchTo(visibleTabId(viewOf(d), d.spaces[n].id));
         });
       }
     });
@@ -716,6 +795,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!live} />
         </div>
         <div className="browser-address" title={tab?.title}>
+          {visPrivate && <span className="browser-private">Private</span>}
           {!editing && <Seal url={url} />}
           {!editing && !live && (
             <span className="browser-hint" aria-hidden="true">
@@ -750,7 +830,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               }
             }}
           />
-          {live && !editing && data && badgeText(foldersWith(data, url), noteHits.length) !== "" && (
+          {live && !editing && !visPrivate && data && badgeText(foldersWith(data, url), noteHits.length) !== "" && (
             <button
               className="browser-badge"
               onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct, noteHits)}
@@ -767,7 +847,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           )}
         </div>
         <div className="browser-nav" style={{ justifyContent: "flex-end" }}>
-          <button className="browser-icon browser-save" title="Save to Folder (⌘S)" onClick={openSave} disabled={!live}>
+          <button className="browser-icon browser-save" title="Save to Folder (⌘S)" onClick={openSave} disabled={!live || visPrivate}>
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
             </svg>
@@ -797,15 +877,16 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           </button>
         </div>
       </div>
-      {data && tab && (
+      {view && tab && (
         <TabRow
-          tabs={data.tabs.filter((t) => t.space === tab.space)}
+          tabs={view.tabs.filter((t) => t.space === tab.space)}
           visible={visible}
           fresh={fresh}
           awake={new Set([...openIds, ...data.tabs.filter((t) => t.keep_awake).map((t) => t.id)])}
           onPick={pick}
           onClose={closeTab}
           onNew={() => addTab("")}
+          onNewPrivate={newPrivateTab}
           onMenu={(id) => void onTabMenu(id)}
         />
       )}

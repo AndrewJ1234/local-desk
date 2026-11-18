@@ -20,6 +20,15 @@ export function withPrivate(d: BrowserData, priv: Tab[]): BrowserData {
   return { ...d, tabs: [...tabs, ...orphans] };
 }
 
+/** The tab to show after `id` closes: the next one in its space, else the previous one. */
+export function nextAfterClose(tabs: Tab[], id: number): Tab | undefined {
+  const t = tabs.find((x) => x.id === id);
+  if (!t) return undefined;
+  const mates = tabs.filter((x) => x.space === t.space);
+  const i = mates.findIndex((x) => x.id === id);
+  return mates[i + 1] ?? mates[i - 1];
+}
+
 const host = (url: string): string => {
   try {
     return new URL(url).host || url;
