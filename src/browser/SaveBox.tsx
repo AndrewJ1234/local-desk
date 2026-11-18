@@ -90,16 +90,16 @@ export function SaveBox({ title, folders, pages, onSave, note, onSaveNote, onCan
       />
       {rows.map((r, i) => (
         <Fragment key={r.kind === "folder" ? r.folder.id : r.kind}>
-        {r.kind === "note" && <div className="save-sec">Note beside</div>}
-        {r.kind === "folder" && rows[i - 1]?.kind !== "folder" && <div className="save-sec">Folders</div>}
-        <div className={`save-row${i === at ? " sel" : ""}`} onClick={() => void save(r)}>
-          <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-            <path d={r.kind === "folder" ? FOLDER : r.kind === "note" ? NOTE : PLUS} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-          {r.kind === "folder" ? r.folder.name : r.kind === "new" ? `New folder “${r.name}”` : r.name}
-          {r.kind === "folder" && <span className="save-k">{pages.filter((p) => p.folder === r.folder.id).length}</span>}
-          {r.kind === "note" && <span className="save-k">keeps the tab</span>}
-        </div>
+          {r.kind === "note" && <div className="save-sec">Note beside</div>}
+          {r.kind === "folder" && rows[i - 1]?.kind !== "folder" && <div className="save-sec">Folders</div>}
+          <div className={`save-row${i === at ? " sel" : ""}`} onClick={() => void save(r)}>
+            <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+              <path d={r.kind === "folder" ? FOLDER : r.kind === "note" ? NOTE : PLUS} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            {r.kind === "folder" ? r.folder.name : r.kind === "new" ? `New folder “${r.name}”` : r.name}
+            {r.kind === "folder" && <span className="save-k">{pages.filter((p) => p.folder === r.folder.id).length}</span>}
+            {r.kind === "note" && <span className="save-k">keeps the tab</span>}
+          </div>
         </Fragment>
       ))}
       <input

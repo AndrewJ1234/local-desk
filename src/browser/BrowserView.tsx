@@ -18,6 +18,7 @@ import {
   browserTabKeep,
   browserTabSeen,
   notesWithText,
+  onIndexChanged,
   onBrowserPage,
   onMenuBrowser,
   type Rect,
@@ -33,6 +34,7 @@ import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type Folder
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor } from "./tabs";
 import { displayAddress, sealOf } from "./address";
 import { takePendingUrl } from "./open";
+import { basename } from "../shell/panes";
 import { on } from "../lib/events";
 import { FileSearch } from "../search/FileSearch";
 import { NoteBeside } from "./NoteBeside";
@@ -115,6 +117,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   });
   const [picking, setPicking] = useState(false);
   const noteRef = useRef<NoteEditorHandle | null>(null);
+  const [noteReady, setNoteReady] = useState(false);
   const [visible, setVisible] = useState(-1);
   const [fresh, setFresh] = useState<number>();
   const [text, setText] = useState("");
@@ -187,6 +190,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const tab = data?.tabs.find((t) => t.id === visible);
   const visibleSpace = tab?.space ?? -1;
   const url = tab?.url ?? "";
+  const urlRef = useRef(url);
+  urlRef.current = url;
   // Notes that link to the visible page. A reply for an older page is dropped.
   const [noteHits, setNoteHits] = useState<string[]>([]);
   const refreshHits = (u: string) => {
@@ -197,8 +202,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       .then((r) => sansFragment(urlRef.current) === clean && setNoteHits(r));
   };
   useEffect(() => refreshHits(url), [url]);
-  const urlRef = useRef(url);
-  urlRef.current = url;
+  // The notes index updates after the file watcher's sync (also at app start), then this fires.
+  useEffect(() => {
+    const p = onIndexChanged(() => refreshHits(urlRef.current));
+    return () => void p.then((u) => u());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const shown = active && !covered && box === null && !saving && !picking;
   const shownRef = useRef(shown);
   shownRef.current = shown;
@@ -418,8 +427,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       const ins = h.append(noteLine(t.title, t.url, thought));
       await h.save();
       setSaving(false);
-      refreshHits(t.url);
-      const name = (notePath.split("/").pop() ?? notePath).replace(/\.md$/, "");
+      const name = basename(notePath).replace(/\.md$/, "");
       // Undo does nothing when another editor is open by then.
       say(`Added to ${name}`, () => {
         if (noteRef.current === h && h.remove(ins)) void h.save();
@@ -491,7 +499,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       await apply(d, first);
     });
 
-  const onFolderAct = (a: FolderAct) => 
+  const onFolderAct = (a: FolderAct) =>
     a.kind === "open" ? addTab(a.url) : a.kind === "note" ? openBeside(a.path) : openAll(a.folder);
 
   // Card menus: Remove from Folder, Rename…, Delete Folder…
@@ -648,8 +656,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         const t = saveKeyTarget(noteRef.current?.hasFocus() ?? false, urlRef.current !== "");
         if (t === "note") void noteRef.current?.save();
         else if (t === "box") openSave();
-      }
-      else if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
+      } else if (id === "location") void browserFocusMain().catch(() => {}).then(() => field.current?.focus());
       else if (id === "reload" || id === "back" || id === "forward") nav(id);
       else if (id.startsWith("space-")) {
         const n = Number(id.slice(6)) - 1;
@@ -816,7 +823,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           folders={spaceFolders(data, tab.space)}
           pages={data.pages}
           onSave={doSave}
-          note={noteOpen && notePath && noteRef.current ? { path: notePath, name: (notePath.split("/").pop() ?? notePath).replace(/\.md$/, "") } : undefined}
+          note={noteOpen && notePath && noteReady ? { path: notePath, name: basename(notePath).replace(/\.md$/, "") } : undefined}
           onSaveNote={onSaveNote}
           onCancel={() => setSaving(false)}
         />
@@ -847,7 +854,10 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           onWidthDone={(w) => store("browserNoteWidth", String(w))}
           onPick={() => setPicking(true)}
           onOpenNote={setNote}
-          onReady={(h) => (noteRef.current = h)}
+          onReady={(h) => {
+            noteRef.current = h;
+            setNoteReady(h !== null);
+          }}
         />
       )}
       </div>

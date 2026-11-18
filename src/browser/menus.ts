@@ -1,4 +1,5 @@
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
+import { basename } from "../shell/panes";
 import { menuTitle } from "./folders";
 import type { Folder, Page, Space, Tab } from "./tabs";
 
@@ -74,7 +75,7 @@ export async function foldersMenu(folders: Folder[], pages: Page[], act: (a: Fol
       : [await MenuItem.new({ text: "No folders yet. Press ⌘S on a page.", enabled: false })];
   if (folders.length && notes.length) items.push(await PredefinedMenuItem.new({ item: "Separator" }));
   for (const path of notes) {
-    const name = (path.split("/").pop() ?? path).replace(/\.md$/, "");
+    const name = basename(path).replace(/\.md$/, "");
     items.push(await MenuItem.new({ text: `${menuTitle(name)} — Open Beside`, action: () => act({ kind: "note", path }) }));
   }
   // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
