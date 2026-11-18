@@ -32,9 +32,10 @@ import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarge
 import { FolderCards } from "./FolderCards";
 import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, awakeIds, syncPlan, visibleTabId, type BrowserData, type SpaceColor, type Tab } from "./tabs";
-import { isPrivate, nextAfterClose, nextPrivateId, withPrivate } from "./privateTabs";
+import { isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
 import { displayAddress, sealOf } from "./address";
-import { takePendingUrl } from "./open";
+import { openInBrowser, takePendingUrl } from "./open";
+import { setBrowserActions, setBrowserEntries } from "./store";
 import { basename } from "../shell/panes";
 import { on } from "../lib/events";
 import { FileSearch } from "../search/FileSearch";
@@ -288,6 +289,14 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       setFresh(id);
       await apply(d0, id);
     });
+
+  // The palette reads these. Latest closure wins.
+  useEffect(() => {
+    if (data) setBrowserEntries(paletteEntries(data, priv));
+  }, [data, priv]);
+  useEffect(() => {
+    setBrowserActions({ show: (id) => void pick(id), open: openInBrowser, newPrivate: () => void newPrivateTab() });
+  });
 
   const addTab = (url: string) =>
     run(async () => {

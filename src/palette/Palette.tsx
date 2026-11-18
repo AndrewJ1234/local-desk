@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Command } from "cmdk";
 import { COMMANDS, type CommandInput } from "./commands";
+import { browserStore } from "../browser/store";
+import { openInBrowser } from "../browser/open";
+import { shell } from "../shell/actions";
 
 interface Asking {
   label: string;
@@ -32,6 +35,34 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
       // Only pre-fill if the owner has not started typing.
       .then((v) => setAsking((a) => (a?.input === input && a.value === "" ? { ...a, value: v } : a)))
       .catch(() => {});
+  };
+
+  const entries = browserStore.entries();
+  const showTab = (id: number) => {
+    shell.switchWorkspace("browser");
+    requestAnimationFrame(() => browserStore.show(id));
+  };
+  const group = (kind: "tab" | "page", heading: string) => {
+    const list = entries.filter((e) => e.kind === kind);
+    return (
+      list.length > 0 && (
+        <Command.Group heading={heading}>
+          {list.map((e) => (
+            <Command.Item
+              key={`${kind}-${e.id}`}
+              value={`${kind} ${e.id} ${e.text}`}
+              onSelect={() => {
+                props.onClose();
+                if (kind === "tab") showTab(e.id);
+                else openInBrowser(e.url);
+              }}
+            >
+              {e.text}
+            </Command.Item>
+          ))}
+        </Command.Group>
+      )
+    );
   };
 
   return (
@@ -81,6 +112,8 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
                   </Command.Item>
                 ))}
               </Command.Group>
+              {group("tab", "Tabs")}
+              {group("page", "Saved pages")}
             </Command.List>
           </Command>
         )}
