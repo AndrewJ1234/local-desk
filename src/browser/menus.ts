@@ -2,6 +2,7 @@ import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tau
 import { basename } from "../shell/panes";
 import { menuTitle } from "./folders";
 import type { Folder, Page, Space, Tab } from "./tabs";
+import { isPrivate } from "./privateTabs";
 
 export type SpaceAct = { kind: "switch"; id: number } | { kind: "new" } | { kind: "rename" } | { kind: "delete" };
 export type TabAct = "save" | "keep" | "duplicate" | "close" | "close-others";
@@ -32,10 +33,16 @@ export async function spaceMenu(spaces: Space[], current: number, act: (a: Space
 }
 
 export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
+  // A private tab is never saved and never kept awake: those two items are not offered.
+  const stored = isPrivate(tab.id)
+    ? []
+    : [
+        await MenuItem.new({ text: "Save to Folder…", enabled: tab.url !== "", action: () => act("save") }),
+        await PredefinedMenuItem.new({ item: "Separator" }),
+        await MenuItem.new({ text: tab.keep_awake ? "Let It Sleep" : "Keep Awake", action: () => act("keep") }),
+      ];
   const items = [
-    await MenuItem.new({ text: "Save to Folder…", enabled: tab.url !== "", action: () => act("save") }),
-    await PredefinedMenuItem.new({ item: "Separator" }),
-    await MenuItem.new({ text: tab.keep_awake ? "Let It Sleep" : "Keep Awake", action: () => act("keep") }),
+    ...stored,
     await MenuItem.new({ text: "Duplicate Tab", action: () => act("duplicate") }),
     await PredefinedMenuItem.new({ item: "Separator" }),
     await MenuItem.new({ text: "Close Tab", action: () => act("close") }),
@@ -43,6 +50,11 @@ export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
   ];
   // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
   await (await Menu.new({ items })).popup();
+}
+
+export async function plusMenu(act: () => void) {
+  // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
+  await (await Menu.new({ items: [await MenuItem.new({ text: "New Private Tab", action: act })] })).popup();
 }
 
 export type FolderAct = { kind: "open"; url: string } | { kind: "open-all"; folder: number } | { kind: "note"; path: string };
