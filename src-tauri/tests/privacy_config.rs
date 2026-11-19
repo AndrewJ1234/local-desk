@@ -93,6 +93,7 @@ const HTTP_MODULES: &[(&str, Option<&[&str]>)] = &[
             "https://www.theverge.com/rss/index.xml",
             "https://feeds.arstechnica.com/arstechnica/index",
             "https://news.ycombinator.com/rss",
+            "https://feeds.finance.yahoo.com/rss/2.0/headline",
         ]),
     ),
 ];
@@ -247,6 +248,8 @@ const MAIN_PERMS: &[&str] = &[
     "allow-today-weather",
     // News: public RSS/Atom feeds fetched in Rust from fixed addresses (no personal data in a request).
     "allow-today-news",
+    // Headlines per held stock: Yahoo's per-ticker feed; the only variable sent is a checked ticker symbol.
+    "allow-ticker-news",
     // Browser: open/place/navigate the child webview; pages themselves get no grants.
     "allow-browser-open",
     "allow-browser-place",

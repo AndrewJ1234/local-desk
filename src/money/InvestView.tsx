@@ -6,6 +6,7 @@ import { iso } from "../habits/stats";
 import { formatCents } from "./parse";
 import { parseTrades } from "./trades";
 import { holdings } from "./holdings";
+import { HeadlineLines, useTickerNews } from "../today/tickerNews";
 
 const signed = (c: number) => (c > 0 ? "+" : c < 0 ? "−" : "") + formatCents(Math.abs(c));
 const when = (at: string) => {
@@ -62,6 +63,8 @@ export function InvestView(props: { active: boolean }) {
   const priceOf = useMemo(() => Object.fromEntries(data.prices.map((p) => [p.ticker, p.cents])), [data.prices]);
   const h = holdings(data.trades, priceOf);
   const held = h.rows.map((r) => r.ticker);
+  const heldNow = h.rows.filter((r) => r.shares > 0).map((r) => r.ticker);
+  const news = useTickerNews(heldNow, data.prices);
   const drafts = parseTrades(text, accounts, held, new Date());
   const missing = (d: (typeof drafts)[number]) =>
     [!d.kind && "bought or sold", !d.shares && "shares", !d.ticker && "stock", !d.priceCents && "price"].filter(
@@ -192,6 +195,11 @@ export function InvestView(props: { active: boolean }) {
                   <small className={r.gainCents >= 0 ? "up" : "needs"}>{signed(r.gainCents)}</small>
                 </span>
               </button>
+              {r.shares > 0 && news[r.ticker]?.length > 0 && (
+                <ul className="invest-news">
+                  <HeadlineLines items={news[r.ticker].slice(0, 3)} />
+                </ul>
+              )}
               {open.has(r.ticker) && (
                 <ul className="invest-trades">
                   {r.trades.map((t) => (

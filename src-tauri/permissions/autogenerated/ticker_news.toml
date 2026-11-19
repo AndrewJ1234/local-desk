@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ticker-news"
+description = "Enables the ticker_news command without any pre-configured scope."
+commands.allow = ["ticker_news"]
+
+[[permission]]
+identifier = "deny-ticker-news"
+description = "Denies the ticker_news command without any pre-configured scope."
+commands.deny = ["ticker_news"]

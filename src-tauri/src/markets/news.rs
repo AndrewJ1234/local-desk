@@ -1,9 +1,10 @@
 //! News headlines from public RSS/Atom feeds (spec 2026-11-15 today dashboard §3). Privacy-critical:
-//! network code. A request is a plain GET of a fixed feed address: no query, no cookies, no account.
+//! network code. A request is a plain GET with no cookies and no account: either a fixed feed address,
+//! or the Yahoo per-ticker feed whose only variable is a checked ticker symbol (`check_ticker`).
 use chrono::DateTime;
-use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 use quick_xml::XmlVersion;
+use quick_xml::events::{BytesStart, Event};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -13,6 +14,9 @@ use tauri::State;
 const MAX_BODY: u64 = 2 << 20;
 const CACHE: Duration = Duration::from_secs(30 * 60);
 const PER_GROUP: usize = 5; // spec §3: five newest per group
+const TICKER_CACHE: Duration = Duration::from_secs(15 * 60);
+const PER_TICKER: usize = 3;
+const MAX_TICKERS: usize = 30;
 
 /// (group, source, feed address)
 pub const FEEDS: &[(&str, &str, &str)] = &[
@@ -52,6 +56,7 @@ pub struct Headline {
 #[derive(Default)]
 pub struct NewsState {
     groups: Mutex<HashMap<String, (Instant, Vec<Headline>)>>,
+    tickers: Mutex<HashMap<String, (Instant, Vec<Headline>)>>,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -247,6 +252,93 @@ pub fn today_news(group: String, state: State<'_, NewsState>) -> Result<Vec<Head
     Ok(fresh)
 }
 
+/// Upper-case ticker of 1-10 chars from `A-Z 0-9 . - ^ =`; anything else is refused.
+pub fn check_ticker(t: &str) -> Option<String> {
+    let t = t.trim().to_ascii_uppercase();
+    let ok = (1..=10).contains(&t.len())
+        && t.chars()
+            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || ".-^=".contains(c));
+    ok.then_some(t)
+}
+
+/// Only for a ticker that passed `check_ticker`. `^` and `=` are percent-encoded.
+pub fn ticker_url(t: &str) -> String {
+    let t = t.replace('^', "%5E").replace('=', "%3D");
+    format!("https://feeds.finance.yahoo.com/rss/2.0/headline?s={t}&region=US&lang=en-US")
+}
+
+/// Link host without `www.`; empty when there is none.
+fn site_of(link: &str) -> String {
+    let rest = link.split_once("://").map_or(link, |x| x.1);
+    let host = rest.split(['/', '?', '#']).next().unwrap_or("");
+    let host = host.rsplit('@').next().unwrap_or(host);
+    let host = host.split(':').next().unwrap_or(host);
+    host.strip_prefix("www.").unwrap_or(host).to_string()
+}
+
+/// Feed text to the headlines of one ticker: newest first, at most `PER_TICKER`,
+/// `source` = site label of each link.
+fn ticker_headlines(xml: &str) -> Vec<Headline> {
+    let mut v = parse_feed(xml, "");
+    for h in &mut v {
+        h.source = site_of(&h.link);
+    }
+    merge(vec![v], PER_TICKER)
+}
+
+#[tauri::command(async)]
+pub fn ticker_news(
+    tickers: Vec<String>,
+    state: State<'_, NewsState>,
+) -> Result<HashMap<String, Vec<Headline>>, String> {
+    let mut valid: Vec<String> = tickers
+        .iter()
+        .take(MAX_TICKERS)
+        .filter_map(|t| check_ticker(t))
+        .collect();
+    valid.sort();
+    valid.dedup();
+    let mut out = HashMap::new();
+    let mut todo = vec![];
+    {
+        let cache = state.tickers.lock().map_err(|e| e.to_string())?;
+        for t in valid {
+            match cache.get(&t) {
+                Some((at, h)) if at.elapsed() < TICKER_CACHE => {
+                    out.insert(t, h.clone());
+                }
+                _ => todo.push(t),
+            }
+        }
+    }
+    let fetched: Vec<(String, Result<Vec<Headline>, String>)> = std::thread::scope(|s| {
+        let jobs: Vec<_> = todo
+            .into_iter()
+            .map(|t| {
+                s.spawn(move || {
+                    let h = get(&ticker_url(&t)).map(|b| ticker_headlines(&b));
+                    (t, h)
+                })
+            })
+            .collect();
+        jobs.into_iter().filter_map(|j| j.join().ok()).collect()
+    });
+    let mut cache = state.tickers.lock().map_err(|e| e.to_string())?;
+    for (t, h) in fetched {
+        // A feed that answered is cached, even with no items; a failed fetch is not, so the next call retries.
+        match h {
+            Ok(h) => {
+                cache.insert(t.clone(), (Instant::now(), h.clone()));
+                out.insert(t, h);
+            }
+            Err(_) => {
+                out.insert(t, Vec::new());
+            }
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -319,5 +411,61 @@ mod tests {
         assert_eq!(feeds_for("markets").unwrap().len(), 2);
         assert_eq!(feeds_for("tech").unwrap().len(), 3);
         assert!(feeds_for("sports").is_err());
+    }
+
+    // Trimmed real Yahoo feed (AAPL). Links are plain http: the privacy test scans this file.
+    const YAHOO: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<rss version="2.0"><channel><description>Latest Financial News for AAPL</description>
+<item><link>http://finance.yahoo.com/video/corning-ceo-010013740.html?.tsrc=rss</link>
+<pubDate>Thu, 19 Nov 2026 01:00:13 +0000</pubDate>
+<title>Corning CEO on working with Steve Jobs</title></item>
+<item><link>http://www.fool.com/investing/2026/11/18/alphabet-vs-apple/?.tsrc=rss</link>
+<pubDate>Wed, 18 Nov 2026 23:45:02 +0000</pubDate>
+<title>Alphabet vs. Apple: Which Warren Buffett Stock Is the Better Buy?</title></item>
+<item><link>http://www.barchart.com/story/news/8900400/apple-stock?.tsrc=rss</link>
+<pubDate>Wed, 18 Nov 2026 16:43:47 +0000</pubDate>
+<title>Apple Stock Shows Strength Now</title></item>
+<item><link>http://finance.yahoo.com/old.html</link>
+<pubDate>Tue, 17 Nov 2026 10:00:00 +0000</pubDate>
+<title>Older</title></item>
+</channel></rss>"#;
+
+    #[test]
+    fn ticker_check() {
+        assert_eq!(check_ticker("AAPL").as_deref(), Some("AAPL"));
+        assert_eq!(check_ticker("brk.b").as_deref(), Some("BRK.B"));
+        assert_eq!(check_ticker("^GSPC").as_deref(), Some("^GSPC"));
+        for bad in ["AAPL&x=1", "a b", "", "ABCDEFGHIJK", "A/B", "AAPL%26"] {
+            assert_eq!(check_ticker(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn ticker_address() {
+        assert_eq!(
+            ticker_url("AAPL"),
+            "https://feeds.finance.yahoo.com/rss/2.0/headline?s=AAPL&region=US&lang=en-US"
+        );
+        assert!(ticker_url("^GSPC").contains("s=%5EGSPC&"));
+        assert!(ticker_url("EURUSD=X").contains("s=EURUSD%3DX&"));
+    }
+
+    #[test]
+    fn site_label() {
+        assert_eq!(site_of("http://www.fool.com/a/b?x=1"), "fool.com");
+        assert_eq!(site_of("http://finance.yahoo.com/x"), "finance.yahoo.com");
+        assert_eq!(site_of("http://a.test:8080"), "a.test");
+    }
+
+    #[test]
+    fn yahoo_feed() {
+        let v = ticker_headlines(YAHOO);
+        assert_eq!(v.len(), 3); // newest three of four
+        assert_eq!(v[0].title, "Corning CEO on working with Steve Jobs");
+        assert_eq!(v[0].source, "finance.yahoo.com");
+        assert_eq!(v[0].published, Some(1_795_050_013));
+        assert_eq!(v[1].source, "fool.com");
+        assert_eq!(v[2].source, "barchart.com");
+        assert!(ticker_headlines("not xml at all").is_empty());
     }
 }
