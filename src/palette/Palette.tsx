@@ -5,6 +5,7 @@ import { browserStore } from "../browser/store";
 import { openInBrowser } from "../browser/open";
 import { HIDDEN, paletteScore } from "./score";
 import { shell } from "../shell/actions";
+import { projectName } from "../code/projects";
 
 interface Asking {
   label: string;
@@ -38,6 +39,7 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
       .catch(() => {});
   };
 
+  const { list: projects, active: activeProject } = shell.projects();
   const entries = browserStore.entries();
   const showTab = (id: number) => {
     shell.switchWorkspace("browser");
@@ -113,6 +115,24 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
                   </Command.Item>
                 ))}
               </Command.Group>
+              {projects.length > 1 && (
+                <Command.Group heading="Projects">
+                  {projects
+                    .filter((p) => p.path !== activeProject)
+                    .map((p) => (
+                      <Command.Item
+                        key={p.path}
+                        value={`Switch to project ${projectName(p.path)}${HIDDEN}${p.path}`}
+                        onSelect={() => {
+                          props.onClose();
+                          void shell.switchProject(p.path);
+                        }}
+                      >
+                        Switch to project {projectName(p.path)}
+                      </Command.Item>
+                    ))}
+                </Command.Group>
+              )}
               {group("tab", "Tabs")}
               {group("page", "Saved pages")}
             </Command.List>
