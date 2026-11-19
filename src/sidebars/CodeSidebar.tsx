@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
-import { openProjectFolder } from "../shell/actions";
+import { openProjectFolder, shell } from "../shell/actions";
+import { projectMenu } from "../code/projectMenu";
+import { projectName } from "../code/projects";
+import { SPACE_COLORS } from "../browser/tabs";
 import { isIgnored, loadIgnored, refreshTree, type IgnoredMap } from "./codeTree";
 import { on } from "../lib/events";
 import { Icon } from "../shell/Icon";
@@ -60,6 +63,7 @@ export function CodeSidebar() {
   const [ignored, setIgnored] = useState<IgnoredMap>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
+  const [, bump] = useState(0); // re-render after a color change (no event for it)
   const projectRef = useRef(project);
   projectRef.current = project;
   const expandedRef = useRef(expanded);
@@ -179,10 +183,33 @@ export function CodeSidebar() {
     }
   };
 
+  const { list, active } = shell.projects();
+  const current = list.find((p) => p.path === active);
+  const showMenu = () =>
+    current &&
+    void projectMenu(list, current.path, (a) => {
+      if (a.kind === "switch") void shell.switchProject(a.path);
+      else if (a.kind === "open") void pickFolder();
+      else if (a.kind === "color") {
+        shell.setProjectColor(current.path, a.color);
+        bump((n) => n + 1);
+      } else void shell.closeProject(current.path);
+    }).catch((e) => setError(String(e)));
+
   return (
     <div className="sidebar-panel">
       <div className="sidebar-header">
-        <span>Code</span>
+        {current ? (
+          <button className="space-btn" aria-label="Projects" onClick={() => void showMenu()}>
+            <span className="space-dot" style={{ background: SPACE_COLORS[current.color] }} />
+            {projectName(current.path)}
+            <svg width="9" height="9" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        ) : (
+          <span>Code</span>
+        )}
         <button className="icon-btn" aria-label="Open folder" title="Open folder…" onClick={() => void pickFolder()}>
           <Icon name="folder" />
         </button>

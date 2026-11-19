@@ -1,6 +1,6 @@
 import type { WorkspaceId } from "../workspaces";
-import { setProjectDir } from "../lib/api";
-import { emit } from "../lib/events";
+import type { Project } from "../code/projects";
+import type { SpaceColor } from "../browser/tabs";
 
 export interface ShellActions {
   switchWorkspace(ws: WorkspaceId): void;
@@ -9,6 +9,11 @@ export interface ShellActions {
   openFilePalette(): void;
   searchNotes(): void;
   split(direction: "right" | "below"): void;
+  switchProject(path: string): Promise<void>;
+  openProject(): Promise<string | null>;
+  closeProject(path: string): Promise<void>;
+  setProjectColor(path: string, color: SpaceColor): void;
+  projects(): { list: Project[]; active: string | null };
 }
 
 export const shell: ShellActions = {
@@ -18,17 +23,16 @@ export const shell: ShellActions = {
   openFilePalette: () => {},
   searchNotes: () => {},
   split: () => {},
+  switchProject: async () => {},
+  openProject: async () => null,
+  closeProject: async () => {},
+  setProjectColor: () => {},
+  projects: () => ({ list: [], active: null }),
 };
 
 export function registerShellActions(actions: ShellActions): void {
   Object.assign(shell, actions);
 }
 
-export async function openProjectFolder(): Promise<string | null> {
-  const { open } = await import("@tauri-apps/plugin-dialog");
-  const dir = await open({ directory: true, multiple: false });
-  if (typeof dir !== "string") return null;
-  const path = await setProjectDir(dir);
-  emit("project-changed");
-  return path;
-}
+/** Opens a folder as a code project (added to the list and made active). */
+export const openProjectFolder = () => shell.openProject();

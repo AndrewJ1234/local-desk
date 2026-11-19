@@ -75,3 +75,34 @@ export function saveTodayView(view: TodayView): void {
 export function loadTodayView(): TodayView {
   return storage().getItem("todayView") === "list" ? "list" : "compact";
 }
+
+export function saveLayoutKey(key: string, json: SerializedDockview): void {
+  try {
+    storage().setItem(key, JSON.stringify(json));
+  } catch {
+    // storage unavailable: layout just won't persist
+  }
+}
+
+export function loadLayoutKey(key: string): SerializedDockview | null {
+  try {
+    const raw = storage().getItem(key);
+    return raw ? (JSON.parse(raw) as SerializedDockview) : null;
+  } catch {
+    return null;
+  }
+}
+
+export const codeLayoutKey = (path: string) => `layout:code:${path}`;
+
+/** Moves the old single `layout:code` to this project's key, once (never overwrites). */
+export function migrateCodeLayout(path: string): void {
+  try {
+    const old = storage().getItem("layout:code");
+    if (old === null) return;
+    if (storage().getItem(codeLayoutKey(path)) === null) storage().setItem(codeLayoutKey(path), old);
+    storage().removeItem("layout:code");
+  } catch {
+    // storage unavailable: nothing to move
+  }
+}

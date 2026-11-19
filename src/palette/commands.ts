@@ -133,7 +133,7 @@ export const COMMANDS: Command[] = [
     label: `Switch to ${label}`,
     run: () => shell.switchWorkspace(id),
   })),
-  { id: "open-folder", label: "Open folder…", run: openFolder },
+  { id: "open-folder", label: "Open Project…", run: openFolder },
   {
     id: "new-note",
     label: "New note…",

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { DockviewApi } from "dockview-react";
 import {
   DockviewDefaultTab,
   DockviewReact,
@@ -9,19 +10,26 @@ import "dockview-react/dist/styles/dockview.css";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import {
   loadActiveWorkspace,
+  codeLayoutKey,
   loadLayout,
+  loadLayoutKey,
+  migrateCodeLayout,
   loadSidebar,
   loadSidebarWidth,
   saveActiveWorkspace,
   saveLayout,
+  saveLayoutKey,
   saveSidebar,
   saveSidebarWidth,
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, workspaceApi } from "./panes";
+import { Menu, MenuItem } from "@tauri-apps/api/menu";
+import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
 import { emit } from "../lib/events";
+import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
+import { SPACE_COLORS } from "../browser/tabs";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
@@ -38,7 +46,7 @@ import { DictationBar, DictationButton, useDictationBarShown } from "../dictatio
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
-import { menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace } from "../lib/api";
+import { getSettings, menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace, setProjectDir } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -78,6 +86,19 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
 /** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
 function GuardedTab(props: IDockviewPanelHeaderProps) {
   const marker = useRef<HTMLSpanElement>(null);
+  const [renaming, setRenaming] = useState(false);
+  const terminal = (props.params as { kind?: string } | undefined)?.kind === "terminal";
+  const saveName = (name: string) => {
+    setRenaming(false);
+    const p = props.params as { cwd?: string };
+    props.api.updateParameters({ ...p, title: name.trim() });
+    props.api.setTitle(terminalTitle(name, p.cwd ?? ""));
+  };
+  const showMenu = async () => {
+    const item = await MenuItem.new({ text: "Rename Tab…", action: () => setRenaming(true) });
+    // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
+    await (await Menu.new({ items: [item] })).popup();
+  };
   const close = () => closeAsking(props.api, props.params);
   // dockview closes a focused tab on Delete/Backspace from a bubble listener on the tab list,
   // calling panel.api.close() directly. The focused element is the role="tab" element, an
@@ -96,20 +117,62 @@ function GuardedTab(props: IDockviewPanelHeaderProps) {
     return () => tab.removeEventListener("keydown", onKey);
   });
   return (
-    <span ref={marker} style={{ display: "contents" }}>
-      <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />
+    <span
+      ref={marker}
+      style={{ display: "contents" }}
+      onContextMenu={
+        terminal
+          ? (e) => {
+              e.preventDefault();
+              void showMenu().catch((err) => console.error("tab menu", err));
+            }
+          : undefined
+      }
+    >
+      {terminal && <span className="tab-project-dot" />}
+      {renaming ? (
+        <input
+          className="tab-rename"
+          autoFocus
+          defaultValue={props.api.title}
+          aria-label="Tab name"
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={() => setRenaming(false)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") saveName(e.currentTarget.value);
+            else if (e.key === "Escape") setRenaming(false);
+          }}
+        />
+      ) : (
+        <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />
+      )}
     </span>
   );
 }
 
-function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
+type DockProps = {
+  ws: WorkspaceId;
+  /** Per-project layout key (code); without it the workspace's own layout is used. */
+  layoutKey?: string;
+  color?: string;
+  hidden?: boolean;
+  defaultCwd?: string;
+  /** Called with the dock's api when it is ready; default registers it as the workspace's api. */
+  onApi?: (api: DockviewApi) => void;
+};
+
+function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: DockProps) {
   const timer = useRef<number | undefined>(undefined);
+  const wrap = useRef<HTMLDivElement>(null);
+  const apiRef = useRef<DockviewApi | null>(null);
 
   const onReady = (event: DockviewReadyEvent) => {
     const api = event.api;
-    registerWorkspaceApi(ws, api);
+    apiRef.current = api;
+    (onApi ?? ((a) => registerWorkspaceApi(ws, a)))(api);
     let restored = false;
-    const saved = loadLayout(ws);
+    const saved = layoutKey ? loadLayoutKey(layoutKey) : loadLayout(ws);
     if (saved) {
       try {
         api.fromJSON(saved);
@@ -123,24 +186,43 @@ function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
         id: "terminal-code-default",
         component: "terminal",
         title: "Terminal",
-        params: { kind: "terminal" },
+        params: { kind: "terminal", cwd: defaultCwd },
       });
       api.addGroup({ direction: "right" });
     }
     api.onDidLayoutChange(() => {
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => saveLayout(ws, api.toJSON()), 300);
+      timer.current = window.setTimeout(
+        () => (layoutKey ? saveLayoutKey(layoutKey, api.toJSON()) : saveLayout(ws, api.toJSON())),
+        300,
+      );
     });
   };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  return <DockviewReact
-      components={COMPONENTS}
-      defaultTabComponent={GuardedTab}
-      onReady={onReady}
-      className="dockview-theme-dark"
-    />;
+  // A hidden dock keeps its size (see .project-dock.hidden); re-fit when it shows again.
+  useEffect(() => {
+    if (hidden) return;
+    const el = wrap.current;
+    if (el && el.clientWidth > 0) apiRef.current?.layout(el.clientWidth, el.clientHeight);
+  }, [hidden]);
+
+  return (
+    <div
+      ref={wrap}
+      className={hidden ? "project-dock hidden" : "project-dock"}
+      inert={hidden}
+      style={{ ...(color ? { ["--project-color" as string]: color } : {}) }}
+    >
+      <DockviewReact
+        components={COMPONENTS}
+        defaultTabComponent={GuardedTab}
+        onReady={onReady}
+        className="dockview-theme-dark"
+      />
+    </div>
+  );
 }
 
 function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel; search: SearchProps }) {
@@ -183,6 +265,74 @@ export function Shell() {
   };
   const activeRef = useRef(active);
   activeRef.current = active;
+
+  // Open code projects: one dock each. `loaded` stays false until settings say which one is active.
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [activeProject, setActiveProject] = useState<string | null>(null);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
+  const projectsRef = useRef(projects);
+  const activeProjectRef = useRef(activeProject);
+  const codeApis = useRef(new Map<string, DockviewApi>());
+
+  const commitProjects = (list: Project[]) => {
+    projectsRef.current = list;
+    setProjects(list);
+    saveProjects(list);
+  };
+  const commitActive = (path: string | null) => {
+    activeProjectRef.current = path;
+    setActiveProject(path);
+    const api = path === null ? undefined : codeApis.current.get(path);
+    if (api) registerWorkspaceApi("code", api);
+    else if (path === null) unregisterWorkspaceApi("code");
+  };
+
+  // The only writer of the active project is set_project_dir; a folder that is gone is dropped.
+  // `rethrow`: the open flow shows the Rust error to the owner; a stored project that is gone drops silently.
+  const activate = async (path: string, dropOnFail = true, rethrow = false): Promise<string | null> => {
+    let dir: string;
+    try {
+      dir = await setProjectDir(path);
+    } catch (e) {
+      if (rethrow) throw e;
+      console.error("set_project_dir", e);
+      if (dropOnFail && projectsRef.current.length > 1) {
+        commitProjects(removeProject(projectsRef.current, path));
+        codeApis.current.delete(path);
+        unregisterExtraApi("code", path);
+      }
+      return null;
+    }
+    commitProjects(addProject(projectsRef.current, dir));
+    commitActive(dir);
+    emit("project-changed");
+    return dir;
+  };
+
+  const closeProject = async (path: string) => {
+    const list = projectsRef.current;
+    const rest = removeProject(list, path);
+    if (rest.length === list.length) return; // the last project stays
+    const dirty = (codeApis.current.get(path)?.panels ?? []).some((p) => isPanelDirty(p.id));
+    const ok = await confirmClose(dirty, async () => {
+      const { ask } = await import("@tauri-apps/plugin-dialog");
+      return ask(`“${projectName(path)}” has unsaved changes. Close it and lose them?`, {
+        title: "Unsaved changes",
+        kind: "warning",
+        okLabel: "Close without saving",
+        cancelLabel: "Cancel",
+      });
+    });
+    if (!ok) return;
+    commitProjects(rest);
+    codeApis.current.delete(path);
+    unregisterExtraApi("code", path);
+    if (activeProjectRef.current !== path) return;
+    // Point "code" at a remaining dock now; then try projects in order until set_project_dir accepts one.
+    commitActive(rest[0].path);
+    for (const p of rest) if (await activate(p.path, false)) return;
+    commitActive(null);
+  };
 
   const switchTo = (ws: WorkspaceId) => {
     setActive(ws);
@@ -245,7 +395,31 @@ export function Shell() {
   };
 
   useEffect(() => {
+    void getSettings()
+      .then((s) => {
+        const dir = s.project_dir;
+        if (dir) migrateCodeLayout(dir);
+        // A project whose folder is gone is dropped when it is switched to (activate). There is no
+        // check here: list_dir is guarded to the notes folder and the active project only.
+        const list = loadProjects(dir);
+        projectsRef.current = list;
+        setProjects(list);
+        if (dir) commitActive(dir);
+      })
+      .catch((e) => console.error("get_settings", e))
+      .finally(() => setProjectsLoaded(true));
     registerShellActions({
+      switchProject: async (path) => {
+        if (path !== activeProjectRef.current) await activate(path);
+      },
+      openProject: async () => {
+        const { open } = await import("@tauri-apps/plugin-dialog");
+        const dir = await open({ directory: true, multiple: false });
+        return typeof dir === "string" ? activate(dir, false, true) : null;
+      },
+      closeProject,
+      setProjectColor: (path, color) => commitProjects(setColor(projectsRef.current, path, color)),
+      projects: () => ({ list: projectsRef.current, active: activeProjectRef.current }),
       switchWorkspace: switchTo,
       activeWorkspace: () => activeRef.current,
       toggleSidebar,
@@ -356,7 +530,27 @@ export function Shell() {
               ) : w.id === "today" ? (
                 <Today />
               ) : w.id === "code" || w.id === "notes" ? (
-                <WorkspaceDock ws={w.id} />
+                w.id === "notes" ? (
+                  <WorkspaceDock ws="notes" />
+                ) : !projectsLoaded ? null : projects.length === 0 ? (
+                  <WorkspaceDock ws="code" />
+                ) : (
+                  projects.map((p) => (
+                    <WorkspaceDock
+                      key={p.path}
+                      ws="code"
+                      layoutKey={codeLayoutKey(p.path)}
+                      color={SPACE_COLORS[p.color]}
+                      hidden={p.path !== activeProject}
+                      defaultCwd={p.path}
+                      onApi={(api) => {
+                        codeApis.current.set(p.path, api);
+                        registerExtraApi("code", p.path, api);
+                        if (p.path === activeProjectRef.current) registerWorkspaceApi("code", api);
+                      }}
+                    />
+                  ))
+                )
               ) : w.id === "habits" ? (
                 <HabitsView />
               ) : (

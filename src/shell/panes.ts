@@ -2,7 +2,7 @@ import type { DockviewApi } from "dockview-react";
 import type { WorkspaceId } from "../workspaces";
 
 export type PaneParams =
-  | { kind: "terminal"; cwd?: string }
+  | { kind: "terminal"; cwd?: string; title?: string }
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
   | { kind: "timeline"; subject: string }
@@ -14,18 +14,45 @@ export function registerWorkspaceApi(ws: WorkspaceId, api: DockviewApi): void {
   apis.set(ws, api);
 }
 
+export function unregisterWorkspaceApi(ws: WorkspaceId): void {
+  apis.delete(ws);
+}
+
+// Every other dock of a workspace (one per code project); `apis` holds only the active one.
+const extras = new Map<string, DockviewApi>();
+const extraKey = (ws: WorkspaceId, key: string) => `${ws}\0${key}`;
+
+export function registerExtraApi(ws: WorkspaceId, key: string, api: DockviewApi): void {
+  extras.set(extraKey(ws, key), api);
+}
+
+export function unregisterExtraApi(ws: WorkspaceId, key: string): void {
+  extras.delete(extraKey(ws, key));
+}
+
+function allApis(): Array<[WorkspaceId, DockviewApi]> {
+  const out = [...apis];
+  for (const [k, api] of extras) out.push([k.split("\0")[0] as WorkspaceId, api]);
+  return out;
+}
+
 export function workspaceApi(ws: WorkspaceId): DockviewApi | undefined {
   return apis.get(ws);
 }
 
 /** The workspace whose layout holds `panelId` (editors use it to open links beside themselves). */
 export function workspaceOf(panelId: string): WorkspaceId | undefined {
-  for (const [ws, api] of apis) if (api.getPanel(panelId)) return ws;
+  for (const [ws, api] of allApis()) if (api.getPanel(panelId)) return ws;
   return undefined;
 }
 
 export function basename(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
+}
+
+/** A terminal tab's title: the owner's custom name wins; empty or missing means the folder name. */
+export function terminalTitle(custom: string | undefined, cwd: string): string {
+  return custom?.trim() || basename(cwd);
 }
 
 const dirtyPanels = new Set<string>();
@@ -67,7 +94,7 @@ function paneTitle(p: PaneParams): string {
 
 /** Closes every editor of `path` in every workspace, without asking (the note is being trashed). */
 export function closeEditors(path: string): void {
-  for (const api of apis.values()) {
+  for (const [, api] of allApis()) {
     for (const p of [...api.panels]) {
       const x = p.params as PaneParams | undefined;
       if (x?.kind === "editor" && x.path === path) p.api.close();
