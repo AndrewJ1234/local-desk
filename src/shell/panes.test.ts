@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { closeEditors, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, setPanelDirty, workspaceOf, type PaneParams } from "./panes";
+import { closeEditors, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -134,5 +134,25 @@ describe("closeEditors", () => {
     registerWorkspaceApi("code", fake([panel("d", { kind: "editor", path: "/n/x.md" })]));
     closeEditors("/n/x.md");
     expect(closed.sort()).toEqual(["a", "d"]);
+  });
+
+  it("also closes editors in docks registered as extra (other code projects)", () => {
+    const closed: string[] = [];
+    const panel = (id: string, params: PaneParams) => ({ id, params, api: { close: () => closed.push(id) } });
+    const fake = (panels: ReturnType<typeof panel>[]) => ({ panels, getPanel: (id: string) => panels.find((p) => p.id === id) }) as unknown as DockviewApi;
+    registerWorkspaceApi("notes", fake([]));
+    registerWorkspaceApi("code", fake([]));
+    registerExtraApi("code", "/b", fake([panel("e", { kind: "editor", path: "/n/x.md" })]));
+    closeEditors("/n/x.md");
+    expect(closed).toContain("e");
+    expect(workspaceOf("e")).toBe("code");
+    unregisterExtraApi("code", "/b");
+    expect(workspaceOf("e")).toBeUndefined();
+  });
+
+  it("workspaceApi is undefined after unregisterWorkspaceApi", () => {
+    registerWorkspaceApi("code", {} as unknown as DockviewApi);
+    unregisterWorkspaceApi("code");
+    expect(workspaceApi("code")).toBeUndefined();
   });
 });
