@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { closeEditors, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
+import { closeEditors, confirmClose, terminalTitle, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -154,5 +154,15 @@ describe("closeEditors", () => {
     registerWorkspaceApi("code", {} as unknown as DockviewApi);
     unregisterWorkspaceApi("code");
     expect(workspaceApi("code")).toBeUndefined();
+  });
+});
+
+describe("terminalTitle", () => {
+  it("custom name wins; empty or missing falls back to the folder name", () => {
+    expect(terminalTitle("server", "/a/b")).toBe("server");
+    expect(terminalTitle(" server ", "/a/b")).toBe("server");
+    expect(terminalTitle("", "/a/b")).toBe("b");
+    expect(terminalTitle("  ", "/a/b")).toBe("b");
+    expect(terminalTitle(undefined, "/a/b")).toBe("b");
   });
 });

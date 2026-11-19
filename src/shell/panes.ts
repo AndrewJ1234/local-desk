@@ -2,7 +2,7 @@ import type { DockviewApi } from "dockview-react";
 import type { WorkspaceId } from "../workspaces";
 
 export type PaneParams =
-  | { kind: "terminal"; cwd?: string }
+  | { kind: "terminal"; cwd?: string; title?: string }
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
   | { kind: "timeline"; subject: string }
@@ -48,6 +48,11 @@ export function workspaceOf(panelId: string): WorkspaceId | undefined {
 
 export function basename(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
+}
+
+/** A terminal tab's title: the owner's custom name wins; empty or missing means the folder name. */
+export function terminalTitle(custom: string | undefined, cwd: string): string {
+  return custom?.trim() || basename(cwd);
 }
 
 const dirtyPanels = new Set<string>();
