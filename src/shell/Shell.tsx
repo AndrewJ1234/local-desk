@@ -45,7 +45,7 @@ import { DictationBar, DictationButton, useDictationBarShown } from "../dictatio
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
-import { getSettings, menuBrowserKeys, onMenuApp, onMenuTab, listDir, screenWorkspace, setProjectDir } from "../lib/api";
+import { getSettings, menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace, setProjectDir } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -251,7 +251,11 @@ export function Shell() {
       dir = await setProjectDir(path);
     } catch (e) {
       console.error("set_project_dir", e);
-      if (dropOnFail && projectsRef.current.length > 1) commitProjects(removeProject(projectsRef.current, path));
+      if (dropOnFail && projectsRef.current.length > 1) {
+        commitProjects(removeProject(projectsRef.current, path));
+        codeApis.current.delete(path);
+        unregisterExtraApi("code", path);
+      }
       return null;
     }
     commitProjects(addProject(projectsRef.current, dir));
@@ -350,15 +354,12 @@ export function Shell() {
       .then((s) => {
         const dir = s.project_dir;
         if (dir) migrateCodeLayout(dir);
-        // Drop stored projects whose folder is gone (the active one stays: set_project_dir chose it).
-        const stored = loadProjects(dir);
-        return Promise.all(stored.map((p) => (p.path === dir ? true : listDir(p.path).then(() => true, () => false)))).then((keep) => {
-          const list = stored.filter((_, i) => keep[i]);
-          projectsRef.current = list;
-          setProjects(list);
-          if (list.length !== stored.length) saveProjects(list);
-          if (dir) commitActive(dir);
-        });
+        // A project whose folder is gone is dropped when it is switched to (activate). There is no
+        // check here: list_dir is guarded to the notes folder and the active project only.
+        const list = loadProjects(dir);
+        projectsRef.current = list;
+        setProjects(list);
+        if (dir) commitActive(dir);
       })
       .catch((e) => console.error("get_settings", e))
       .finally(() => setProjectsLoaded(true));
