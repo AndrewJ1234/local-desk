@@ -14,7 +14,7 @@ The owner is the **planner and reviewer**; AI writes the code. Every change must
 Every change upholds these. A request that conflicts with one gets flagged to the owner, not implemented.
 
 1. Personal data (notes, journal, voice, activity log, budget, holdings) stays on the machine, in the local data folder: Markdown for notes/journal, SQLite for structured data.
-2. Network calls originate in Rust only. UI webviews get no network access via Tauri capabilities + CSP. Scoped exceptions: the browser pane's own webview (with zero IPC access to data commands), owner-started model downloads, and the Today page's weather and news fetches (Rust only; weather sends a typed city name or city-level coordinates, news sends only fixed feed addresses).
+2. Network calls originate in Rust only. UI webviews get no network access via Tauri capabilities + CSP. Scoped exceptions: the browser pane's own webview (with zero IPC access to data commands), owner-started model downloads, and the weather and news fetches (Rust only; weather sends a typed city name or city-level coordinates, news sends fixed feed addresses or a held stock's ticker symbol only).
 3. Outbound requests carry public inputs only (tickers, headlines, prices, city-level location for weather) — personal data never goes into a request.
 4. AI that reads personal data runs on-device (Ollama/Whisper). Cloud AI is limited to public market data.
 5. Secrets live in the macOS Keychain.
