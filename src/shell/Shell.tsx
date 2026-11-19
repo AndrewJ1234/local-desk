@@ -24,7 +24,8 @@ import {
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
+import { Menu, MenuItem } from "@tauri-apps/api/menu";
+import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
 import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
@@ -85,6 +86,19 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
 /** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
 function GuardedTab(props: IDockviewPanelHeaderProps) {
   const marker = useRef<HTMLSpanElement>(null);
+  const [renaming, setRenaming] = useState(false);
+  const terminal = (props.params as { kind?: string } | undefined)?.kind === "terminal";
+  const saveName = (name: string) => {
+    setRenaming(false);
+    const p = props.params as { cwd?: string };
+    props.api.updateParameters({ ...p, title: name.trim() });
+    props.api.setTitle(terminalTitle(name, p.cwd ?? ""));
+  };
+  const showMenu = async () => {
+    const item = await MenuItem.new({ text: "Rename Tab…", action: () => setRenaming(true) });
+    // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
+    await (await Menu.new({ items: [item] })).popup();
+  };
   const close = () => closeAsking(props.api, props.params);
   // dockview closes a focused tab on Delete/Backspace from a bubble listener on the tab list,
   // calling panel.api.close() directly. The focused element is the role="tab" element, an
@@ -103,8 +117,36 @@ function GuardedTab(props: IDockviewPanelHeaderProps) {
     return () => tab.removeEventListener("keydown", onKey);
   });
   return (
-    <span ref={marker} style={{ display: "contents" }}>
-      <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />
+    <span
+      ref={marker}
+      style={{ display: "contents" }}
+      onContextMenu={
+        terminal
+          ? (e) => {
+              e.preventDefault();
+              void showMenu().catch((err) => console.error("tab menu", err));
+            }
+          : undefined
+      }
+    >
+      {terminal && <span className="tab-project-dot" />}
+      {renaming ? (
+        <input
+          className="tab-rename"
+          autoFocus
+          defaultValue={props.api.title}
+          aria-label="Tab name"
+          onFocus={(e) => e.currentTarget.select()}
+          onBlur={() => setRenaming(false)}
+          onKeyDown={(e) => {
+            e.stopPropagation();
+            if (e.key === "Enter") saveName(e.currentTarget.value);
+            else if (e.key === "Escape") setRenaming(false);
+          }}
+        />
+      ) : (
+        <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />
+      )}
     </span>
   );
 }
