@@ -69,6 +69,7 @@
     "allow-weather-set-city",
     "allow-today-weather",
     "allow-today-news",
+    "allow-ticker-news",
     "allow-browser-open",
     "allow-browser-place",
     "allow-browser-go",

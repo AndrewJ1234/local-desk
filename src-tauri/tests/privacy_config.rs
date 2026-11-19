@@ -248,6 +248,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-today-weather",
     // News: public RSS/Atom feeds fetched in Rust from fixed addresses (no personal data in a request).
     "allow-today-news",
+    "allow-ticker-news",
     // Browser: open/place/navigate the child webview; pages themselves get no grants.
     "allow-browser-open",
     "allow-browser-place",
