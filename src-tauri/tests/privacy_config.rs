@@ -93,6 +93,7 @@ const HTTP_MODULES: &[(&str, Option<&[&str]>)] = &[
             "https://www.theverge.com/rss/index.xml",
             "https://feeds.arstechnica.com/arstechnica/index",
             "https://news.ycombinator.com/rss",
+            "https://feeds.finance.yahoo.com/rss/2.0/headline",
         ]),
     ),
 ];
