@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import { Card, useRefresh, type CardVariant } from "./Card";
 import { heldStocks, marketClosed } from "./cards";
+import { HeadlineLines, useTickerNews } from "./tickerNews";
 
 const dollars = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -20,6 +21,7 @@ export function StocksCard({ variant }: { variant: CardVariant }) {
   }, 30 * 60_000);
 
   const rows = useMemo(() => (data ? heldStocks(data.trades, data.prices) : []), [data]);
+  const news = useTickerNews(rows.map((r) => r.ticker), data?.prices);
   const latest = data?.prices.reduce((m, p) => (p.fetched_at > m ? p.fetched_at : m), "") ?? "";
   const meta = !rows.length ? undefined : marketClosed(new Date()) ? "at close" : latest.slice(11, 16).replace(/^0/, "");
 
@@ -27,7 +29,8 @@ export function StocksCard({ variant }: { variant: CardVariant }) {
     <Card variant={variant} title="Stocks" meta={meta}>
       {rows.length ? (
         rows.map((r) => (
-          <li key={r.ticker}>
+          <Fragment key={r.ticker}>
+          <li>
             <span className="card-grow">{r.ticker}</span>
             <span className="card-num">{dollars(r.cents)}</span>
             {r.pct !== null && (
@@ -37,6 +40,8 @@ export function StocksCard({ variant }: { variant: CardVariant }) {
               </span>
             )}
           </li>
+          {news[r.ticker]?.length > 0 && <HeadlineLines items={news[r.ticker].slice(0, 1)} />}
+          </Fragment>
         ))
       ) : (
         <li className="card-faint">No stocks yet. Add them in Finance.</li>
