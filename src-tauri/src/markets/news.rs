@@ -1,5 +1,6 @@
 //! News headlines from public RSS/Atom feeds (spec 2026-11-15 today dashboard §3). Privacy-critical:
-//! network code. A request is a plain GET of a fixed feed address: no query, no cookies, no account.
+//! network code. A request is a plain GET with no cookies and no account: either a fixed feed address,
+//! or the Yahoo per-ticker feed whose only variable is a checked ticker symbol (`check_ticker`).
 use chrono::DateTime;
 use quick_xml::Reader;
 use quick_xml::XmlVersion;
@@ -310,14 +311,12 @@ pub fn ticker_news(
             }
         }
     }
-    let fetched: Vec<(String, Vec<Headline>)> = std::thread::scope(|s| {
+    let fetched: Vec<(String, Result<Vec<Headline>, String>)> = std::thread::scope(|s| {
         let jobs: Vec<_> = todo
             .into_iter()
             .map(|t| {
                 s.spawn(move || {
-                    let h = get(&ticker_url(&t))
-                        .map(|b| ticker_headlines(&b))
-                        .unwrap_or_default();
+                    let h = get(&ticker_url(&t)).map(|b| ticker_headlines(&b));
                     (t, h)
                 })
             })
@@ -326,11 +325,16 @@ pub fn ticker_news(
     });
     let mut cache = state.tickers.lock().map_err(|e| e.to_string())?;
     for (t, h) in fetched {
-        // A failed fetch is not cached, so the next call retries.
-        if !h.is_empty() {
-            cache.insert(t.clone(), (Instant::now(), h.clone()));
+        // A feed that answered is cached, even with no items; a failed fetch is not, so the next call retries.
+        match h {
+            Ok(h) => {
+                cache.insert(t.clone(), (Instant::now(), h.clone()));
+                out.insert(t, h);
+            }
+            Err(_) => {
+                out.insert(t, Vec::new());
+            }
         }
-        out.insert(t, h);
     }
     Ok(out)
 }
