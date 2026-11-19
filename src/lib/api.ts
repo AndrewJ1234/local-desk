@@ -316,6 +316,7 @@ export const todayWeather = () => invoke<Weather | null>("today_weather");
 export const weatherFindCity = (name: string) => invoke<City[]>("weather_find_city", { name });
 export const weatherSetCity = (city: City) => invoke<void>("weather_set_city", { city });
 export const todayNews = (group: "markets" | "tech") => invoke<Headline[]>("today_news", { group });
+export const tickerNews = (tickers: string[]) => invoke<Record<string, Headline[]>>("ticker_news", { tickers });
 
 // Browser workspace: child webviews in the main window, placed over the page area (CSS px).
 export interface Rect {
