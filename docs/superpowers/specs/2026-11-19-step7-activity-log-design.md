@@ -28,3 +28,8 @@ Screen time already records the front app and, for Safari and Chrome, the domain
 - A shown tab `https://www.instagram.com/p/1` → `("big-app · Browser", Some("instagram.com"))`; a blocked domain leaves no row (existing db test covers the write path).
 - Project `/Users/x/coding_projects/big-app` → detail `big-app`; the stored detail never contains `/`.
 - The habit `Coding` counts a `big-app · Code` row whose detail is `big-app`; the habit `Instagram` counts a `big-app · Browser` row with domain `instagram.com`.
+
+## 6. Known gaps (accepted)
+- **A habit that targets a browser app** (e.g. "Google Chrome") now counts all time in that browser, including rows with a site; before, it counted only rows without a site. This also changes past days. No default habit targets a browser app.
+- A project folder named like an app or a site that is also a habit target (e.g. a folder called `instagram.com`) counts toward that habit; a folder whose name is a blocked domain is not recorded. The block list cannot hide a project with no dot in its name.
+- If telling Rust about the visible tab ever failed, the previous tab's site could get the time until the next tab change (never a private tab's site).
