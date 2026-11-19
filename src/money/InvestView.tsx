@@ -64,7 +64,7 @@ export function InvestView(props: { active: boolean }) {
   const h = holdings(data.trades, priceOf);
   const held = h.rows.map((r) => r.ticker);
   const heldNow = h.rows.filter((r) => r.shares > 0).map((r) => r.ticker);
-  const news = useTickerNews(heldNow, fetching);
+  const news = useTickerNews(heldNow, data.prices);
   const drafts = parseTrades(text, accounts, held, new Date());
   const missing = (d: (typeof drafts)[number]) =>
     [!d.kind && "bought or sold", !d.shares && "shares", !d.ticker && "stock", !d.priceCents && "price"].filter(

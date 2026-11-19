@@ -1208,6 +1208,7 @@ body.resizing {
 .invest-num small.up { color: var(--accent); }
 .invest-num small.needs { color: var(--danger-text); }
 .invest-news { margin: -6px 0 12px 26px; padding: 0; list-style: none; font-size: 13px; }
+.invest-news li:hover { background: var(--hover); }
 .habits-card li.news-line { min-height: 26px; gap: 12px; border-top: 0; }
 .card-rows li.news-line { min-height: 24px; padding-left: 12px; font-size: 13px; }
 .invest-trades { margin: 0 0 12px; padding: 4px 0 0; list-style: none; border-top: 1px solid var(--border); font-size: 13px; }
