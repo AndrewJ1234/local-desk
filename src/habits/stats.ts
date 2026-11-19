@@ -109,7 +109,7 @@ function chunkWeeks(days: string[]): string[][] {
   return out;
 }
 
-const matches = (h: Habit, r: UsageRow) => h.targets.includes(r.domain || r.app);
+const matches = (h: Habit, r: UsageRow) => (r.domain !== "" && h.targets.includes(r.domain)) || h.targets.includes(r.app);
 
 /** Minutes per day for the habit, keyed by day. */
 function minutesByDay(h: Habit, usage: UsageRow[]): Map<string, number> {

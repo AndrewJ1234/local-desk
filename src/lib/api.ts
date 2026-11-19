@@ -217,6 +217,7 @@ export interface Habit {
 export interface UsageRow {
   day: string;
   app: string;
+  /** A site's registrable domain, or for big-app · Code rows the project folder name; empty when neither. */
   domain: string;
   seconds: number;
 }
