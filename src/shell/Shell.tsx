@@ -24,10 +24,10 @@ import {
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, workspaceApi } from "./panes";
+import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
 import { emit } from "../lib/events";
-import { addProject, loadProjects, removeProject, saveProjects, setColor, type Project } from "../code/projects";
+import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
 import { SPACE_COLORS } from "../browser/tabs";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
@@ -45,7 +45,7 @@ import { DictationBar, DictationButton, useDictationBarShown } from "../dictatio
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
-import { getSettings, menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace, setProjectDir } from "../lib/api";
+import { getSettings, menuBrowserKeys, onMenuApp, onMenuTab, listDir, screenWorkspace, setProjectDir } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -241,16 +241,17 @@ export function Shell() {
     setActiveProject(path);
     const api = path === null ? undefined : codeApis.current.get(path);
     if (api) registerWorkspaceApi("code", api);
+    else if (path === null) unregisterWorkspaceApi("code");
   };
 
   // The only writer of the active project is set_project_dir; a folder that is gone is dropped.
-  const activate = async (path: string): Promise<string | null> => {
+  const activate = async (path: string, dropOnFail = true): Promise<string | null> => {
     let dir: string;
     try {
       dir = await setProjectDir(path);
     } catch (e) {
       console.error("set_project_dir", e);
-      if (projectsRef.current.length > 1) commitProjects(removeProject(projectsRef.current, path));
+      if (dropOnFail && projectsRef.current.length > 1) commitProjects(removeProject(projectsRef.current, path));
       return null;
     }
     commitProjects(addProject(projectsRef.current, dir));
@@ -259,12 +260,29 @@ export function Shell() {
     return dir;
   };
 
-  const closeProject = (path: string) => {
-    const rest = removeProject(projectsRef.current, path);
-    if (rest.length === projectsRef.current.length) return; // the last project stays
+  const closeProject = async (path: string) => {
+    const list = projectsRef.current;
+    const rest = removeProject(list, path);
+    if (rest.length === list.length) return; // the last project stays
+    const dirty = (codeApis.current.get(path)?.panels ?? []).some((p) => isPanelDirty(p.id));
+    const ok = await confirmClose(dirty, async () => {
+      const { ask } = await import("@tauri-apps/plugin-dialog");
+      return ask(`“${projectName(path)}” has unsaved changes. Close it and lose them?`, {
+        title: "Unsaved changes",
+        kind: "warning",
+        okLabel: "Close without saving",
+        cancelLabel: "Cancel",
+      });
+    });
+    if (!ok) return;
     commitProjects(rest);
     codeApis.current.delete(path);
-    if (activeProjectRef.current === path) void activate(rest[0].path);
+    unregisterExtraApi("code", path);
+    if (activeProjectRef.current !== path) return;
+    // Point "code" at a remaining dock now; then try projects in order until set_project_dir accepts one.
+    commitActive(rest[0].path);
+    for (const p of rest) if (await activate(p.path, false)) return;
+    commitActive(null);
   };
 
   const switchTo = (ws: WorkspaceId) => {
@@ -332,10 +350,15 @@ export function Shell() {
       .then((s) => {
         const dir = s.project_dir;
         if (dir) migrateCodeLayout(dir);
-        const list = loadProjects(dir);
-        projectsRef.current = list;
-        setProjects(list);
-        if (dir) commitActive(dir);
+        // Drop stored projects whose folder is gone (the active one stays: set_project_dir chose it).
+        const stored = loadProjects(dir);
+        return Promise.all(stored.map((p) => (p.path === dir ? true : listDir(p.path).then(() => true, () => false)))).then((keep) => {
+          const list = stored.filter((_, i) => keep[i]);
+          projectsRef.current = list;
+          setProjects(list);
+          if (list.length !== stored.length) saveProjects(list);
+          if (dir) commitActive(dir);
+        });
       })
       .catch((e) => console.error("get_settings", e))
       .finally(() => setProjectsLoaded(true));
@@ -474,6 +497,7 @@ export function Shell() {
                       defaultCwd={p.path}
                       onApi={(api) => {
                         codeApis.current.set(p.path, api);
+                        registerExtraApi("code", p.path, api);
                         if (p.path === activeProjectRef.current) registerWorkspaceApi("code", api);
                       }}
                     />

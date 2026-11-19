@@ -11,7 +11,7 @@ export interface ShellActions {
   split(direction: "right" | "below"): void;
   switchProject(path: string): Promise<void>;
   openProject(): Promise<string | null>;
-  closeProject(path: string): void;
+  closeProject(path: string): Promise<void>;
   setProjectColor(path: string, color: SpaceColor): void;
   projects(): { list: Project[]; active: string | null };
 }
@@ -25,7 +25,7 @@ export const shell: ShellActions = {
   split: () => {},
   switchProject: async () => {},
   openProject: async () => null,
-  closeProject: () => {},
+  closeProject: async () => {},
   setProjectColor: () => {},
   projects: () => ({ list: [], active: null }),
 };
