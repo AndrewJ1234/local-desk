@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import type { DockviewApi } from "dockview-react";
 import {
   DockviewDefaultTab,
   DockviewReact,
@@ -9,11 +10,15 @@ import "dockview-react/dist/styles/dockview.css";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import {
   loadActiveWorkspace,
+  codeLayoutKey,
   loadLayout,
+  loadLayoutKey,
+  migrateCodeLayout,
   loadSidebar,
   loadSidebarWidth,
   saveActiveWorkspace,
   saveLayout,
+  saveLayoutKey,
   saveSidebar,
   saveSidebarWidth,
   sidebarDrag,
@@ -22,6 +27,8 @@ import {
 import { basename, confirmClose, isPanelDirty, openPane, registerWorkspaceApi, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
 import { emit } from "../lib/events";
+import { addProject, loadProjects, removeProject, saveProjects, setColor, type Project } from "../code/projects";
+import { SPACE_COLORS } from "../browser/tabs";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
@@ -38,7 +45,7 @@ import { DictationBar, DictationButton, useDictationBarShown } from "../dictatio
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
-import { menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace } from "../lib/api";
+import { getSettings, menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace, setProjectDir } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -102,14 +109,28 @@ function GuardedTab(props: IDockviewPanelHeaderProps) {
   );
 }
 
-function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
+type DockProps = {
+  ws: WorkspaceId;
+  /** Per-project layout key (code); without it the workspace's own layout is used. */
+  layoutKey?: string;
+  color?: string;
+  hidden?: boolean;
+  defaultCwd?: string;
+  /** Called with the dock's api when it is ready; default registers it as the workspace's api. */
+  onApi?: (api: DockviewApi) => void;
+};
+
+function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: DockProps) {
   const timer = useRef<number | undefined>(undefined);
+  const wrap = useRef<HTMLDivElement>(null);
+  const apiRef = useRef<DockviewApi | null>(null);
 
   const onReady = (event: DockviewReadyEvent) => {
     const api = event.api;
-    registerWorkspaceApi(ws, api);
+    apiRef.current = api;
+    (onApi ?? ((a) => registerWorkspaceApi(ws, a)))(api);
     let restored = false;
-    const saved = loadLayout(ws);
+    const saved = layoutKey ? loadLayoutKey(layoutKey) : loadLayout(ws);
     if (saved) {
       try {
         api.fromJSON(saved);
@@ -123,24 +144,42 @@ function WorkspaceDock({ ws }: { ws: WorkspaceId }) {
         id: "terminal-code-default",
         component: "terminal",
         title: "Terminal",
-        params: { kind: "terminal" },
+        params: { kind: "terminal", cwd: defaultCwd },
       });
       api.addGroup({ direction: "right" });
     }
     api.onDidLayoutChange(() => {
       window.clearTimeout(timer.current);
-      timer.current = window.setTimeout(() => saveLayout(ws, api.toJSON()), 300);
+      timer.current = window.setTimeout(
+        () => (layoutKey ? saveLayoutKey(layoutKey, api.toJSON()) : saveLayout(ws, api.toJSON())),
+        300,
+      );
     });
   };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  return <DockviewReact
-      components={COMPONENTS}
-      defaultTabComponent={GuardedTab}
-      onReady={onReady}
-      className="dockview-theme-dark"
-    />;
+  // A dock hidden with display:none has no size; give it one as soon as it shows again.
+  useEffect(() => {
+    if (hidden) return;
+    const el = wrap.current;
+    if (el && el.clientWidth > 0) apiRef.current?.layout(el.clientWidth, el.clientHeight);
+  }, [hidden]);
+
+  return (
+    <div
+      ref={wrap}
+      className="project-dock"
+      style={{ ...(hidden ? { display: "none" } : {}), ...(color ? { ["--project-color" as string]: color } : {}) }}
+    >
+      <DockviewReact
+        components={COMPONENTS}
+        defaultTabComponent={GuardedTab}
+        onReady={onReady}
+        className="dockview-theme-dark"
+      />
+    </div>
+  );
 }
 
 function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel; search: SearchProps }) {
@@ -183,6 +222,50 @@ export function Shell() {
   };
   const activeRef = useRef(active);
   activeRef.current = active;
+
+  // Open code projects: one dock each. `loaded` stays false until settings say which one is active.
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [activeProject, setActiveProject] = useState<string | null>(null);
+  const [projectsLoaded, setProjectsLoaded] = useState(false);
+  const projectsRef = useRef(projects);
+  const activeProjectRef = useRef(activeProject);
+  const codeApis = useRef(new Map<string, DockviewApi>());
+
+  const commitProjects = (list: Project[]) => {
+    projectsRef.current = list;
+    setProjects(list);
+    saveProjects(list);
+  };
+  const commitActive = (path: string | null) => {
+    activeProjectRef.current = path;
+    setActiveProject(path);
+    const api = path === null ? undefined : codeApis.current.get(path);
+    if (api) registerWorkspaceApi("code", api);
+  };
+
+  // The only writer of the active project is set_project_dir; a folder that is gone is dropped.
+  const activate = async (path: string): Promise<string | null> => {
+    let dir: string;
+    try {
+      dir = await setProjectDir(path);
+    } catch (e) {
+      console.error("set_project_dir", e);
+      if (projectsRef.current.length > 1) commitProjects(removeProject(projectsRef.current, path));
+      return null;
+    }
+    commitProjects(addProject(projectsRef.current, dir));
+    commitActive(dir);
+    emit("project-changed");
+    return dir;
+  };
+
+  const closeProject = (path: string) => {
+    const rest = removeProject(projectsRef.current, path);
+    if (rest.length === projectsRef.current.length) return; // the last project stays
+    commitProjects(rest);
+    codeApis.current.delete(path);
+    if (activeProjectRef.current === path) void activate(rest[0].path);
+  };
 
   const switchTo = (ws: WorkspaceId) => {
     setActive(ws);
@@ -245,7 +328,27 @@ export function Shell() {
   };
 
   useEffect(() => {
+    void getSettings()
+      .then((s) => {
+        const dir = s.project_dir;
+        if (dir) migrateCodeLayout(dir);
+        const list = loadProjects(dir);
+        projectsRef.current = list;
+        setProjects(list);
+        if (dir) commitActive(dir);
+      })
+      .catch((e) => console.error("get_settings", e))
+      .finally(() => setProjectsLoaded(true));
     registerShellActions({
+      switchProject: async (path) => void (await activate(path)),
+      openProject: async () => {
+        const { open } = await import("@tauri-apps/plugin-dialog");
+        const dir = await open({ directory: true, multiple: false });
+        return typeof dir === "string" ? activate(dir) : null;
+      },
+      closeProject,
+      setProjectColor: (path, color) => commitProjects(setColor(projectsRef.current, path, color)),
+      projects: () => ({ list: projectsRef.current, active: activeProjectRef.current }),
       switchWorkspace: switchTo,
       activeWorkspace: () => activeRef.current,
       toggleSidebar,
@@ -356,7 +459,26 @@ export function Shell() {
               ) : w.id === "today" ? (
                 <Today />
               ) : w.id === "code" || w.id === "notes" ? (
-                <WorkspaceDock ws={w.id} />
+                w.id === "notes" ? (
+                  <WorkspaceDock ws="notes" />
+                ) : !projectsLoaded ? null : projects.length === 0 ? (
+                  <WorkspaceDock ws="code" />
+                ) : (
+                  projects.map((p) => (
+                    <WorkspaceDock
+                      key={p.path}
+                      ws="code"
+                      layoutKey={codeLayoutKey(p.path)}
+                      color={SPACE_COLORS[p.color]}
+                      hidden={p.path !== activeProject}
+                      defaultCwd={p.path}
+                      onApi={(api) => {
+                        codeApis.current.set(p.path, api);
+                        if (p.path === activeProjectRef.current) registerWorkspaceApi("code", api);
+                      }}
+                    />
+                  ))
+                )
               ) : w.id === "habits" ? (
                 <HabitsView />
               ) : (
