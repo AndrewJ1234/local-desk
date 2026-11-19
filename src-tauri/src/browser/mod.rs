@@ -196,6 +196,25 @@ pub fn browser_close(app: AppHandle, id: u32) -> Result<(), String> {
     tabs::close_webview(&app, id)
 }
 
+/// Closes every tab webview. Called when the main page (re)loads: a reload resets the UI's
+/// list of open tabs, so tabs that stayed open would be unknown to it ("already open", or a
+/// stale page left on top). Both sides then start empty, and the UI opens the visible tab again.
+pub fn close_all(app: &AppHandle) {
+    if let Ok(mut g) = VISIBLE.lock() {
+        *g = None;
+    }
+    for (name, w) in app.webviews() {
+        if is_tab_label(&name) {
+            let _ = w.close();
+        }
+    }
+}
+
+fn is_tab_label(name: &str) -> bool {
+    name.strip_prefix("browser-")
+        .is_some_and(|n| n.parse::<u32>().is_ok())
+}
+
 /// Moves keyboard focus from a page back to the main webview (⌘L then focuses the address field).
 #[tauri::command]
 pub fn browser_focus_main(app: AppHandle) -> Result<(), String> {
@@ -306,5 +325,15 @@ mod tests {
     #[test]
     fn labels_are_browser_dash_number() {
         assert_eq!(label(7), "browser-7");
+    }
+
+    #[test]
+    fn close_all_matches_tab_labels_only() {
+        assert!(is_tab_label(&label(7)));
+        assert!(is_tab_label(&label(PRIVATE_BASE)));
+        assert!(!is_tab_label("main"));
+        assert!(!is_tab_label("capture"));
+        assert!(!is_tab_label("browser-"));
+        assert!(!is_tab_label("browser-x"));
     }
 }

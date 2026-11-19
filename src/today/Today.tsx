@@ -11,10 +11,6 @@ import { StocksCard } from "./StocksCard";
 import { NewsCard } from "./NewsCard";
 import { loadTodayView, saveTodayView, type TodayView } from "../shell/layoutStore";
 
-const LATER = [
-  { name: "Investing", short: "Investing", icon: "budget", when: "Step 5, part 2" },
-] as const;
-
 function sameDay(ms: number, ref: Date): boolean {
   const d = new Date(ms);
   return (
@@ -143,19 +139,6 @@ export function Today() {
           <WeatherCard variant="group" />
           <StocksCard variant="group" />
           <NewsCard variant="group" />
-
-          <h2 className="group-title">Coming later</h2>
-          <ul className="group later-list">
-            {LATER.map((l) => (
-              <li key={l.name}>
-                <span className="later-icon">
-                  <Icon name={l.icon} size={13} />
-                </span>
-                {l.name}
-                <span className="later-when">{l.when}</span>
-              </li>
-            ))}
-          </ul>
         </div>
       </div>
     );
@@ -200,15 +183,6 @@ export function Today() {
           <StocksCard variant="panel" />
           <NewsCard variant="panel" />
         </div>
-      </div>
-      <div className="later-row">
-        <span className="later-label">Later</span>
-        {LATER.map((l) => (
-          <span key={l.name} className="later-pill" title={`${l.name}: ${l.when}`}>
-            <Icon name={l.icon} size={12} />
-            {l.short}
-          </span>
-        ))}
       </div>
     </div>
   );

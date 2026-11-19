@@ -47,6 +47,11 @@ pub fn run() {
                 })
                 .build(),
         )
+        .on_page_load(|webview, load| {
+            if webview.label() == "main" && load.event() == tauri::webview::PageLoadEvent::Started {
+                browser::close_all(webview.app_handle());
+            }
+        })
         .menu(app_menu::build)
         .on_menu_event(app_menu::on_event)
         .setup(|app| {
