@@ -263,6 +263,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-browser-tab-seen",
     "allow-menu-browser-keys",
     "allow-browser-tab-keep",
+    "allow-browser-adblock-site",
     "allow-browser-save",
     "allow-browser-page-delete",
     "allow-browser-folder-rename",
@@ -361,15 +362,16 @@ fn no_capability_reaches_browser_webviews() {
 /// and every event goes to the main webview by label.
 #[test]
 fn browser_module_scripts_and_events_are_fixed() {
-    let mut files: Vec<String> = fs::read_dir(Path::new(ROOT).join("src/browser"))
-        .unwrap()
-        .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-        .filter(|n| n.ends_with(".rs"))
-        .collect();
-    files.sort();
-    assert!(files.contains(&"mod.rs".to_string()) && files.contains(&"tabs.rs".to_string()));
-    for f in &files {
-        let src = read(&format!("src/browser/{f}"));
+    let mut files = vec![];
+    rust_sources(&Path::new(ROOT).join("src/browser"), &mut files);
+    for name in ["mod.rs", "tabs.rs", "adblock/mod.rs", "adblock/webkit.rs"] {
+        assert!(
+            files
+                .iter()
+                .any(|(f, _)| f.ends_with(&format!("src/browser/{name}")))
+        );
+    }
+    for (f, src) in &files {
         for (i, _) in src.match_indices(".eval(") {
             let arg = &src[i + 6..];
             assert!(
@@ -388,6 +390,30 @@ fn browser_module_scripts_and_events_are_fixed() {
     }
     let src = read("src/browser/mod.rs");
     assert!(src.contains("EventTarget::webview(\"main\")"));
+}
+
+/// The ad-block lists are bundled files, never fetched: no HTTP client or URL loading in the
+/// blocker, and the converter reads both lists with `include_str!`.
+#[test]
+fn adblock_lists_are_bundled_never_fetched() {
+    let mut files = vec![];
+    rust_sources(&Path::new(ROOT).join("src/browser/adblock"), &mut files);
+    assert!(files.len() >= 3, "expected convert.rs, mod.rs, webkit.rs");
+    for (f, src) in &files {
+        for word in HTTP_CRATES
+            .iter()
+            .chain(&["http::", "NSURLSession", "NSURLConnection"])
+        {
+            assert!(!src.contains(word), "{f}: ad blocker uses {word}");
+        }
+    }
+    let convert = read("src/browser/adblock/convert.rs");
+    for list in ["easylist.txt", "easyprivacy.txt"] {
+        assert!(
+            convert.contains(&format!("include_str!(\"../../../adblock/{list}\")")),
+            "{list} must be bundled with include_str!"
+        );
+    }
 }
 
 #[test]

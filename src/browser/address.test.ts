@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { displayAddress, sealOf, searchWords } from "./address";
+import { displayAddress, hostOf, sealOf, searchWords } from "./address";
 
 describe("searchWords", () => {
   it("reads the words of DuckDuckGo, Google and Bing searches", () => {
@@ -32,5 +32,14 @@ describe("sealOf", () => {
     expect(sealOf("http://a.com")).toBe("insecure");
     expect(sealOf("about:blank")).toBeNull();
     expect(sealOf("")).toBeNull();
+  });
+});
+
+describe("hostOf", () => {
+  it("gives the lowercase host of http and https pages only", () => {
+    expect(hostOf("https://News.Example.com/a?b=1")).toBe("news.example.com");
+    expect(hostOf("http://a.com:8080/")).toBe("a.com");
+    expect(hostOf("about:blank")).toBeNull();
+    expect(hostOf("")).toBeNull();
   });
 });

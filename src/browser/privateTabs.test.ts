@@ -12,6 +12,7 @@ const data: BrowserData = {
     { id: 9, folder: 5, title: "", url: "https://p.com/", thought: "", added_ms: 0 },
     { id: 10, folder: 5, title: "Named", url: "https://q.com/", thought: "", added_ms: 0 },
   ],
+  adblock_off: [],
 };
 
 describe("private tabs", () => {

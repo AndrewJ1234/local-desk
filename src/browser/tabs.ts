@@ -4,7 +4,7 @@ export interface Space { id: number; name: string; color: SpaceColor }
 export interface Tab { id: number; space: number; url: string; title: string; seen_ms: number; keep_awake: boolean }
 export interface Folder { id: number; space: number; name: string; used_ms: number }
 export interface Page { id: number; folder: number; title: string; url: string; thought: string; added_ms: number }
-export interface BrowserData { spaces: Space[]; tabs: Tab[]; folders: Folder[]; pages: Page[] }
+export interface BrowserData { spaces: Space[]; tabs: Tab[]; folders: Folder[]; pages: Page[]; adblock_off: string[] }
 
 export const SPACE_COLORS: Record<SpaceColor, string> = {
   blue: "#0a84ff",

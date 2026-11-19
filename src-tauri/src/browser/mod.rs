@@ -1,6 +1,7 @@
 //! Browser workspace (privacy-critical): child webviews `browser-<id>` in the main window.
 //! Pages get no IPC grants (capabilities/main.json targets the `main` webview only), no app
 //! scripts other than the fixed history calls, and no app events.
+pub mod adblock;
 pub mod db;
 pub mod tabs;
 
@@ -69,7 +70,9 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
     let url = search_or_url(&input)?;
     let window = app.get_window("main").ok_or("no main window")?;
     let (load_app, title_app, popup_app) = (app.clone(), app.clone(), app.clone());
-    let builder = WebviewBuilder::new(label(id), WebviewUrl::External(url))
+    // Opens at about:blank so the ad-block lists are on before the first real load.
+    let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
+    let builder = WebviewBuilder::new(label(id), WebviewUrl::External(blank))
         .incognito(is_private(id))
         .on_navigation(allowed_nav)
         .on_download(|_, _| false)
@@ -85,8 +88,18 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             }
             NewWindowResponse::Deny
         })
-        .on_page_load(move |_, load| {
-            if load.event() == PageLoadEvent::Finished {
+        .on_page_load(move |w, load| {
+            // Lists follow the page's host here (main frame, at commit) and not in
+            // `on_navigation`: wry calls that for every frame, and an iframe of another host
+            // must not switch the page's lists.
+            // No host (the about:blank start page): keep the lists `browser_open` set for
+            // the real address.
+            let host = adblock::host_of(load.url());
+            if load.event() == PageLoadEvent::Started && !host.is_empty() {
+                adblock::attach_for(&w, &host);
+            }
+            // The about:blank start page is not a page of the tab: no store, no event.
+            if load.event() == PageLoadEvent::Finished && load.url().as_str() != "about:blank" {
                 let url = load.url().to_string();
                 tabs::save_page(&load_app, id, &url, None);
                 send_page(&load_app, id, url, None);
@@ -97,14 +110,20 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             tabs::save_page(&title_app, id, &url, Some(&title));
             send_page(&title_app, id, url, Some(title));
         });
-    window
+    let webview = window
         .add_child(
             builder,
             LogicalPosition::new(rect.x, rect.y),
             LogicalSize::new(rect.w, rect.h),
         )
         .map_err(|e| e.to_string())?;
-    Ok(())
+    // Both calls go to the main thread in order, so the lists are attached before the load.
+    adblock::attach_for(&webview, &adblock::host_of(&url));
+    webview.navigate(url).map_err(|e| {
+        // Close the half-open tab, so a retry does not get "already open".
+        let _ = webview.close();
+        e.to_string()
+    })
 }
 
 /// Put the tab over the page area, or hide it (`None`).
@@ -125,7 +144,10 @@ pub fn browser_place(app: AppHandle, id: u32, rect: Option<Rect>) -> Result<(), 
 #[tauri::command]
 pub fn browser_go(app: AppHandle, id: u32, input: String) -> Result<(), String> {
     let url = search_or_url(&input)?;
-    tab(&app, id)?.navigate(url).map_err(|e| e.to_string())
+    let w = tab(&app, id)?;
+    // Same queue as `navigate`, so the lists for the new host are on before the load.
+    adblock::attach_for(&w, &adblock::host_of(&url));
+    w.navigate(url).map_err(|e| e.to_string())
 }
 
 #[tauri::command]

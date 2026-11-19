@@ -47,6 +47,8 @@ pub struct BrowserData {
     pub tabs: Vec<Tab>,
     pub folders: Vec<Folder>,
     pub pages: Vec<Page>,
+    /// Hosts where the owner switched the ad blocker off, sorted.
+    pub adblock_off: Vec<String>,
 }
 
 /// Where a saved page goes: an existing folder, or a folder found or made by name.
@@ -82,6 +84,11 @@ CREATE TABLE pages(id INTEGER PRIMARY KEY AUTOINCREMENT, folder INTEGER NOT NULL
   url TEXT NOT NULL, thought TEXT NOT NULL DEFAULT '', added_ms INTEGER NOT NULL);
 CREATE INDEX pages_folder ON pages(folder, added_ms);
 PRAGMA user_version = 2;
+";
+
+const SCHEMA_V3: &str = "
+CREATE TABLE adblock_off(host TEXT PRIMARY KEY);
+PRAGMA user_version = 3;
 ";
 
 /// `what` is "space" or "folder"; the messages name it.
@@ -134,7 +141,7 @@ impl BrowserDb {
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .map_err(err)?;
         // One transaction per version (user_version is transactional): a failed upgrade leaves the file as it was.
-        for (to, sql) in [(1, SCHEMA), (2, SCHEMA_V2)] {
+        for (to, sql) in [(1, SCHEMA), (2, SCHEMA_V2), (3, SCHEMA_V3)] {
             if version < to {
                 let tx = conn.unchecked_transaction().map_err(err)?;
                 tx.execute_batch(sql).map_err(err)?;
@@ -212,11 +219,20 @@ impl BrowserDb {
             .map_err(err)?
             .collect::<Result<_, _>>()
             .map_err(err)?;
+        let adblock_off = self
+            .conn
+            .prepare("SELECT host FROM adblock_off ORDER BY host")
+            .map_err(err)?
+            .query_map([], |r| r.get(0))
+            .map_err(err)?
+            .collect::<Result<_, _>>()
+            .map_err(err)?;
         Ok(BrowserData {
             spaces,
             tabs,
             folders,
             pages,
+            adblock_off,
         })
     }
 
@@ -443,6 +459,21 @@ impl BrowserDb {
         Ok(())
     }
 
+    /// Switches the ad blocker off (`off`) or on for one host. The host is trimmed and lowercased; `www.` stays.
+    pub fn set_adblock_off(&self, host: &str, off: bool) -> R<()> {
+        let host = host.trim().to_lowercase();
+        if host.is_empty() {
+            return Err("No site to change.".into());
+        }
+        let sql = if off {
+            "INSERT OR IGNORE INTO adblock_off(host) VALUES (?1)"
+        } else {
+            "DELETE FROM adblock_off WHERE host = ?1"
+        };
+        self.conn.execute(sql, params![host]).map_err(err)?;
+        Ok(())
+    }
+
     /// Saves the page's address and title, each only when given. A missing tab is ignored.
     pub fn set_page(&self, id: u32, url: Option<&str>, title: Option<&str>) -> R<()> {
         self.conn
@@ -497,13 +528,13 @@ mod tests {
     }
 
     #[test]
-    fn user_version_is_2() {
+    fn user_version_is_3() {
         let (_d, db) = db();
         let v: i64 = db
             .conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(v, 2);
+        assert_eq!(v, 3);
     }
 
     #[test]
@@ -679,6 +710,62 @@ mod tests {
         assert_eq!(data.tabs.len(), 1);
         assert_eq!(data.tabs[0].url, "https://a.com");
         assert!(data.folders.is_empty() && data.pages.is_empty());
+    }
+
+    #[test]
+    fn v2_database_upgrades_to_v3_and_keeps_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let p = dir.path().join("browser.sqlite");
+        let c = rusqlite::Connection::open(&p).unwrap();
+        c.execute_batch(SCHEMA).unwrap();
+        c.execute_batch(SCHEMA_V2).unwrap();
+        c.execute("UPDATE tabs SET url = 'https://a.com'", [])
+            .unwrap();
+        c.execute(
+            "INSERT INTO folders(space, name, ord) VALUES (1, 'F', 0)",
+            [],
+        )
+        .unwrap();
+        c.execute(
+            "INSERT INTO pages(folder, title, url, added_ms) VALUES (1, 'T', 'https://b.com', 5)",
+            [],
+        )
+        .unwrap();
+        drop(c);
+        let data = BrowserDb::open(&p).unwrap().data().unwrap();
+        assert_eq!(data.tabs[0].url, "https://a.com");
+        assert_eq!((data.folders.len(), data.pages.len()), (1, 1));
+        assert!(data.adblock_off.is_empty());
+    }
+
+    #[test]
+    fn adblock_off_round_trip_is_sorted() {
+        let (_d, db) = db();
+        db.set_adblock_off("b.com", true).unwrap();
+        db.set_adblock_off("a.com", true).unwrap();
+        db.set_adblock_off("a.com", true).unwrap();
+        assert_eq!(db.data().unwrap().adblock_off, ["a.com", "b.com"]);
+        db.set_adblock_off("a.com", false).unwrap();
+        db.set_adblock_off("zzz.com", false).unwrap();
+        assert_eq!(db.data().unwrap().adblock_off, ["b.com"]);
+    }
+
+    #[test]
+    fn adblock_host_is_trimmed_and_lowercased_but_keeps_www() {
+        let (_d, db) = db();
+        db.set_adblock_off("  WWW.Example.COM ", true).unwrap();
+        assert_eq!(db.data().unwrap().adblock_off, ["www.example.com"]);
+        db.set_adblock_off("www.EXAMPLE.com", false).unwrap();
+        assert!(db.data().unwrap().adblock_off.is_empty());
+    }
+
+    #[test]
+    fn adblock_empty_host_is_refused() {
+        let (_d, db) = db();
+        assert_eq!(
+            db.set_adblock_off("  ", true),
+            Err("No site to change.".to_string())
+        );
     }
 
     #[test]

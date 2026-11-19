@@ -11,6 +11,7 @@ const d: BrowserData = {
     { id: 1, folder: 1, title: "t", url: "https://a.com/x#top", thought: "", added_ms: 1 },
     { id: 2, folder: 3, title: "t", url: "https://a.com/x", thought: "", added_ms: 2 },
   ],
+  adblock_off: [],
 };
 
 describe("folders", () => {

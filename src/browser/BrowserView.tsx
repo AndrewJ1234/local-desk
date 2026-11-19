@@ -3,6 +3,7 @@ import {
   browserClose, browserFocusMain,
   browserData,
   browserGo,
+  browserAdblockSite,
   browserNav,
   browserFolderDelete,
   browserFolderRename,
@@ -30,10 +31,10 @@ import { SpaceBox } from "./SpaceBox";
 import { SaveBox } from "./SaveBox";
 import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
-import { cardMenu, foldersMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
+import { cardMenu, foldersMenu, sealMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, syncPlan, visibleTabId, type BrowserData, type SpaceColor, type Tab } from "./tabs";
 import { awakeWithPrivate, cleanupInput, isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
-import { displayAddress, sealOf } from "./address";
+import { displayAddress, hostOf, sealOf } from "./address";
 import { openInBrowser, takePendingUrl } from "./open";
 import { setBrowserActions, setBrowserEntries } from "./store";
 import { basename } from "../shell/panes";
@@ -71,27 +72,27 @@ function typing(el: Element | null): boolean {
   return el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || (el as HTMLElement | null)?.isContentEditable === true;
 }
 
-function Seal({ url }: { url: string }) {
+function Seal({ url, onClick }: { url: string; onClick(): void }) {
   const seal = sealOf(url);
   if (seal === "secure")
     return (
-      <span className="browser-seal secure" title="Secure connection">
+      <button className="browser-seal secure" title="Secure connection" aria-label="Connection and ad blocking" onClick={onClick}>
         <svg width="13" height="13" viewBox="0 0 16 16" aria-label="Secure connection">
           <path d="M8 1.5l1.6 1.2 2-.1.6 1.9 1.6 1.2-.7 1.9.7 1.9-1.6 1.2-.6 1.9-2-.1L8 14.5l-1.6-1.2-2 .1-.6-1.9-1.6-1.2.7-1.9-.7-1.9 1.6-1.2.6-1.9 2 .1z" fill="currentColor" opacity=".22" />
           <path d="M5.3 8.2l1.8 1.8 3.6-3.8" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
-      </span>
+      </button>
     );
   if (seal === "insecure")
     return (
-      <span className="browser-seal insecure" title="This page does not use https">
+      <button className="browser-seal insecure" title="This page does not use https" aria-label="Connection and ad blocking" onClick={onClick}>
         <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
           <path d="M8 2.2l6.2 11H1.8z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
           <path d="M8 6.5v3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
           <circle cx="8" cy="11.4" r=".8" fill="currentColor" />
         </svg>
         Not Secure
-      </span>
+      </button>
     );
   return null;
 }
@@ -787,6 +788,19 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   }, [loaded]);
 
   const live = url !== "";
+  const onSeal = () => {
+    const host = hostOf(url);
+    if (host === null) return;
+    const blocking = !data?.adblock_off.includes(host);
+    void sealMenu(sealOf(url) === "secure", blocking, (off) =>
+      run(async () => {
+        const d = await browserAdblockSite(host, off);
+        dataRef.current = d;
+        setData(d);
+        if (open.current.has(visibleRef.current)) await browserNav(visibleRef.current, "reload");
+      }),
+    );
+  };
   const currentSpace = data?.spaces.find((s) => s.id === visibleSpace);
   return (
     <div className="browser">
@@ -810,7 +824,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         </div>
         <div className="browser-address" title={tab?.title}>
           {visPrivate && <span className="browser-private">Private</span>}
-          {!editing && <Seal url={url} />}
+          {!editing && <Seal url={url} onClick={onSeal} />}
           {!editing && !live && (
             <span className="browser-hint" aria-hidden="true">
               <svg width="12" height="12" viewBox="0 0 16 16">
