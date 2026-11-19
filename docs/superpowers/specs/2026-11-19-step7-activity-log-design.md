@@ -15,11 +15,11 @@ Screen time already records the front app and, for Safari and Chrome, the domain
 
 ## 3. Non-goals / anti-goals
 - No page titles, paths, queries or full URLs; no full project paths; no file names; no terminal text.
-- No new table, column, command, capability or dependency. The `usage.domain` column now holds "a site's registrable domain, or the project folder name for big-app · Code rows"; its comments and the TS type say so.
+- No new table, column or dependency. One small command, `browser_visible`, granted to the main window only. The `usage.domain` column now holds "a site's registrable domain, or the project folder name for big-app · Code rows"; its comments and the TS type say so.
 - Module-use events ("updated budget") and a Today activity summary: not in this step.
 
 ## 4. How it works
-- `browser/mod.rs` keeps the id of the tab whose page view is on screen (set when `browser_place` shows a tab, cleared when it hides that tab) and exposes `shown_tab(app) -> Option<(u32, Option<String>)>` (id and current URL from the webview).
+- `browser/mod.rs` keeps the id of the **visible** tab (stored or private). It has one writer: the Browser view calls the command `browser_visible(id)` whenever the visible tab changes (and `null` on unmount); `browser_close` clears it for that id. `visible_tab(app) -> Option<(u32, Option<String>)>` returns the id even when the tab has no page view yet (URL `None`), so a blank private tab is known and records nothing. Known gap: right after switching from a stored tab to a private one, one 5 s sample can still go to the previous stored tab's domain; a private tab's domain is never recorded.
 - `habits/sample.rs` gains a pure function that builds a big-app sample from the workspace name, the shown tab (with `is_private`) and the project folder; `to_record` returns `(app, detail)` where detail is the domain (browser) or the project name (Code). The recorder calls it when the front app is big-app.
 - `src/habits/stats.ts` `matches` checks domain/detail **or** app.
 
