@@ -174,6 +174,7 @@ pub fn run() {
             markets::weather::weather_set_city,
             markets::weather::today_weather,
             markets::news::today_news,
+            markets::news::ticker_news,
             browser::browser_open,
             browser::browser_place,
             browser::browser_go,
