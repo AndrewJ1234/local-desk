@@ -6,6 +6,7 @@ pub mod db;
 pub mod tabs;
 
 use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Url, Webview,
@@ -57,6 +58,22 @@ fn search_or_url(input: &str) -> Result<Url, String> {
 
 /// Private tabs have ids from here up (same value in the UI). They open incognito and are never stored.
 pub const PRIVATE_BASE: u32 = 2_000_000_000;
+
+/// The tab currently shown over the page area (for screen time). Never held across webview calls.
+static SHOWN: Mutex<Option<u32>> = Mutex::new(None);
+
+fn set_shown(f: impl FnOnce(&mut Option<u32>)) {
+    if let Ok(mut g) = SHOWN.lock() {
+        f(&mut g);
+    }
+}
+
+/// The shown tab's id and URL; `None` when nothing is shown or its webview is gone.
+pub fn shown_tab(app: &AppHandle) -> Option<(u32, Option<String>)> {
+    let id = (*SHOWN.lock().ok()?)?; // copy out; lock released before the webview call
+    let w = app.get_webview(&label(id))?;
+    Some((id, w.url().ok().map(|u| u.to_string())))
+}
 
 pub fn is_private(id: u32) -> bool {
     id >= PRIVATE_BASE
@@ -131,6 +148,11 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
 pub fn browser_place(app: AppHandle, id: u32, rect: Option<Rect>) -> Result<(), String> {
     let w = tab(&app, id)?;
     let Some(r) = rect else {
+        set_shown(|s| {
+            if *s == Some(id) {
+                *s = None;
+            }
+        });
         return w.hide().map_err(|e| e.to_string());
     };
     w.set_bounds(tauri::Rect {
@@ -138,7 +160,9 @@ pub fn browser_place(app: AppHandle, id: u32, rect: Option<Rect>) -> Result<(), 
         size: LogicalSize::new(r.w, r.h).into(),
     })
     .and_then(|_| w.show())
-    .map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())?;
+    set_shown(|s| *s = Some(id));
+    Ok(())
 }
 
 #[tauri::command]
@@ -164,6 +188,11 @@ pub fn browser_nav(app: AppHandle, id: u32, action: Nav) -> Result<(), String> {
 /// Puts a tab to sleep: closes its page; the tab row stays. No page open is fine.
 #[tauri::command]
 pub fn browser_close(app: AppHandle, id: u32) -> Result<(), String> {
+    set_shown(|s| {
+        if *s == Some(id) {
+            *s = None;
+        }
+    });
     tabs::close_webview(&app, id)
 }
 

@@ -42,6 +42,7 @@ pub struct Habit {
 pub struct UsageRow {
     pub day: String,
     pub app: String,
+    /// A registrable domain or, for "big-app · Code" rows, a project folder name.
     pub domain: String,
     pub seconds: u32,
 }
