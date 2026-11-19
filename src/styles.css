@@ -396,8 +396,9 @@ body.resizing {
   font: 700 9px/18px var(--font-mono);
   letter-spacing: -0.2px;
 }
-.tree-glyph { line-height: 18px; }
-.tree-glyph svg { vertical-align: -1px; }
+.tree-glyph { line-height: 18px; color: var(--muted); }
+.tree-glyph svg { vertical-align: -1px; transition: transform 120ms var(--ease); }
+.tree-glyph.open svg { transform: rotate(90deg); }
 .tree-open { color: var(--muted); }
 
 .note-filter {
@@ -472,7 +473,8 @@ body.resizing {
   overflow: auto;
   background: var(--sidebar);
 }
-.today-compact { padding: 30px 32px; }
+/* Content caps at 1100px and centres, so wide windows keep a calm measure. */
+.today-compact { padding: 40px max(40px, calc((100% - 1100px) / 2)); }
 .today-list { padding: 34px 24px; }
 .today-column { max-width: 620px; margin: 0 auto; }
 
@@ -490,7 +492,8 @@ body.resizing {
   letter-spacing: -0.022em;
   line-height: 1.1;
 }
-.today-compact .today-header h1 { font-size: 24px; }
+.today-compact .today-header { margin-bottom: 24px; }
+.today-compact .today-header h1 { font-weight: 600; }
 .today-counts {
   margin-left: 12px;
   font-size: var(--fs-body);
@@ -531,7 +534,7 @@ body.resizing {
 }
 
 /* Rows shared by both views. */
-.capture-list, .note-touch-list, .later-list {
+.capture-list, .note-touch-list {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -545,52 +548,35 @@ body.resizing {
 .capture-text { white-space: pre-wrap; }
 .muted { color: var(--muted); margin: 0; }
 
-/* Compact: two panels that fit their content, "later" as a row of pills. */
+/* Compact: two columns of borderless widget tiles, like macOS widgets. */
 .today-panels {
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   align-items: start;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: 16px;
 }
 .today .panel {
-  padding: 12px 14px;
+  padding: 16px 18px 12px;
   background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-radius: 14px;
 }
-.today .panel h2 { margin: 0 0 6px; }
+.today .panel h2 {
+  display: flex;
+  align-items: center;
+  margin: 0 0 8px;
+  font-size: var(--fs-body);
+  color: var(--muted);
+}
 .today .panel li {
   display: flex;
   gap: 10px;
-  margin: 0 -6px;
-  padding: 4px 6px;
-  border-radius: 5px;
-  line-height: 18px;
+  margin: 0 -8px;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 20px;
 }
 .today .panel li:hover { background: var(--hover); }
-.later-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-.later-label {
-  margin-right: 2px;
-  font-size: var(--fs-label);
-  font-weight: 600;
-  color: var(--faint);
-}
-.later-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 20px;
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--muted);
-  font-size: 12px;
-}
 
 /* List: System Settings-style grouped rows with inset separators. */
 .group-title { margin: 0 0 6px 12px; }
@@ -612,37 +598,24 @@ body.resizing {
 .group li + li { box-shadow: inset 12px 1px 0 var(--raised), inset 0 1px 0 var(--border); }
 .capture-list.group li:hover, .note-touch-list.group li:hover { background: var(--hover); }
 .group .group-empty { color: var(--faint); }
-.later-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  width: 22px;
-  height: 22px;
-  border-radius: 6px;
-  background: var(--pressed);
-  color: var(--muted);
-}
-.later-when { margin-left: auto; font-size: 12px; color: var(--faint); }
 
 /* ==========================================================================
    Capture field (Today + quick-capture window)
    ========================================================================== */
 .capture-input { margin-bottom: 22px; }
+.today-col .capture-input { margin: 0; }
+.today-col .capture-field { padding: 11px 12px 11px 16px; }
 .capture-field {
   display: flex;
   align-items: flex-start;
   gap: 8px;
   padding: 8px 10px 8px 12px;
   background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  transition: border-color 120ms var(--ease), box-shadow 120ms var(--ease);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  transition: border-color 120ms var(--ease);
 }
-.capture-field:focus-within {
-  border-color: var(--accent-line);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
+.capture-field:focus-within { border-color: var(--border-strong); }
 .capture-field textarea {
   flex: 1;
   min-width: 0;
@@ -1486,7 +1459,8 @@ body.resizing {
 .git-age { margin-left: 8px; color: var(--faint); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 
 /* Today cards */
-.today-col { display: grid; gap: 12px; min-width: 0; }
+/* One minmax(0) track: an auto track grows to the longest unwrapped headline and overflows the window. */
+.today-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .card-rows { list-style: none; margin: 0; padding: 0; }
 .card-meta { margin-left: 6px; font-weight: 400; }
 .card-link { padding: 0; background: none; color: inherit; font: inherit; }
@@ -1500,7 +1474,8 @@ body.resizing {
 .card-pct.up { color: var(--ok); }
 .card-pct.down { color: var(--danger-text); }
 .card-temp { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; }
-.card-input { flex: 1; min-width: 0; }
+.card-input { flex: 1; min-width: 0; padding: 6px 10px; border: 0; border-radius: 8px; outline: none; background: var(--hover); color: var(--text); font: inherit; }
+.card-input:focus { box-shadow: inset 0 0 0 1px var(--border-strong); }
 .card-pick { cursor: pointer; }
 .card-rows li:has(.card-input):hover { background: none; }
 .card-dot { flex: none; align-self: center; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--pressed); }
