@@ -1,5 +1,6 @@
 //! What one screen-time sample may record. Privacy-critical: only an app name and a
-//! registrable domain leave this module; never a path, query, title, or a private tab.
+//! registrable domain (or a project folder name) leave this module; never a path, query,
+//! title, or a private tab.
 
 pub const IDLE_S: u64 = 120;
 
@@ -13,6 +14,42 @@ pub struct BrowserTab {
 pub struct Sample {
     pub app: String,
     pub browser: Option<BrowserTab>,
+    /// big-app's Code workspace only: the open project's folder name.
+    pub project: Option<String>,
+}
+
+/// Last path component of the project folder; `None` for an empty or root path.
+pub fn project_name(dir: &std::path::Path) -> Option<String> {
+    dir.file_name()?.to_str().map(str::to_owned)
+}
+
+/// A sample of big-app itself. `shown` = (private, url) of the visible Browser tab.
+/// `None` = record nothing (Browser with a private tab shown).
+pub fn big_app_sample(
+    ws: &str,
+    shown: Option<(bool, Option<String>)>,
+    project: Option<String>,
+) -> Option<Sample> {
+    let mut s = Sample {
+        app: format!("big-app · {ws}"),
+        browser: None,
+        project: None,
+    };
+    match ws {
+        "Browser" => match shown {
+            Some((true, _)) => return None,
+            Some((false, url)) => {
+                s.browser = Some(BrowserTab {
+                    url,
+                    private: false,
+                })
+            }
+            None => {}
+        },
+        "Code" => s.project = project,
+        _ => {}
+    }
+    Some(s)
 }
 
 // ponytail: tiny two-level suffix list; use a public-suffix crate if odd domains show up.
@@ -53,7 +90,7 @@ pub fn to_record(s: &Sample, idle_s: u64) -> Option<(String, Option<String>)> {
         .as_ref()
         .and_then(|b| b.url.as_deref())
         .and_then(registrable_domain);
-    Some((s.app.clone(), domain))
+    Some((s.app.clone(), domain.or_else(|| s.project.clone())))
 }
 
 #[cfg(test)]
@@ -95,6 +132,7 @@ mod tests {
                 url: url.map(Into::into),
                 private,
             }),
+            project: None,
         }
     }
 
@@ -118,7 +156,67 @@ mod tests {
         let t = Sample {
             app: "Terminal".into(),
             browser: None,
+            project: None,
         };
         assert_eq!(to_record(&t, 0), Some(("Terminal".into(), None)));
+    }
+
+    fn rec(s: Option<Sample>) -> Option<(String, Option<String>)> {
+        to_record(&s?, 0)
+    }
+
+    #[test]
+    fn big_app_browser_reports_domain_only() {
+        let url = || Some("https://www.instagram.com/p/1".to_string());
+        assert_eq!(
+            rec(big_app_sample("Browser", Some((true, url())), None)),
+            None
+        );
+        // a blank private tab (no page yet): Rust sees no URL, still nothing recorded
+        assert_eq!(
+            rec(big_app_sample("Browser", Some((true, None)), None)),
+            None
+        );
+        assert_eq!(
+            rec(big_app_sample("Browser", Some((false, url())), None)),
+            Some(("big-app · Browser".into(), Some("instagram.com".into())))
+        );
+        assert_eq!(
+            rec(big_app_sample("Browser", None, None)),
+            Some(("big-app · Browser".into(), None))
+        );
+    }
+
+    #[test]
+    fn big_app_code_reports_folder_name_only() {
+        let p = project_name(std::path::Path::new("/Users/x/coding_projects/big-app"));
+        assert_eq!(p.as_deref(), Some("big-app"));
+        assert_eq!(
+            rec(big_app_sample("Code", None, p)),
+            Some(("big-app · Code".into(), Some("big-app".into())))
+        );
+        assert_eq!(
+            rec(big_app_sample("Code", None, None)),
+            Some(("big-app · Code".into(), None))
+        );
+        assert_eq!(project_name(std::path::Path::new("/")), None);
+        assert_eq!(project_name(std::path::Path::new("")), None);
+        assert!(
+            !project_name(std::path::Path::new("/a/b/"))
+                .unwrap()
+                .contains('/')
+        );
+    }
+
+    #[test]
+    fn big_app_other_workspaces_ignore_site_and_project() {
+        assert_eq!(
+            rec(big_app_sample(
+                "Today",
+                Some((false, Some("https://x.com".into()))),
+                Some("p".into())
+            )),
+            Some(("big-app · Today".into(), None))
+        );
     }
 }

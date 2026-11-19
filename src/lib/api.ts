@@ -217,6 +217,7 @@ export interface Habit {
 export interface UsageRow {
   day: string;
   app: string;
+  /** A site's registrable domain, or for big-app · Code rows the project folder name; empty when neither. */
   domain: string;
   seconds: number;
 }
@@ -359,6 +360,7 @@ export const browserFolderRename = (id: number, name: string) =>
 export const browserFolderDelete = (id: number) => invoke<BrowserData>("browser_folder_delete", { id });
 export const browserClose = (id: number) => invoke<void>("browser_close", { id });
 export const browserFocusMain = () => invoke<void>("browser_focus_main");
+export const browserVisible = (id: number | null) => invoke<void>("browser_visible", { id });
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
   listen<BrowserPage>("browser://page", (e) => cb(e.payload));
 

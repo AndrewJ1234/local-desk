@@ -82,6 +82,26 @@ describe("measuredRow", () => {
     const rows: UsageRow[] = [{ day: "2026-11-05", app: "Code", domain: "", seconds: 3600 }];
     expect(measuredRow(h, rows, "week", TODAY).minutes).toBe(60);
   });
+  it("counts a big-app Code row by its project folder name", () => {
+    const h = habit({ kind: "measured", direction: "more", targets: ["big-app · Code"] });
+    const rows: UsageRow[] = [{ day: "2026-11-05", app: "big-app · Code", domain: "big-app", seconds: 3600 }];
+    expect(measuredRow(h, rows, "week", TODAY).minutes).toBe(60);
+  });
+  it("counts a big-app Browser row by its site", () => {
+    const h = habit({ kind: "measured", direction: "less", targets: ["instagram.com"] });
+    const rows: UsageRow[] = [{ day: "2026-11-05", app: "big-app · Browser", domain: "instagram.com", seconds: 1800 }];
+    expect(measuredRow(h, rows, "week", TODAY).minutes).toBe(30);
+  });
+  it("still counts a Chrome row by its site", () => {
+    const h = habit({ kind: "measured", direction: "less", targets: ["x.com"] });
+    const rows: UsageRow[] = [{ day: "2026-11-05", app: "Google Chrome", domain: "x.com", seconds: 600 }];
+    expect(measuredRow(h, rows, "week", TODAY).minutes).toBe(10);
+  });
+  it("a row with an empty domain does not match an empty target", () => {
+    const h = habit({ kind: "measured", direction: "more", targets: [""] });
+    const rows: UsageRow[] = [{ day: "2026-11-05", app: "Google Chrome", domain: "", seconds: 3600 }];
+    expect(measuredRow(h, rows, "week", TODAY).minutes).toBe(0);
+  });
 });
 
 describe("topSentence", () => {

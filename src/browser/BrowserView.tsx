@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  browserClose, browserFocusMain,
+  browserClose, browserFocusMain, browserVisible,
   browserData,
   browserGo,
   browserAdblockSite,
@@ -217,6 +217,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     );
   };
   useEffect(() => refreshHits(url), [url, visible]);
+  // Tell Rust which tab is visible (stored or private, even blank) so screen time knows; none on unmount.
+  useEffect(() => {
+    void browserVisible(visible >= 0 ? visible : null).catch(() => {});
+  }, [visible]);
+  useEffect(() => () => void browserVisible(null).catch(() => {}), []);
   // The notes index updates after the file watcher's sync (also at app start), then this fires.
   useEffect(() => {
     const p = onIndexChanged(() => refreshHits(urlRef.current));

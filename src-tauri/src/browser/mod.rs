@@ -6,6 +6,7 @@ pub mod db;
 pub mod tabs;
 
 use serde::{Deserialize, Serialize};
+use std::sync::Mutex;
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Url, Webview,
@@ -57,6 +58,29 @@ fn search_or_url(input: &str) -> Result<Url, String> {
 
 /// Private tabs have ids from here up (same value in the UI). They open incognito and are never stored.
 pub const PRIVATE_BASE: u32 = 2_000_000_000;
+
+/// The tab the UI says is visible while the Browser workspace is up (for screen time). The one
+/// writer is `browser_visible`; `browser_close` only clears it. Never held across webview calls.
+static VISIBLE: Mutex<Option<u32>> = Mutex::new(None);
+
+/// The UI reports the visible tab (stored or private, even a blank one with no webview yet), or `None`.
+#[tauri::command]
+pub fn browser_visible(id: Option<u32>) {
+    if let Ok(mut g) = VISIBLE.lock() {
+        *g = id;
+    }
+}
+
+/// The visible tab's id and URL (`None` when it has no webview yet).
+/// A private id may be reused after its tab closes; harmless, a reused private id is still private.
+pub fn visible_tab(app: &AppHandle) -> Option<(u32, Option<String>)> {
+    let id = (*VISIBLE.lock().ok()?)?; // copy out; lock released before the webview call
+    let url = app
+        .get_webview(&label(id))
+        .and_then(|w| w.url().ok())
+        .map(|u| u.to_string());
+    Some((id, url))
+}
 
 pub fn is_private(id: u32) -> bool {
     id >= PRIVATE_BASE
@@ -164,6 +188,11 @@ pub fn browser_nav(app: AppHandle, id: u32, action: Nav) -> Result<(), String> {
 /// Puts a tab to sleep: closes its page; the tab row stays. No page open is fine.
 #[tauri::command]
 pub fn browser_close(app: AppHandle, id: u32) -> Result<(), String> {
+    if let Ok(mut g) = VISIBLE.lock()
+        && *g == Some(id)
+    {
+        *g = None;
+    }
     tabs::close_webview(&app, id)
 }
 

@@ -254,6 +254,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-browser-nav",
     "allow-browser-close",
     "allow-browser-focus-main",
+    "allow-browser-visible",
     "allow-browser-data",
     "allow-browser-space-add",
     "allow-browser-space-rename",
