@@ -172,6 +172,11 @@ mod tests {
             rec(big_app_sample("Browser", Some((true, url())), None)),
             None
         );
+        // a blank private tab (no page yet): Rust sees no URL, still nothing recorded
+        assert_eq!(
+            rec(big_app_sample("Browser", Some((true, None)), None)),
+            None
+        );
         assert_eq!(
             rec(big_app_sample("Browser", Some((false, url())), None)),
             Some(("big-app · Browser".into(), Some("instagram.com".into())))

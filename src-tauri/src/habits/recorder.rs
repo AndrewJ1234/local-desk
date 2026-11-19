@@ -31,7 +31,7 @@ pub fn start(app: AppHandle) {
                 let ws = app.state::<ScreenState>();
                 let ws = ws.workspace.lock().map(|w| w.clone()).unwrap_or_default();
                 let shown = (ws == "Browser").then(|| {
-                    browser::shown_tab(&app).map(|(id, url)| (browser::is_private(id), url))
+                    browser::visible_tab(&app).map(|(id, url)| (browser::is_private(id), url))
                 });
                 let project = (ws == "Code")
                     .then(|| {
