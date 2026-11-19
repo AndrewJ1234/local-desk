@@ -201,7 +201,7 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
-  // A dock hidden with display:none has no size; give it one as soon as it shows again.
+  // A hidden dock keeps its size (see .project-dock.hidden); re-fit when it shows again.
   useEffect(() => {
     if (hidden) return;
     const el = wrap.current;
@@ -211,8 +211,9 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
   return (
     <div
       ref={wrap}
-      className="project-dock"
-      style={{ ...(hidden ? { display: "none" } : {}), ...(color ? { ["--project-color" as string]: color } : {}) }}
+      className={hidden ? "project-dock hidden" : "project-dock"}
+      inert={hidden}
+      style={{ ...(color ? { ["--project-color" as string]: color } : {}) }}
     >
       <DockviewReact
         components={COMPONENTS}
@@ -287,11 +288,13 @@ export function Shell() {
   };
 
   // The only writer of the active project is set_project_dir; a folder that is gone is dropped.
-  const activate = async (path: string, dropOnFail = true): Promise<string | null> => {
+  // `rethrow`: the open flow shows the Rust error to the owner; a stored project that is gone drops silently.
+  const activate = async (path: string, dropOnFail = true, rethrow = false): Promise<string | null> => {
     let dir: string;
     try {
       dir = await setProjectDir(path);
     } catch (e) {
+      if (rethrow) throw e;
       console.error("set_project_dir", e);
       if (dropOnFail && projectsRef.current.length > 1) {
         commitProjects(removeProject(projectsRef.current, path));
@@ -406,11 +409,13 @@ export function Shell() {
       .catch((e) => console.error("get_settings", e))
       .finally(() => setProjectsLoaded(true));
     registerShellActions({
-      switchProject: async (path) => void (await activate(path)),
+      switchProject: async (path) => {
+        if (path !== activeProjectRef.current) await activate(path);
+      },
       openProject: async () => {
         const { open } = await import("@tauri-apps/plugin-dialog");
         const dir = await open({ directory: true, multiple: false });
-        return typeof dir === "string" ? activate(dir) : null;
+        return typeof dir === "string" ? activate(dir, false, true) : null;
       },
       closeProject,
       setProjectColor: (path, color) => commitProjects(setColor(projectsRef.current, path, color)),

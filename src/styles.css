@@ -281,13 +281,25 @@ body.resizing {
   min-width: 0;
   min-height: 0;
 }
-/* One wrapper per dock: a code project's dock is hidden with display:none, never unmounted. */
+/* One wrapper per dock, never unmounted. An inactive dock keeps its size (display:none would
+   shrink running terminals to a few columns): it sits behind the active one, like .workspace. */
 .project-dock {
   flex: 1;
   display: flex;
   min-width: 0;
   min-height: 0;
+  background: var(--bg);
 }
+.project-dock.hidden {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  visibility: hidden;
+  pointer-events: none;
+}
+/* The project color dot exists only on terminals inside a project dock. */
+.tab-project-dot { display: none; }
+.project-dock .tab-project-dot { display: block; }
 
 /* ==========================================================================
    Dockview (panes, pane tabs, splits)

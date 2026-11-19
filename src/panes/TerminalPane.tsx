@@ -88,6 +88,7 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     })();
 
     const onResize = () => {
+      if (el.clientWidth === 0 || el.clientHeight === 0) return; // not rendered: fitting would shrink the terminal
       fit.fit();
       if (id !== undefined) void api.termResize(id, term.cols, term.rows);
     };
