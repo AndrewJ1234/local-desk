@@ -3,33 +3,26 @@ import { basename } from "../shell/panes";
 import { menuTitle } from "./folders";
 import type { Folder, Page, Space, Tab } from "./tabs";
 import { isPrivate } from "./privateTabs";
+import type { PopItem } from "../shell/PopMenu";
 
 export type SpaceAct = { kind: "switch"; id: number } | { kind: "new" } | { kind: "rename" } | { kind: "delete" };
 export type TabAct = "save" | "keep" | "duplicate" | "close" | "close-others";
 
-// The accelerator text is display only: a popup menu registers no key; the real keys are the Browser menu's.
-export async function spaceMenu(spaces: Space[], current: number, act: (a: SpaceAct) => void) {
+// The key hints are display only; the real ⌃1–⌃9 keys are the Browser menu's.
+export function spaceItems(spaces: Space[], current: number, act: (a: SpaceAct) => void): PopItem[] {
   const name = spaces.find((s) => s.id === current)?.name ?? "";
-  const items = [
-    ...(await Promise.all(
-      spaces.map((s, i) =>
-        CheckMenuItem.new({
-          text: s.name,
-          checked: s.id === current,
-          accelerator: i < 9 ? `Ctrl+${i + 1}` : undefined,
-          action: () => act({ kind: "switch", id: s.id }),
-        }),
-      ),
-    )),
-    await PredefinedMenuItem.new({ item: "Separator" }),
-    await MenuItem.new({ text: "New Space…", action: () => act({ kind: "new" }) }),
-    await MenuItem.new({ text: `Rename “${name}”…`, action: () => act({ kind: "rename" }) }),
-    ...(spaces.length > 1
-      ? [await MenuItem.new({ text: `Delete “${name}”…`, action: () => act({ kind: "delete" }) })]
-      : []),
+  return [
+    ...spaces.map((s, i) => ({
+      label: s.name,
+      checked: s.id === current,
+      hint: i < 9 ? `⌃${i + 1}` : undefined,
+      onSelect: () => act({ kind: "switch", id: s.id }),
+    })),
+    "separator" as const,
+    { label: "New Space…", onSelect: () => act({ kind: "new" }) },
+    { label: `Rename “${name}”…`, onSelect: () => act({ kind: "rename" }) },
+    ...(spaces.length > 1 ? [{ label: `Delete “${name}”…`, onSelect: () => act({ kind: "delete" }) }] : []),
   ];
-  // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
-  await (await Menu.new({ items })).popup();
 }
 
 export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {
