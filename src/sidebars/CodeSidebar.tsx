@@ -3,7 +3,8 @@ import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
 import { openProjectFolder, shell } from "../shell/actions";
-import { projectMenu } from "../code/projectMenu";
+import { projectItems, type ProjectAct } from "../code/projectMenu";
+import { PopMenu } from "../shell/PopMenu";
 import { projectName } from "../code/projects";
 import { SPACE_COLORS } from "../browser/tabs";
 import { isIgnored, loadIgnored, refreshTree, type IgnoredMap } from "./codeTree";
@@ -189,22 +190,28 @@ export function CodeSidebar() {
 
   const { list, active } = shell.projects();
   const current = list.find((p) => p.path === active);
-  const showMenu = () =>
-    current &&
-    void projectMenu(list, current.path, (a) => {
-      if (a.kind === "switch") void shell.switchProject(a.path);
-      else if (a.kind === "open") void pickFolder();
-      else if (a.kind === "color") {
-        shell.setProjectColor(current.path, a.color);
-        bump((n) => n + 1);
-      } else void shell.closeProject(current.path);
-    }).catch((e) => setError(String(e)));
+  const [menuAt, setMenuAt] = useState<DOMRect | null>(null);
+  const onProjectAct = (a: ProjectAct) => {
+    if (!current) return;
+    if (a.kind === "switch") void shell.switchProject(a.path);
+    else if (a.kind === "open") void pickFolder();
+    else if (a.kind === "color") {
+      shell.setProjectColor(current.path, a.color);
+      bump((n) => n + 1);
+    } else void shell.closeProject(current.path);
+  };
 
   return (
     <div className="sidebar-panel">
       <div className="sidebar-header">
         {current ? (
-          <button className="space-btn" aria-label="Projects" onClick={() => void showMenu()}>
+          <button
+            className={menuAt ? "space-btn open" : "space-btn"}
+            aria-label="Projects"
+            aria-haspopup="menu"
+            aria-expanded={menuAt !== null}
+            onClick={(e) => setMenuAt(e.currentTarget.getBoundingClientRect())}
+          >
             <span className="space-dot" style={{ background: SPACE_COLORS[current.color] }} />
             {projectName(current.path)}
             <svg width="9" height="9" viewBox="0 0 16 16" aria-hidden="true">
@@ -213,6 +220,9 @@ export function CodeSidebar() {
           </button>
         ) : (
           <span>Code</span>
+        )}
+        {menuAt && current && (
+          <PopMenu at={menuAt} items={projectItems(list, current.path, onProjectAct)} onClose={() => setMenuAt(null)} />
         )}
         <button className="icon-btn" aria-label="Open folder" title="Open folder…" onClick={() => void pickFolder()}>
           <Icon name="folder" />
