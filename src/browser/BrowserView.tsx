@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { LogicalPosition } from "@tauri-apps/api/dpi";
 import {
   browserClose, browserFocusMain, browserVisible,
   browserData,
@@ -32,7 +31,8 @@ import { SpaceBox } from "./SpaceBox";
 import { SaveBox } from "./SaveBox";
 import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
-import { cardMenu, foldersMenu, sealMenu, spaceMenu, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
+import { PopMenu, underArrow } from "../shell/PopMenu";
+import { cardMenu, foldersMenu, sealMenu, spaceItems, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, syncPlan, visibleTabId, type BrowserData, type SpaceColor, type Tab } from "./tabs";
 import { awakeWithPrivate, cleanupInput, isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
 import { displayAddress, hostOf, sealOf } from "./address";
@@ -229,7 +229,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     return () => void p.then((u) => u());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const shown = active && !covered && box === null && !saving && !picking;
+  const [spaceAt, setSpaceAt] = useState<DOMRect | null>(null);
+  // The page draws above the DOM, so it hides while the space menu is open.
+  const shown = active && !covered && box === null && !saving && !picking && spaceAt === null;
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const activeRef = useRef(active);
@@ -814,14 +816,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         <div className="browser-nav">
           {data && currentSpace && (
             <button
-              className={`space-btn${box ? " open" : ""}`}
+              className={`space-btn${box || spaceAt ? " open" : ""}`}
               aria-label="Spaces"
-              onClick={(e) => {
-                // Open the menu directly under the arrow, not at the pointer.
-                const arrow = e.currentTarget.querySelector("svg")!.getBoundingClientRect();
-                const btn = e.currentTarget.getBoundingClientRect();
-                void spaceMenu(data.spaces, visibleSpace, new LogicalPosition(arrow.left, btn.bottom + 4), onSpaceAct);
-              }}
+              aria-haspopup="menu"
+              aria-expanded={spaceAt !== null}
+              onClick={(e) => setSpaceAt(underArrow(e.currentTarget))}
             >
               <span className="space-dot" style={{ background: SPACE_COLORS[currentSpace.color] }} />
               {currentSpace.name}
@@ -829,6 +828,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
                 <path d="M4 6l4 4 4-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </button>
+          )}
+          {spaceAt && data && currentSpace && (
+            <PopMenu at={spaceAt} items={spaceItems(data.spaces, visibleSpace, onSpaceAct)} onClose={() => setSpaceAt(null)} />
           )}
           <Chevron d="M10 3L5 8l5 5" label="Back" onClick={() => nav("back")} disabled={!live} />
           <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!live} />

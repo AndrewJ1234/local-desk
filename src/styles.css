@@ -1598,6 +1598,35 @@ h2 .segmented button { padding: 1px 8px; font-size: 11.5px; font-weight: 500; }
   outline: none;
 }
 
+/* Custom dropdown (PopMenu): app greys, no system-blue highlight. */
+.pop-backdrop { position: fixed; inset: 0; z-index: 50; }
+.pop-menu {
+  position: fixed;
+  min-width: 200px;
+  padding: 5px;
+  background: rgba(44, 44, 46, 0.92);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  backdrop-filter: blur(30px) saturate(180%);
+  border-radius: 10px;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1), 0 0 0 1.5px rgba(0, 0, 0, 0.5), 0 12px 36px rgba(0, 0, 0, 0.45);
+  font-size: var(--fs-body);
+  outline: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pop-menu { animation: pop-in 120ms var(--ease); }
+}
+@keyframes pop-in { from { opacity: 0; transform: translateY(-3px); } }
+.pop-item { display: flex; align-items: center; gap: 4px; height: 24px; padding: 0 10px 0 4px; border-radius: 5px; color: var(--text); white-space: nowrap; }
+.pop-item.on { background: rgba(255, 255, 255, 0.1); }
+.pop-check { width: 16px; flex: none; text-align: center; font-size: 11px; }
+.pop-label { flex: 1; }
+.pop-hint { margin-left: 24px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.pop-sep { height: 1px; margin: 5px 10px; background: var(--border-strong); }
+.pop-swatches { display: flex; gap: 8px; padding: 6px 10px 6px 20px; }
+.pop-swatch { width: 14px; height: 14px; padding: 0; border: 0; border-radius: 50%; }
+.pop-swatch:hover { background: inherit; transform: scale(1.15); }
+.pop-swatch.on { box-shadow: 0 0 0 2px var(--chrome), 0 0 0 3.5px var(--muted); }
+
 /* Local-AI summary line per holding (step 8 part 2): muted, with a small "AI" mark. */
 .summary-line { color: var(--muted); }
 .card-rows li.summary-line { padding-left: 12px; font-size: 13px; }
