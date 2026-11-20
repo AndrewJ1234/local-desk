@@ -16,6 +16,8 @@ const CACHE: Duration = Duration::from_secs(30 * 60);
 const PER_GROUP: usize = 5; // spec §3: five newest per group
 const TICKER_CACHE: Duration = Duration::from_secs(15 * 60);
 const PER_TICKER: usize = 3;
+/// Kept per ticker in the cache; the summary model reads up to this many titles.
+const PER_SUMMARY: usize = 8;
 const MAX_TICKERS: usize = 30;
 
 /// (group, source, feed address)
@@ -276,20 +278,33 @@ fn site_of(link: &str) -> String {
     host.strip_prefix("www.").unwrap_or(host).to_string()
 }
 
-/// Feed text to the headlines of one ticker: newest first, at most `PER_TICKER`,
+/// Feed text to the headlines of one ticker: newest first, at most `PER_SUMMARY`,
 /// `source` = site label of each link.
 fn ticker_headlines(xml: &str) -> Vec<Headline> {
     let mut v = parse_feed(xml, "");
     for h in &mut v {
         h.source = site_of(&h.link);
     }
-    merge(vec![v], PER_TICKER)
+    merge(vec![v], PER_SUMMARY)
 }
 
 #[tauri::command(async)]
 pub fn ticker_news(
     tickers: Vec<String>,
     state: State<'_, NewsState>,
+) -> Result<HashMap<String, Vec<Headline>>, String> {
+    let mut lists = ticker_lists(&state, &tickers)?;
+    for h in lists.values_mut() {
+        h.truncate(PER_TICKER);
+    }
+    Ok(lists)
+}
+
+/// Up to `PER_SUMMARY` newest headlines per checked ticker, from the 15-minute cache or the feed.
+/// A failed feed gives an empty list. Also used by the summary module.
+pub fn ticker_lists(
+    state: &NewsState,
+    tickers: &[String],
 ) -> Result<HashMap<String, Vec<Headline>>, String> {
     let mut valid: Vec<String> = tickers
         .iter()
@@ -460,7 +475,7 @@ mod tests {
     #[test]
     fn yahoo_feed() {
         let v = ticker_headlines(YAHOO);
-        assert_eq!(v.len(), 3); // newest three of four
+        assert_eq!(v.len(), 4); // all four, newest first (up to PER_SUMMARY)
         assert_eq!(v[0].title, "Corning CEO on working with Steve Jobs");
         assert_eq!(v[0].source, "finance.yahoo.com");
         assert_eq!(v[0].published, Some(1_795_050_013));

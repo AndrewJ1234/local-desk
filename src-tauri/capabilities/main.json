@@ -70,6 +70,7 @@
     "allow-today-weather",
     "allow-today-news",
     "allow-ticker-news",
+    "allow-ticker-summary",
     "allow-browser-open",
     "allow-browser-place",
     "allow-browser-go",

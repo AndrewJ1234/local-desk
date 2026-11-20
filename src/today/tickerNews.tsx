@@ -42,3 +42,63 @@ export function HeadlineLines({ items }: { items: api.Headline[] }) {
     </>
   );
 }
+
+export type Summary = { text: string; error?: boolean };
+type Ask = (ticker: string, pct: number | null) => Promise<string>;
+
+/**
+ * Asks for each ticker in turn (the model runs one at a time anyway) and stops when `stale()`.
+ * The first error is shown once, on its row, and ends the turn: Ollama off would fail every row.
+ */
+export async function summarizeInTurn(
+  rows: { ticker: string; pct: number | null }[],
+  ask: Ask,
+  put: (ticker: string, s: Summary) => void,
+  stale: () => boolean,
+) {
+  for (const r of rows) {
+    if (stale()) return;
+    try {
+      const text = await ask(r.ticker, r.pct);
+      if (!stale()) put(r.ticker, { text });
+    } catch (e) {
+      if (!stale()) put(r.ticker, { text: String(e), error: true });
+      return;
+    }
+  }
+}
+
+/** Local-AI line per held ticker, filled in as each one is ready. */
+export function useTickerSummaries(rows: { ticker: string; pct: number | null }[]): Record<string, Summary> {
+  const key = rows.map((r) => `${r.ticker}:${r.pct?.toFixed(1) ?? ""}`).join(",");
+  const [sums, setSums] = useState<Record<string, Summary>>({});
+  useEffect(() => {
+    let stale = false;
+    const list = key ? key.split(",").map((k) => k.split(":")) : [];
+    void summarizeInTurn(
+      list.map(([ticker, pct]) => ({ ticker, pct: pct === "" ? null : Number(pct) })),
+      api.tickerSummary,
+      (t, s) => setSums((m) => ({ ...m, [t]: s })),
+      () => stale,
+    );
+    return () => {
+      stale = true;
+    };
+  }, [key]);
+  return sums;
+}
+
+/** The AI line: muted, with an "AI" mark; an error shows as faint text with no mark. */
+export function SummaryLine({ s, sources, onClick }: { s: Summary; sources?: api.Headline[]; onClick?: () => void }) {
+  if (s.error) return <li className="card-faint summary-line">{s.text}</li>;
+  return (
+    <li
+      className={onClick ? "card-pick summary-line" : "summary-line"}
+      title={sources?.length ? `From: ${sources.map((h) => h.title).join(" · ")}` : s.text}
+      onClick={onClick}
+    >
+      <span className="ai-mark">AI</span>
+      <span className="card-grow">{s.text}</span>
+    </li>
+  );
+}

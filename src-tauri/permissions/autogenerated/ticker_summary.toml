@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-ticker-summary"
+description = "Enables the ticker_summary command without any pre-configured scope."
+commands.allow = ["ticker_summary"]
+
+[[permission]]
+identifier = "deny-ticker-summary"
+description = "Denies the ticker_summary command without any pre-configured scope."
+commands.deny = ["ticker_summary"]
