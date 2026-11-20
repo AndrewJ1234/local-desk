@@ -63,6 +63,7 @@ const COMMANDS: &[&str] = &[
     "today_weather",
     "today_news",
     "ticker_news",
+    "ticker_summary",
     "browser_open",
     "browser_place",
     "browser_go",

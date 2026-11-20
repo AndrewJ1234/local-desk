@@ -2,7 +2,8 @@ import { Fragment, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import { Card, useRefresh, type CardVariant } from "./Card";
 import { heldStocks, marketClosed } from "./cards";
-import { HeadlineLines, useTickerNews } from "./tickerNews";
+import { HeadlineLines, SummaryLine, useTickerNews, useTickerSummaries } from "./tickerNews";
+import { openInBrowser } from "../browser/open";
 
 const dollars = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -22,6 +23,7 @@ export function StocksCard({ variant }: { variant: CardVariant }) {
 
   const rows = useMemo(() => (data ? heldStocks(data.trades, data.prices) : []), [data]);
   const news = useTickerNews(rows.map((r) => r.ticker), data?.prices);
+  const sums = useTickerSummaries(rows);
   const latest = data?.prices.reduce((m, p) => (p.fetched_at > m ? p.fetched_at : m), "") ?? "";
   const meta = !rows.length ? undefined : marketClosed(new Date()) ? "at close" : latest.slice(11, 16).replace(/^0/, "");
 
@@ -40,7 +42,13 @@ export function StocksCard({ variant }: { variant: CardVariant }) {
               </span>
             )}
           </li>
-          {news[r.ticker]?.length > 0 && <HeadlineLines items={news[r.ticker].slice(0, 1)} />}
+          {sums[r.ticker]?.text && !sums[r.ticker].error ? (
+            // The AI line takes the headline's place; a click still opens the newest headline.
+            <SummaryLine s={sums[r.ticker]} sources={news[r.ticker]} onClick={() => news[r.ticker]?.[0] && openInBrowser(news[r.ticker][0].link)} />
+          ) : (
+            news[r.ticker]?.length > 0 && <HeadlineLines items={news[r.ticker].slice(0, 1)} />
+          )}
+          {sums[r.ticker]?.error && <SummaryLine s={sums[r.ticker]} />}
           </Fragment>
         ))
       ) : (
