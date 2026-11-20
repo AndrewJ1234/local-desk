@@ -25,8 +25,12 @@ pub struct SummaryState {
     cache: Mutex<HashMap<String, (Instant, String, String)>>,
 }
 
+fn prompt_pct(pct: Option<f64>) -> String {
+    pct.map_or("an unknown amount".to_string(), |p| format!("{p:+.1}%"))
+}
+
 pub fn prompt(ticker: &str, pct: Option<f64>, titles: &[&str]) -> String {
-    let moved = pct.map_or("an unknown amount".to_string(), |p| format!("{p:+.1}%"));
+    let moved = prompt_pct(pct);
     let list: String = titles.iter().map(|t| format!("- {t}\n")).collect();
     format!(
         "Stock {ticker} moved {moved} today. Newest headlines about it:\n{list}\n\
@@ -66,6 +70,8 @@ pub fn error_text(status: Option<u16>, body: &str) -> String {
 fn ask(prompt: &str) -> Result<String, String> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .http_status_as_error(false)
+        // Loopback only: never route through a proxy from the environment.
+        .proxy(None)
         .max_redirects(0)
         .timeout_global(Some(TIMEOUT))
         .build()
@@ -112,7 +118,8 @@ pub fn ticker_summary(
     if titles.is_empty() {
         return Ok(String::new());
     }
-    let key = titles.join("\n");
+    // Same titles but a new % change (e.g. the move flipped) gives a new line.
+    let key = format!("{}\n{}", prompt_pct(pct), titles.join("\n"));
     let cached = |state: &SummaryState| -> Option<String> {
         let c = state.cache.lock().ok()?;
         let (at, k, line) = c.get(&t)?;

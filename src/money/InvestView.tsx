@@ -66,7 +66,10 @@ export function InvestView(props: { active: boolean }) {
   const held = h.rows.map((r) => r.ticker);
   const heldNow = h.rows.filter((r) => r.shares > 0).map((r) => r.ticker);
   const news = useTickerNews(heldNow, data.prices);
-  const sums = useTickerSummaries(useMemo(() => heldStocks(data.trades, data.prices), [data.trades, data.prices]));
+  // Every held stock gets a line; the % change is null when it has no price yet.
+  // (The hook re-runs only when tickers or % changes do.)
+  const pctOf = Object.fromEntries(heldStocks(data.trades, data.prices).map((r) => [r.ticker, r.pct]));
+  const sums = useTickerSummaries([...heldNow].sort().map((t) => ({ ticker: t, pct: pctOf[t] ?? null })));
   const drafts = parseTrades(text, accounts, held, new Date());
   const missing = (d: (typeof drafts)[number]) =>
     [!d.kind && "bought or sold", !d.shares && "shares", !d.ticker && "stock", !d.priceCents && "price"].filter(
