@@ -33,6 +33,7 @@ pub fn run() {
         .manage(habits::ScreenState::default())
         .manage(markets::weather::TodayState::default())
         .manage(markets::news::NewsState::default())
+        .manage(markets::summary::SummaryState::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -180,6 +181,7 @@ pub fn run() {
             markets::weather::today_weather,
             markets::news::today_news,
             markets::news::ticker_news,
+            markets::summary::ticker_summary,
             browser::browser_open,
             browser::browser_place,
             browser::browser_go,

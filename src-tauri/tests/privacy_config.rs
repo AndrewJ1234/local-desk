@@ -96,6 +96,8 @@ const HTTP_MODULES: &[(&str, Option<&[&str]>)] = &[
             "https://feeds.finance.yahoo.com/rss/2.0/headline",
         ]),
     ),
+    // Local AI (vision §6.4): loopback Ollama only; never another host.
+    ("src/markets/summary.rs", Some(&["http://127.0.0.1:11434/"])),
 ];
 
 /// Cargo.lock lists crates for every platform (tauri pulls reqwest only for Windows/Android),
@@ -157,7 +159,15 @@ fn macos_build_http_only_in_allowed_modules() {
                     None => assert!(!src.contains("ureq"), "{rel} uses the HTTP client"),
                     Some((_, None)) => {}
                     Some((_, Some(prefixes))) => {
-                        for (i, _) in src.match_indices("https://") {
+                        // Plain http is scanned only where the pins name a plain-http address
+                        // (news.rs test samples use http links).
+                        let schemes: &[&str] = if prefixes.iter().any(|p| p.starts_with("http://"))
+                        {
+                            &["https://", "http://"]
+                        } else {
+                            &["https://"]
+                        };
+                        for (i, _) in schemes.iter().flat_map(|s| src.match_indices(s)) {
                             assert!(
                                 prefixes.iter().any(|p| src[i..].starts_with(p)),
                                 "{rel} names a URL outside {prefixes:?}"
@@ -250,6 +260,8 @@ const MAIN_PERMS: &[&str] = &[
     "allow-today-news",
     // Headlines per held stock: Yahoo's per-ticker feed; the only variable sent is a checked ticker symbol.
     "allow-ticker-news",
+    // One-line summary per held stock: the local Ollama model on loopback; public inputs only.
+    "allow-ticker-summary",
     // Browser: open/place/navigate the child webview; pages themselves get no grants.
     "allow-browser-open",
     "allow-browser-place",
