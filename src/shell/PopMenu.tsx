@@ -7,13 +7,6 @@ export type PopItem =
   | "separator"
   | { swatches: { color: string; label: string; checked: boolean; onSelect: () => void }[] };
 
-/** Where a switcher's menu opens: under its ▾ arrow (the button's svg), at the button's bottom. */
-export function underArrow(btn: HTMLElement): DOMRect {
-  const b = btn.getBoundingClientRect();
-  const left = btn.querySelector("svg")?.getBoundingClientRect().left ?? b.left;
-  return new DOMRect(left, b.top, b.right - left, b.height);
-}
-
 const isCommand = (i: PopItem): i is Extract<PopItem, { label: string }> => typeof i === "object" && "label" in i;
 
 /**
