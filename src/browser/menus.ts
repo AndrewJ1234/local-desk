@@ -1,3 +1,4 @@
+import type { LogicalPosition } from "@tauri-apps/api/dpi";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { basename } from "../shell/panes";
 import { menuTitle } from "./folders";
@@ -8,7 +9,7 @@ export type SpaceAct = { kind: "switch"; id: number } | { kind: "new" } | { kind
 export type TabAct = "save" | "keep" | "duplicate" | "close" | "close-others";
 
 // The accelerator text is display only: a popup menu registers no key; the real keys are the Browser menu's.
-export async function spaceMenu(spaces: Space[], current: number, act: (a: SpaceAct) => void) {
+export async function spaceMenu(spaces: Space[], current: number, at: LogicalPosition, act: (a: SpaceAct) => void) {
   const name = spaces.find((s) => s.id === current)?.name ?? "";
   const items = [
     ...(await Promise.all(
@@ -29,7 +30,7 @@ export async function spaceMenu(spaces: Space[], current: number, act: (a: Space
       : []),
   ];
   // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
-  await (await Menu.new({ items })).popup();
+  await (await Menu.new({ items })).popup(at);
 }
 
 export async function tabMenu(tab: Tab, act: (a: TabAct) => void) {

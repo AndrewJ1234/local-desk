@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { LogicalPosition } from "@tauri-apps/api/dpi";
 import {
   browserClose, browserFocusMain, browserVisible,
   browserData,
@@ -815,7 +816,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
             <button
               className={`space-btn${box ? " open" : ""}`}
               aria-label="Spaces"
-              onClick={() => void spaceMenu(data.spaces, visibleSpace, onSpaceAct)}
+              onClick={(e) => {
+                // Open the menu directly under the arrow, not at the pointer.
+                const arrow = e.currentTarget.querySelector("svg")!.getBoundingClientRect();
+                const btn = e.currentTarget.getBoundingClientRect();
+                void spaceMenu(data.spaces, visibleSpace, new LogicalPosition(arrow.left, btn.bottom + 4), onSpaceAct);
+              }}
             >
               <span className="space-dot" style={{ background: SPACE_COLORS[currentSpace.color] }} />
               {currentSpace.name}
