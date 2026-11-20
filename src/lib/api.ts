@@ -317,6 +317,8 @@ export const weatherFindCity = (name: string) => invoke<City[]>("weather_find_ci
 export const weatherSetCity = (city: City) => invoke<void>("weather_set_city", { city });
 export const todayNews = (group: "markets" | "tech") => invoke<Headline[]>("today_news", { group });
 export const tickerNews = (tickers: string[]) => invoke<Record<string, Headline[]>>("ticker_news", { tickers });
+/** One local-AI line for a held ticker ("" when it has no headlines). Rejects with UI text. */
+export const tickerSummary = (ticker: string, pct: number | null) => invoke<string>("ticker_summary", { ticker, pct });
 
 // Browser workspace: child webviews in the main window, placed over the page area (CSS px).
 export interface Rect {
