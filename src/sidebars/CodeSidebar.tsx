@@ -4,7 +4,7 @@ import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
 import { openProjectFolder, shell } from "../shell/actions";
 import { projectItems, type ProjectAct } from "../code/projectMenu";
-import { PopMenu, underArrow } from "../shell/PopMenu";
+import { PopMenu } from "../shell/PopMenu";
 import { projectName } from "../code/projects";
 import { SPACE_COLORS } from "../browser/tabs";
 import { isIgnored, loadIgnored, refreshTree, type IgnoredMap } from "./codeTree";
@@ -210,7 +210,7 @@ export function CodeSidebar() {
             aria-label="Projects"
             aria-haspopup="menu"
             aria-expanded={menuAt !== null}
-            onClick={(e) => setMenuAt(underArrow(e.currentTarget))}
+            onClick={(e) => setMenuAt(e.currentTarget.getBoundingClientRect())}
           >
             <span className="space-dot" style={{ background: SPACE_COLORS[current.color] }} />
             {projectName(current.path)}

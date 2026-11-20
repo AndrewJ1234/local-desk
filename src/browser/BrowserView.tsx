@@ -31,7 +31,7 @@ import { SpaceBox } from "./SpaceBox";
 import { SaveBox } from "./SaveBox";
 import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
-import { PopMenu, underArrow } from "../shell/PopMenu";
+import { PopMenu } from "../shell/PopMenu";
 import { cardMenu, foldersMenu, sealMenu, spaceItems, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, syncPlan, visibleTabId, type BrowserData, type SpaceColor, type Tab } from "./tabs";
 import { awakeWithPrivate, cleanupInput, isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
@@ -820,7 +820,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               aria-label="Spaces"
               aria-haspopup="menu"
               aria-expanded={spaceAt !== null}
-              onClick={(e) => setSpaceAt(underArrow(e.currentTarget))}
+              onClick={(e) => setSpaceAt(e.currentTarget.getBoundingClientRect())}
             >
               <span className="space-dot" style={{ background: SPACE_COLORS[currentSpace.color] }} />
               {currentSpace.name}
