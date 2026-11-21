@@ -43,15 +43,15 @@ describe("linesAfter", () => {
 
 describe("attachmentLinkOf", () => {
   it("turns a notes-folder attachment into a note and link Rust accepts", () => {
-    expect(attachmentLinkOf({ path: "/d/notes/attachments/a b%.pdf", rel: "attachments/a b%.pdf", root: "notes" })).toEqual({
+    expect(attachmentLinkOf({ path: "/d/notes/attachments/a b%.pdf", rel: "attachments/a b%.pdf", root: "notes", base: "/d" })).toEqual({
       note: "/d/notes/_.md",
       link: "attachments/a%20b%25.pdf",
     });
   });
 
   it("is null for notes, project files and other folders", () => {
-    expect(attachmentLinkOf({ path: "/d/notes/Trip.md", rel: "Trip.md", root: "notes" })).toBeNull();
-    expect(attachmentLinkOf({ path: "/p/attachments/x.png", rel: "attachments/x.png", root: "project" })).toBeNull();
-    expect(attachmentLinkOf({ path: "/d/notes/pics/x.png", rel: "pics/x.png", root: "notes" })).toBeNull();
+    expect(attachmentLinkOf({ path: "/d/notes/Trip.md", rel: "Trip.md", root: "notes", base: "/d" })).toBeNull();
+    expect(attachmentLinkOf({ path: "/p/attachments/x.png", rel: "attachments/x.png", root: "project", base: "/d" })).toBeNull();
+    expect(attachmentLinkOf({ path: "/d/notes/pics/x.png", rel: "pics/x.png", root: "notes", base: "/d" })).toBeNull();
   });
 });

@@ -20,6 +20,8 @@ export interface FileHit {
   path: string;
   rel: string;
   root: "project" | "notes";
+  /** The folder `rel` is relative to: the notes folder or a project folder. */
+  base: string;
 }
 export interface NoteMeta {
   path: string;

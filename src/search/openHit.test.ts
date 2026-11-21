@@ -9,7 +9,7 @@ const api = await import("../lib/api");
 const { shell } = await import("../shell/actions");
 const { openPane } = await import("../shell/panes");
 
-const hit = (root: "project" | "notes") => ({ path: "/r/x.png", rel: "x.png", root });
+const hit = (root: "project" | "notes") => ({ path: "/r/x.png", rel: "x.png", root, base: "/r" });
 
 describe("openHit", () => {
   beforeEach(() => vi.clearAllMocks());
