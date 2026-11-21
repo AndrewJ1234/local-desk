@@ -827,6 +827,17 @@ body.resizing {
   color: var(--muted);
   pointer-events: none;
 }
+/* Few dots and no lines: one line at the foot explains how the map grows. */
+.graph-hint {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  color: var(--faint);
+  font-size: var(--fs-meta);
+  text-align: center;
+  pointer-events: none;
+}
 
 /* Subject timeline pane. */
 .timeline { height: 100%; overflow: auto; padding: 24px 28px; background: var(--bg); }

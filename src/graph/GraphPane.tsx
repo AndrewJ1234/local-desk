@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { IDockviewPanelProps } from "dockview-react";
 import {
   forceCenter,
@@ -62,11 +62,17 @@ export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: st
     };
   }, []);
 
+  const map = useMemo(() => {
+    if (!graph) return null;
+    const focus = graph.nodes.find((n) => n.kind === "note" && n.path === focusPath)?.id;
+    return { focus, shown: mode === "around" && focus ? aroundNode(graph, focus, 2) : graph };
+  }, [graph, mode, focusPath]);
+  const shown = map?.shown;
+
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !graph) return;
-    const focus = graph.nodes.find((n) => n.kind === "note" && n.path === focusPath)?.id;
-    const shown = mode === "around" && focus ? aroundNode(graph, focus, 2) : graph;
+    if (!canvas || !map) return;
+    const { focus, shown } = map;
     const nodes: Node[] = shown.nodes.map((n) => ({ ...n, ...positions.current.get(n.id) }));
     const links: Link[] = shown.edges.map((e) => ({ source: e.source, target: e.target, kind: e.kind }));
     const view = { x: 0, y: 0, k: 1 };
@@ -215,7 +221,7 @@ export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: st
     };
     // props.api.id is stable for the panel's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [graph, mode, focusPath]);
+  }, [map]);
 
   return (
     <div className="graph-pane">
@@ -230,6 +236,9 @@ export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: st
       </div>
       {failed && <div className="graph-empty">The map is not available yet — the index is still being built.</div>}
       {graph && graph.nodes.length === 0 && <div className="graph-empty">Nothing to show yet. Write a note or a capture.</div>}
+      {shown && shown.nodes.length > 0 && shown.edges.length === 0 && (
+        <div className="graph-hint">No links yet. Link a note with [[its name]] or add a #tag, and the dots join up.</div>
+      )}
     </div>
   );
 }
