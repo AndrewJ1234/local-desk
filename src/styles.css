@@ -1449,7 +1449,7 @@ body.resizing {
 }
 .browser-tab.fresh { animation: browser-tab-in 220ms var(--ease); }
 @keyframes browser-tab-in { from { flex-basis: 0; opacity: 0; } }
-.browser-tab:hover { background: var(--hover); }
+.browser-tab:not(.on):hover { background: var(--hover); }
 .browser-tab.on { flex: 1 1 360px; min-width: 200px; padding: 0; color: var(--text); }
 .browser-tab.on .browser-address { flex: 1; min-width: 0; }
 .browser-tile {
@@ -1488,8 +1488,7 @@ body.resizing {
   color: var(--faint);
 }
 .browser-tab-x { flex: none; width: 16px; height: 16px; border-radius: var(--radius-xs); opacity: 0; }
-.browser-tab:hover .browser-tab-x,
-.browser-tab.on .browser-tab-x { opacity: 1; }
+.browser-tab:hover .browser-tab-x { opacity: 1; }
 .browser-tab-x:hover { background: var(--pressed); color: var(--text); }
 .browser-tab-plus { flex: none; width: 26px; border-radius: var(--radius); }
 .browser-tab-plus:hover { background: var(--hover); color: var(--text); }

@@ -735,7 +735,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, visible]);
 
-  useEffect(() => setError(null), [visible]);
+  // The field remounts with the visible tab; a removed field may never fire onBlur.
+  useEffect(() => {
+    setError(null);
+    setEditing(false);
+  }, [visible]);
 
   // An empty tab waits for an address: focus the field when it becomes the visible one.
   useEffect(() => {
