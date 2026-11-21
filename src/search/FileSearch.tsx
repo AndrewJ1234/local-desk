@@ -53,9 +53,11 @@ export function FileSearch(props: { onOpen: (hit: api.FileHit) => void; filter?:
           const slash = h.rel.lastIndexOf("/");
           return (
             <Command.Item key={h.path} value={h.path} onSelect={() => props.onOpen(h)}>
-              <span className="file-name">{h.rel.slice(slash + 1)}</span>
-              <span className="file-dir">{slash >= 0 ? h.rel.slice(0, slash) : ""}</span>
-              <span className="file-root">{h.root === "notes" ? "note" : projectName(h.base)}</span>
+              <span className="file-row" title={h.rel}>
+                <span className="file-name">{h.rel.slice(slash + 1)}</span>
+                <span className="file-dir">{slash >= 0 ? h.rel.slice(0, slash) : ""}</span>
+                <span className="file-root">{h.root === "notes" ? "note" : projectName(h.base)}</span>
+              </span>
             </Command.Item>
           );
         })}
