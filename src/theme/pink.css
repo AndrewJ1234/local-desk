@@ -83,3 +83,8 @@
   --dv-activegroup-hiddenpanel-tab-background-color: var(--raised);
   --dv-inactivegroup-hiddenpanel-tab-background-color: var(--raised);
 }
+
+/* Habits, Finance and Today pages: white, not the darker sidebar pink. */
+:root[data-theme="pink"] :is(.habits, .today) {
+  background: var(--bg);
+}
