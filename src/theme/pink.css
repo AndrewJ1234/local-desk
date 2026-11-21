@@ -34,6 +34,9 @@
   --danger-bg: rgba(205, 49, 49, 0.1);
   --danger-border: rgba(205, 49, 49, 0.3);
   --danger-text: #c4262e;
+  --git-mod: #8a6100;
+  --git-new: #217a45;
+  --git-del: #c4262e;
   --warn-bg: rgba(255, 200, 0, 0.15);
   --warn-border: rgba(200, 150, 0, 0.4);
   --warn-text: #7a5500;

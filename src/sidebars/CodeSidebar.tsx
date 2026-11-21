@@ -11,19 +11,23 @@ import { isIgnored, loadIgnored, refreshTree, type IgnoredMap } from "./codeTree
 import { on } from "../lib/events";
 import { Icon } from "../shell/Icon";
 import { fileBadge } from "./fileBadge";
+import { NO_MARKS, gitMarks, markClass, type GitMarks } from "./gitMarks";
 
 function TreeRow(props: {
   entry: api.Entry;
   depth: number;
   children: Record<string, api.Entry[]>;
   ignored: IgnoredMap;
+  marks: GitMarks;
   expanded: Set<string>;
   onToggle: (entry: api.Entry) => void;
   onOpen: (path: string) => void;
 }) {
-  const { entry, depth, children, ignored, expanded, onToggle, onOpen } = props;
+  const { entry, depth, children, ignored, marks, expanded, onToggle, onOpen } = props;
   const kids = children[entry.path];
   const badge = entry.is_dir ? null : fileBadge(entry.name);
+  const kind = marks.files.get(entry.path);
+  const inside = kind ? undefined : marks.dirs.get(entry.path);
   return (
     <div>
       <div
@@ -42,7 +46,9 @@ function TreeRow(props: {
             </svg>
           </span>
         )}
-        {entry.name}
+        <span className={kind ? `tree-name ${markClass(kind)}` : "tree-name"}>{entry.name}</span>
+        {kind && <span className={`tree-git ${markClass(kind)}`}>{kind}</span>}
+        {inside && <span className={`tree-git-dot ${markClass(inside)}`} aria-label="Has changes" />}
       </div>
       {entry.is_dir &&
         expanded.has(entry.path) &&
@@ -53,6 +59,7 @@ function TreeRow(props: {
             depth={depth + 1}
             children={children}
             ignored={ignored}
+            marks={marks}
             expanded={expanded}
             onToggle={onToggle}
             onOpen={onOpen}
@@ -66,6 +73,7 @@ export function CodeSidebar() {
   const [project, setProject] = useState<string | null>(null);
   const [children, setChildren] = useState<Record<string, api.Entry[]>>({});
   const [ignored, setIgnored] = useState<IgnoredMap>({});
+  const [marks, setMarks] = useState<GitMarks>(NO_MARKS);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
   const [, bump] = useState(0); // re-render after a color change (no event for it)
@@ -76,6 +84,16 @@ export function CodeSidebar() {
   // Only the newest ignored load may write the map; older ones are stale.
   const ignoredSeq = useRef(0);
   const refreshTimer = useRef<number | undefined>(undefined);
+  // Only the newest git status load may write the marks.
+  const marksSeq = useRef(0);
+  const loadMarks = useCallback(async (root: string) => {
+    const seq = ++marksSeq.current;
+    const next = await api.gitChanges().then(
+      (c) => gitMarks(c, root),
+      () => NO_MARKS, // git missing: the Git panel says so; the tree just shows no marks
+    );
+    if (seq === marksSeq.current) setMarks(next);
+  }, []);
 
   const loadRoot = useCallback(async (dir: string) => {
     try {
@@ -83,13 +101,14 @@ export function CodeSidebar() {
       setChildren({ [dir]: entries });
       setExpanded(new Set());
       setError(null);
+      void loadMarks(dir);
       const seq = ++ignoredSeq.current;
       const sets = await loadIgnored([dir], api.gitIgnored);
       if (seq === ignoredSeq.current) setIgnored(sets);
     } catch (e) {
       setError(String(e));
     }
-  }, []);
+  }, [loadMarks]);
 
   const reload = useCallback(async () => {
     try {
@@ -117,6 +136,7 @@ export function CodeSidebar() {
         setExpanded((prev) => new Set([...prev].filter((d) => !gone.includes(d))));
       }
       setError(null);
+      void loadMarks(root);
       const open = [root, ...[...expandedRef.current].filter((d) => !gone.includes(d))];
       const seq = ++ignoredSeq.current;
       const sets = await loadIgnored(open, api.gitIgnored);
@@ -130,7 +150,7 @@ export function CodeSidebar() {
     } catch (e) {
       setError(String(e));
     }
-  }, []);
+  }, [loadMarks]);
 
   useEffect(() => {
     void reload();
@@ -251,6 +271,7 @@ export function CodeSidebar() {
               depth={0}
               children={children}
               ignored={ignored}
+              marks={marks}
               expanded={expanded}
               onToggle={(entry) => void toggle(entry)}
               onOpen={(p) => void openFile(p)}

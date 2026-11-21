@@ -39,6 +39,9 @@
   --danger-bg: rgba(255, 69, 58, 0.14);
   --danger-border: rgba(255, 69, 58, 0.35);
   --danger-text: #ff8a80;
+  --git-mod: #e2b93b;
+  --git-new: #73c991;
+  --git-del: #f27b72;
   --warn-bg: rgba(255, 214, 10, 0.1);
   --warn-border: rgba(255, 214, 10, 0.3);
   --warn-text: #ffd60a;
@@ -426,13 +429,35 @@ body.resizing {
 /* Rows: rounded, inset selection like Finder and Xcode. */
 .tree { padding: 2px 6px 8px; }
 .tree-row {
+  display: flex;
+  align-items: center;
   padding: 3px 8px;
   border-radius: var(--radius);
   line-height: 18px;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
+.tree-glyph,
+.tree-badge { flex: none; }
+.tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Git status: tinted name + letter at the right end; a dot on folders holding changes. */
+.tree-git {
+  flex: none;
+  width: 14px;
+  margin-left: 6px;
+  font: 600 10.5px/18px var(--font-mono);
+  text-align: center;
+}
+.tree-git-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 4px 0 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.git-mod { color: var(--git-mod); }
+.git-new { color: var(--git-new); }
+.git-del { color: var(--git-del); }
 .tree-row:hover { background: var(--hover); }
 .tree-row.ignored { opacity: 0.45; }
 .tree-glyph,
