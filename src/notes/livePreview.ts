@@ -19,11 +19,12 @@ export function toggleTask(line: string): string {
   return m[1] + (m[2] === " " ? "[x]" : "[ ]") + line.slice(m[0].length);
 }
 
-/** Plain description of the decorations for [from, to]; no DOM, so it can be tested in node. */
-export function previewSpecs(state: EditorState, from: number, to: number): Spec[] {
+/** Plain description of the decorations for [from, to]; no DOM, so it can be tested in node.
+ *  Without focus no line is raw: an editor that just opened has its cursor on line 1. */
+export function previewSpecs(state: EditorState, from: number, to: number, focused = true): Spec[] {
   const { doc } = state;
   const cursorLines = new Set<number>();
-  for (const r of state.selection.ranges) {
+  for (const r of focused ? state.selection.ranges : []) {
     for (let n = doc.lineAt(r.from).number; n <= doc.lineAt(r.to).number; n++) cursorLines.add(n);
   }
   const specs: Spec[] = [];
@@ -109,7 +110,7 @@ const lineDeco = new Map<string, Decoration>();
 function build(view: EditorView): DecorationSet {
   const out: Range<Decoration>[] = [];
   for (const { from, to } of view.visibleRanges) {
-    for (const s of previewSpecs(view.state, from, to)) {
+    for (const s of previewSpecs(view.state, from, to, view.hasFocus)) {
       if (s.kind === "line") {
         let d = lineDeco.get(s.cls);
         if (!d) lineDeco.set(s.cls, (d = Decoration.line({ class: s.cls })));
@@ -133,7 +134,7 @@ export function livePreview(): Extension {
         this.decorations = build(view);
       }
       update(u: ViewUpdate) {
-        if (u.docChanged || u.selectionSet || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {
+        if (u.docChanged || u.selectionSet || u.focusChanged || u.viewportChanged || syntaxTree(u.startState) !== syntaxTree(u.state)) {
           this.decorations = build(u.view);
         }
       }
