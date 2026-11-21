@@ -4,12 +4,20 @@ import { openInBrowser } from "../browser/open";
 import { Card, useRefresh } from "./Card";
 import { age } from "./cards";
 
-type Group = "markets" | "tech";
-const GROUPS: [Group, string][] = [["markets", "Markets"], ["tech", "Tech"]];
+type Group = api.NewsGroup;
+const GROUPS: [Group, string][] = [
+  ["markets", "Markets"],
+  ["finance", "Finance"],
+  ["tech", "Tech"],
+  ["ai", "AI"],
+  ["science", "Science"],
+  ["world", "World"],
+];
 
 function savedGroup(): Group {
   try {
-    return localStorage.getItem("todayNews") === "tech" ? "tech" : "markets";
+    const saved = localStorage.getItem("todayNews");
+    return GROUPS.find(([g]) => g === saved)?.[0] ?? "markets";
   } catch {
     return "markets";
   }
