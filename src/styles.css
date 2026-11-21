@@ -379,6 +379,22 @@ body.resizing {
   outline: 2px solid var(--accent) !important;
   outline-offset: -2px;
 }
+/* A tab fits its name: an inactive tab keeps no empty room for its hidden ×.
+   On hover the × floats over the tab's right end. */
+.workspace .dv-tab.dv-inactive-tab .dv-default-tab-content { margin-right: 0; }
+.workspace .dv-tab.dv-inactive-tab .dv-default-tab-action {
+  position: absolute;
+  right: 4px;
+  background: var(--sidebar);
+  border-radius: var(--radius-xs);
+}
+.workspace .dv-tab.dv-inactive-tab .dv-default-tab-action:hover { background: var(--hover); }
+/* dockview shows it only over the name; the project dot is part of the tab too. */
+.workspace .dv-tab.dv-inactive-tab:hover .dv-default-tab-action { visibility: visible; }
+/* A terminal tab: the × takes the project dot's place (like Safari's site icon), so a short
+   name stays readable. Its box is the whole tab, not the name part. */
+.project-dock .dv-tab.dv-inactive-tab:has(.tab-project-dot) .dv-default-tab { position: static; }
+.project-dock .dv-tab.dv-inactive-tab:has(.tab-project-dot) .dv-default-tab-action { right: auto; left: 12px; padding: 2px; }
 
 /* ==========================================================================
    Sidebar panels: header, tree, notes list
@@ -809,6 +825,17 @@ body.resizing {
   align-items: center;
   justify-content: center;
   color: var(--muted);
+  pointer-events: none;
+}
+/* Few dots and no lines: one line at the foot explains how the map grows. */
+.graph-hint {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  color: var(--faint);
+  font-size: var(--fs-meta);
+  text-align: center;
   pointer-events: none;
 }
 
@@ -1269,14 +1296,14 @@ body.resizing {
 /* Same grey as the title bar above, so the two read as one window top. */
 .browser-toolbar {
   flex: 0 0 44px;
-  display: grid;
-  grid-template-columns: 1fr minmax(320px, 540px) 1fr;
+  display: flex;
   align-items: center;
   gap: 12px;
   padding: 0 12px;
   background: var(--chrome);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
-.browser-nav { display: flex; align-items: center; gap: 4px; }
+.browser-nav { flex: none; display: flex; align-items: center; gap: 4px; }
 .space-btn {
   display: flex;
   align-items: center;
@@ -1395,19 +1422,19 @@ body.resizing {
 .browser-page { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--bg); }
 .browser-note { margin: 0; max-width: 420px; color: var(--faint); font-size: var(--fs-body); text-align: center; }
 
-/* Browser tab row (sits under the toolbar; the toolbar's bottom line moves here when mounted) */
+/* Browser tabs sit in the toolbar row; the visible tab is the address field and takes the room. */
 .browser-tabs {
-  flex: 0 0 29px;
+  flex: 1;
+  min-width: 0;
+  height: 30px;
   display: flex;
   align-items: stretch;
   gap: 2px;
-  padding: 0 8px 3px;
-  background: var(--chrome);
-  box-shadow: inset 0 -1px 0 var(--border);
   overflow: hidden;
 }
+.browser-tabs > .browser-address { flex: 1; }
 .browser-tab {
-  flex: 0 1 200px;
+  flex: 0 1 180px;
   min-width: 26px;
   display: flex;
   align-items: center;
@@ -1422,8 +1449,9 @@ body.resizing {
 }
 .browser-tab.fresh { animation: browser-tab-in 220ms var(--ease); }
 @keyframes browser-tab-in { from { flex-basis: 0; opacity: 0; } }
-.browser-tab:hover { background: var(--hover); }
-.browser-tab.on { background: var(--pressed); color: var(--text); }
+.browser-tab:not(.on):hover { background: var(--hover); }
+.browser-tab.on { flex: 1 1 360px; min-width: 200px; padding: 0; color: var(--text); }
+.browser-tab.on .browser-address { flex: 1; min-width: 0; }
 .browser-tile {
   width: 14px;
   height: 14px;
@@ -1460,8 +1488,7 @@ body.resizing {
   color: var(--faint);
 }
 .browser-tab-x { flex: none; width: 16px; height: 16px; border-radius: var(--radius-xs); opacity: 0; }
-.browser-tab:hover .browser-tab-x,
-.browser-tab.on .browser-tab-x { opacity: 1; }
+.browser-tab:hover .browser-tab-x { opacity: 1; }
 .browser-tab-x:hover { background: var(--pressed); color: var(--text); }
 .browser-tab-plus { flex: none; width: 26px; border-radius: var(--radius); }
 .browser-tab-plus:hover { background: var(--hover); color: var(--text); }
@@ -1554,7 +1581,8 @@ body.resizing {
 }
 .browser-toast button:active { transform: scale(0.95); }
 .browser-toolbar .browser-save,
-.browser-toolbar .browser-folders { width: auto; justify-self: end; gap: 5px; padding: 0 8px; font: 500 12.5px var(--font-ui); }
+.browser-toolbar .browser-folders,
+.browser-toolbar .browser-notebtn { width: auto; display: flex; align-items: center; gap: 5px; padding: 0 8px; font: 500 12.5px var(--font-ui); }
 .browser-save:active:not(:disabled),
 .browser-folders:active:not(:disabled) { transform: scale(0.95); }
 .save-box {

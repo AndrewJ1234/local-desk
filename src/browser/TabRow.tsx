@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { plusMenu } from "./menus";
 import { isPrivate } from "./privateTabs";
 import { NARROW_PX, tileLetter, type Tab } from "./tabs";
@@ -9,6 +9,8 @@ interface Props {
   /** The tab just added: only it plays the open animation. */
   fresh?: number;
   awake: Set<number>;
+  /** The address field: the visible tab shows it in place of its title. */
+  address: ReactNode;
   onPick: (id: number) => void;
   onClose: (id: number) => void;
   onNew: () => void;
@@ -16,7 +18,7 @@ interface Props {
   onMenu: (id: number) => void;
 }
 
-export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, onNewPrivate, onMenu }: Props) {
+export function TabRow({ tabs, visible, fresh, awake, address, onPick, onClose, onNew, onNewPrivate, onMenu }: Props) {
   const row = useRef<HTMLDivElement>(null);
 
   const ids = tabs.map((t) => t.id).join(",");
@@ -40,10 +42,25 @@ export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, on
         const priv = isPrivate(t.id);
         // A private tab is never shown hollow: it has no stored state to sleep from.
         const asleep = !priv && !awake.has(t.id);
+        if (t.id === visible)
+          return (
+            <div
+              key={t.id}
+              className={`browser-tab on${t.id === fresh ? " fresh" : ""}`}
+              onContextMenu={(e) => {
+                // The field keeps its own text menu (copy, paste).
+                if (e.target instanceof HTMLInputElement) return;
+                e.preventDefault();
+                onMenu(t.id);
+              }}
+            >
+              {address}
+            </div>
+          );
         return (
           <div
             key={t.id}
-            className={`browser-tab${t.id === visible ? " on" : ""}${asleep ? " asleep" : ""}${t.id === fresh ? " fresh" : ""}${priv ? " private" : ""}`}
+            className={`browser-tab${asleep ? " asleep" : ""}${t.id === fresh ? " fresh" : ""}${priv ? " private" : ""}`}
             title={asleep ? `${title} (asleep)` : title}
             onClick={() => onPick(t.id)}
             onContextMenu={(e) => {

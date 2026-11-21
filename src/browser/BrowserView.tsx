@@ -735,7 +735,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, visible]);
 
-  useEffect(() => setError(null), [visible]);
+  // The field remounts with the visible tab; a removed field may never fire onBlur.
+  useEffect(() => {
+    setError(null);
+    setEditing(false);
+  }, [visible]);
 
   // An empty tab waits for an address: focus the field when it becomes the visible one.
   useEffect(() => {
@@ -810,6 +814,61 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     );
   };
   const currentSpace = data?.spaces.find((s) => s.id === visibleSpace);
+  // The visible tab is the address field (one toolbar row, like Safari's compact tabs).
+  const address = (
+    <div className="browser-address" title={tab?.title}>
+      {visPrivate && <span className="browser-private">Private</span>}
+      {!editing && <Seal url={url} onClick={onSeal} />}
+      {!editing && !live && (
+        <span className="browser-hint" aria-hidden="true">
+          <svg width="12" height="12" viewBox="0 0 16 16">
+            <circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
+            <path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+          </svg>
+          Search Google or enter website
+        </span>
+      )}
+      <input
+        ref={field}
+        value={editing ? text : displayAddress(url)}
+        spellCheck={false}
+        autoCorrect="off"
+        autoCapitalize="off"
+        aria-label="Address"
+        onChange={(e) => setText(e.target.value)}
+        onFocus={(e) => {
+          setText(url === "about:blank" ? "" : url);
+          setEditing(true);
+          const input = e.currentTarget;
+          requestAnimationFrame(() => input.select());
+        }}
+        onBlur={() => setEditing(false)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && text.trim()) {
+            go(text.trim());
+            e.currentTarget.blur();
+          } else if (e.key === "Escape") {
+            e.currentTarget.blur();
+          }
+        }}
+      />
+      {live && !editing && !visPrivate && data && badgeText(foldersWith(data, url), noteHits.length) !== "" && (
+        <button
+          className="browser-badge"
+          onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct, noteHits)}
+        >
+          {badgeText(foldersWith(data, url), noteHits.length)}
+        </button>
+      )}
+      {live && (
+        <button className="browser-icon small" title="Reload" aria-label="Reload" onClick={() => nav("reload")}>
+          <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+      )}
+    </div>
+  );
   return (
     <div className="browser">
       <div className="browser-toolbar">
@@ -835,59 +894,23 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           <Chevron d="M10 3L5 8l5 5" label="Back" onClick={() => nav("back")} disabled={!live} />
           <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!live} />
         </div>
-        <div className="browser-address" title={tab?.title}>
-          {visPrivate && <span className="browser-private">Private</span>}
-          {!editing && <Seal url={url} onClick={onSeal} />}
-          {!editing && !live && (
-            <span className="browser-hint" aria-hidden="true">
-              <svg width="12" height="12" viewBox="0 0 16 16">
-                <circle cx="7" cy="7" r="4.8" fill="none" stroke="currentColor" strokeWidth="1.6" />
-                <path d="M10.6 10.6L14 14" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
-              </svg>
-              Search Google or enter website
-            </span>
-          )}
-          <input
-            ref={field}
-            value={editing ? text : displayAddress(url)}
-            spellCheck={false}
-            autoCorrect="off"
-            autoCapitalize="off"
-            aria-label="Address"
-            onChange={(e) => setText(e.target.value)}
-            onFocus={(e) => {
-              setText(url === "about:blank" ? "" : url);
-              setEditing(true);
-              const input = e.currentTarget;
-              requestAnimationFrame(() => input.select());
-            }}
-            onBlur={() => setEditing(false)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && text.trim()) {
-                go(text.trim());
-                e.currentTarget.blur();
-              } else if (e.key === "Escape") {
-                e.currentTarget.blur();
-              }
-            }}
+        {view && tab ? (
+          <TabRow
+            tabs={view.tabs.filter((t) => t.space === tab.space)}
+            visible={visible}
+            fresh={fresh}
+            awake={new Set([...openIds, ...data.tabs.filter((t) => t.keep_awake).map((t) => t.id)])}
+            address={address}
+            onPick={pick}
+            onClose={closeTab}
+            onNew={() => addTab("")}
+            onNewPrivate={newPrivateTab}
+            onMenu={(id) => void onTabMenu(id)}
           />
-          {live && !editing && !visPrivate && data && badgeText(foldersWith(data, url), noteHits.length) !== "" && (
-            <button
-              className="browser-badge"
-              onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct, noteHits)}
-            >
-              {badgeText(foldersWith(data, url), noteHits.length)}
-            </button>
-          )}
-          {live && (
-            <button className="browser-icon small" title="Reload" aria-label="Reload" onClick={() => nav("reload")}>
-              <svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
-                <path d="M13 8a5 5 0 1 1-1.6-3.7M13 2.5v3h-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
-          )}
-        </div>
-        <div className="browser-nav" style={{ justifyContent: "flex-end" }}>
+        ) : (
+          <div className="browser-tabs">{address}</div>
+        )}
+        <div className="browser-nav">
           <button className="browser-icon browser-save" title="Save to Folder (⌘S)" onClick={openSave} disabled={!live || visPrivate}>
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
@@ -918,19 +941,6 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           </button>
         </div>
       </div>
-      {view && tab && (
-        <TabRow
-          tabs={view.tabs.filter((t) => t.space === tab.space)}
-          visible={visible}
-          fresh={fresh}
-          awake={new Set([...openIds, ...data.tabs.filter((t) => t.keep_awake).map((t) => t.id)])}
-          onPick={pick}
-          onClose={closeTab}
-          onNew={() => addTab("")}
-          onNewPrivate={newPrivateTab}
-          onMenu={(id) => void onTabMenu(id)}
-        />
-      )}
       {toast && <Toast key={toast.id} text={toast.text} onUndo={toast.undo} onDone={() => setToast(null)} />}
       {box && currentSpace && (
         <SpaceBox
