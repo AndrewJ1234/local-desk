@@ -13,27 +13,31 @@ export function FinanceView() {
     return on("money-log", () => setTab("spending"));
   }, []);
 
+  // Shown in place of each view's title, so the switch names the page.
+  const tabs = (
+    <div className="seg finance-tabs" role="tablist">
+      {(["spending", "investing"] as const).map((t) => (
+        <button
+          key={t}
+          role="tab"
+          aria-selected={tab === t}
+          className={tab === t ? "on" : ""}
+          onClick={() => setTab(t)}
+        >
+          {t === "spending" ? "Spending" : "Investing"}
+        </button>
+      ))}
+    </div>
+  );
+
   return (
     <div className="habits">
       <div className="habits-column">
-        <div className="seg finance-tabs" role="tablist">
-          {(["spending", "investing"] as const).map((t) => (
-            <button
-              key={t}
-              role="tab"
-              aria-selected={tab === t}
-              className={tab === t ? "on" : ""}
-              onClick={() => setTab(t)}
-            >
-              {t === "spending" ? "Spending" : "Investing"}
-            </button>
-          ))}
-        </div>
         <div hidden={tab !== "spending"}>
-          <MoneyView />
+          <MoneyView tabs={tabs} />
         </div>
         <div hidden={tab !== "investing"}>
-          <InvestView active={tab === "investing"} />
+          <InvestView active={tab === "investing"} tabs={tabs} />
         </div>
       </div>
     </div>
