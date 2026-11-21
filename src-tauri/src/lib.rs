@@ -133,6 +133,7 @@ pub fn run() {
             attachments::attachment_data,
             attachments::open_attachment,
             search::list_files,
+            search::search_code,
             index::commands::search_thoughts,
             index::commands::note_connections,
             index::commands::thought_graph,
