@@ -1,8 +1,8 @@
 import { useState } from "react";
 import * as api from "../lib/api";
-import { Card, useRefresh, type CardVariant } from "./Card";
+import { Card, useRefresh } from "./Card";
 
-export function WeatherCard({ variant }: { variant: CardVariant }) {
+export function WeatherCard() {
   /** undefined = not loaded yet, null = no city chosen. Kept when a later load fails. */
   const [w, setW] = useState<api.Weather | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);
@@ -77,20 +77,16 @@ export function WeatherCard({ variant }: { variant: CardVariant }) {
   else
     body = (
       <>
-        <li>
-          <span className="card-temp">{w.temp_f}°</span>
-          <span>{w.condition}</span>
+        <li className="glance-big">{w.temp_f}°</li>
+        <li className="glance-line">
+          <b>{w.condition}</b> · H {w.high_f}° L {w.low_f}°{w.rain && ` · ${w.rain}`}
         </li>
-        <li className="card-faint">
-          H {w.high_f}° L {w.low_f}°
-        </li>
-        {w.rain && <li className="card-faint">{w.rain}</li>}
       </>
     );
 
   return (
     <Card
-      variant={variant}
+      className="glance-cell"
       title="Weather"
       meta={
         w && !changing ? (

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import * as api from "../lib/api";
 import { openInBrowser } from "../browser/open";
-import { Card, useRefresh, type CardVariant } from "./Card";
+import { Card, useRefresh } from "./Card";
 import { age } from "./cards";
 
 type Group = "markets" | "tech";
@@ -15,7 +15,7 @@ function savedGroup(): Group {
   }
 }
 
-export function NewsCard({ variant }: { variant: CardVariant }) {
+export function NewsCard() {
   const [group, setGroup] = useState<Group>(savedGroup);
   // Last good headlines per group, so a failed load never blanks the card.
   const [lists, setLists] = useState<Partial<Record<Group, api.Headline[]>>>({});
@@ -46,7 +46,7 @@ export function NewsCard({ variant }: { variant: CardVariant }) {
   const rows = lists[group];
   const now = Date.now();
   const switcher = (
-    <span className="segmented" role="group" aria-label="News group">
+    <span className="today-tabs" role="group" aria-label="News group">
       {GROUPS.map(([g, label]) => (
         <button key={g} aria-pressed={group === g} onClick={() => choose(g)}>
           {label}
@@ -56,7 +56,7 @@ export function NewsCard({ variant }: { variant: CardVariant }) {
   );
 
   return (
-    <Card variant={variant} title={switcher} meta={updated ? `updated ${updated.getHours()}:${String(updated.getMinutes()).padStart(2, "0")}` : undefined}>
+    <Card title={switcher} meta={updated ? `updated ${updated.getHours()}:${String(updated.getMinutes()).padStart(2, "0")}` : undefined}>
       {rows?.length ? (
         rows.map((h, i) => (
           <li key={`${h.link}-${i}`} className="card-pick" title={h.title} onClick={() => openInBrowser(h.link)}>

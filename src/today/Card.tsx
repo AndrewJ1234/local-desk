@@ -1,24 +1,15 @@
 import { useEffect, useRef, type ReactNode } from "react";
 
-export type CardVariant = "panel" | "group";
-
-/** One Today card: a panel (compact view) or a titled group (list view). Children are `<li>` rows. */
-export function Card({ variant, title, meta, children }: { variant: CardVariant; title: ReactNode; meta?: ReactNode; children: ReactNode }) {
-  const head = (
-    <>
-      {title} {meta !== undefined && <span className="card-meta">{meta}</span>}
-    </>
-  );
-  return variant === "panel" ? (
-    <section className="panel">
-      <h2>{head}</h2>
+/** One Today section: a small label (with optional meta on the right) over `<li>` rows. No box. */
+export function Card({ title, meta, className, children }: { title: ReactNode; meta?: ReactNode; className?: string; children: ReactNode }) {
+  return (
+    <section className={className ? `today-sec ${className}` : "today-sec"}>
+      <h2 className="today-label">
+        {title}
+        {meta !== undefined && <span className="card-meta">{meta}</span>}
+      </h2>
       <ul className="card-rows">{children}</ul>
     </section>
-  ) : (
-    <>
-      <h2 className="group-title">{head}</h2>
-      <ul className="group card-rows">{children}</ul>
-    </>
   );
 }
 

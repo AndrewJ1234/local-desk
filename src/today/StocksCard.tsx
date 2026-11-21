@@ -1,13 +1,13 @@
 import { Fragment, useMemo, useState } from "react";
 import * as api from "../lib/api";
-import { Card, useRefresh, type CardVariant } from "./Card";
+import { Card, useRefresh } from "./Card";
 import { heldStocks, marketClosed } from "./cards";
 import { HeadlineLines, SummaryLine, useTickerNews, useTickerSummaries } from "./tickerNews";
 import { openInBrowser } from "../browser/open";
 
 const dollars = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
-export function StocksCard({ variant }: { variant: CardVariant }) {
+export function StocksCard() {
   const [data, setData] = useState<api.InvestData | null>(null);
 
   // Show what is stored first, then refresh (Rust limits requests per ticker).
@@ -28,7 +28,7 @@ export function StocksCard({ variant }: { variant: CardVariant }) {
   const meta = !rows.length ? undefined : marketClosed(new Date()) ? "at close" : latest.slice(11, 16).replace(/^0/, "");
 
   return (
-    <Card variant={variant} title="Stocks" meta={meta}>
+    <Card className="glance-cell" title="Stocks" meta={meta}>
       {rows.length ? (
         rows.map((r) => (
           <Fragment key={r.ticker}>

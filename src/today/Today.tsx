@@ -4,27 +4,19 @@ import * as api from "../lib/api";
 import { CaptureInput } from "./CaptureInput";
 import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
-import { Icon } from "../shell/Icon";
-import { HabitsTodayCard } from "./HabitsTodayCard";
+import { HabitChips, HabitsGlance, useHabitsToday } from "./HabitsTodayCard";
 import { WeatherCard } from "./WeatherCard";
 import { StocksCard } from "./StocksCard";
 import { NewsCard } from "./NewsCard";
-import { loadTodayView, saveTodayView, type TodayView } from "../shell/layoutStore";
+import { Card } from "./Card";
+import { dayTimeline } from "./cards";
 
-function sameDay(ms: number, ref: Date): boolean {
-  const d = new Date(ms);
-  return (
-    d.getFullYear() === ref.getFullYear() &&
-    d.getMonth() === ref.getMonth() &&
-    d.getDate() === ref.getDate()
-  );
-}
-
+/** Today: a glance strip (weather, habits, stocks), the capture field, then your day (left) and the news (right). */
 export function Today() {
   const [captures, setCaptures] = useState<api.Capture[]>([]);
   const [notes, setNotes] = useState<api.NoteMeta[]>([]);
   const [now, setNow] = useState(() => new Date());
-  const [view, setView] = useState<TodayView>(loadTodayView);
+  const habits = useHabitsToday();
 
   const refresh = async () => {
     const [c, n] = await Promise.all([api.todayCaptures(), api.listNotes()]);
@@ -47,9 +39,8 @@ export function Today() {
     };
   }, []);
 
-  const touched = notes
-    .filter((n) => sameDay(n.modified_ms, now))
-    .sort((a, b) => b.modified_ms - a.modified_ms);
+  const day = dayTimeline(captures, notes, now);
+  const noteCount = day.length - captures.length;
 
   const openCapture = async (c: api.Capture) => {
     const path = await api.todayPath();
@@ -68,120 +59,56 @@ export function Today() {
     openPane("notes", { kind: "editor", path: n.path });
   };
 
-  const weekday = now.toLocaleDateString(undefined, { weekday: "long" });
-  const monthDay = now.toLocaleDateString(undefined, { month: "long", day: "numeric" });
+  const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
   const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-  const captureRows = captures.map((c, i) => (
-    <li key={`${c.time}-${i}`} onClick={() => void openCapture(c)}>
-      <span className="capture-time">{c.time}</span>
-      <span className="capture-text">{c.text}</span>
-    </li>
-  ));
-  const noteRows = touched.map((n) => (
-    <li key={n.path} onClick={() => openNote(n)}>
-      {n.rel}
-    </li>
-  ));
-
-  const switcher = (
-    <div className="segmented" role="group" aria-label="Today view">
-      {(["compact", "list"] as const).map((v) => (
-        <button
-          key={v}
-          aria-label={v === "compact" ? "Compact view" : "List view"}
-          title={v === "compact" ? "Compact view" : "List view"}
-          aria-pressed={view === v}
-          onClick={() => {
-            setView(v);
-            saveTodayView(v);
-          }}
-        >
-          <Icon name={v === "compact" ? "grid" : "list"} size={14} />
-        </button>
-      ))}
-    </div>
-  );
-
-  if (view === "list") {
-    return (
-      <div className="today today-list">
-        <div className="today-column">
-          <header className="today-header">
-            <div>
-              <div className="today-weekday">{weekday}</div>
-              <h1>
-                <button className="today-title" onClick={() => void openToday()} title="Open today's page">
-                  {monthDay}
-                </button>
-              </h1>
-            </div>
-            {switcher}
-          </header>
-          <CaptureInput onSaved={refresh} autoFocus voice />
-
-          <HabitsTodayCard variant="group" />
-
-          <h2 className="group-title">
-            Captured today <span className="label-count">· {captures.length}</span>
-          </h2>
-          <ul className="group capture-list">
-            {captures.length ? captureRows : <li className="group-empty">Nothing captured yet. ⌘⇧N to start.</li>}
-          </ul>
-
-          <h2 className="group-title">
-            Notes touched <span className="label-count">· {touched.length}</span>
-          </h2>
-          <ul className="group note-touch-list">
-            {touched.length ? noteRows : <li className="group-empty">No notes changed today.</li>}
-          </ul>
-
-          <WeatherCard variant="group" />
-          <StocksCard variant="group" />
-          <NewsCard variant="group" />
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="today today-compact">
-      <header className="today-header">
-        <h1>
-          <button className="today-title" onClick={() => void openToday()} title="Open today's page">
-            {weekday}, {monthDay}
-          </button>
-          <span className="today-counts">
-            {plural(captures.length, "capture")} · {plural(touched.length, "note")}
-          </span>
-        </h1>
-        {switcher}
-      </header>
-      <div className="today-panels">
-        <div className="today-col">
-          <CaptureInput onSaved={refresh} autoFocus voice />
-          <HabitsTodayCard variant="panel" />
-          <section className="panel">
-            <h2>Captured today</h2>
-            {captures.length ? (
-              <ul className="capture-list">{captureRows}</ul>
-            ) : (
-              <p className="muted">Nothing captured yet. ⌘⇧N to start.</p>
-            )}
-          </section>
-          <section className="panel">
-            <h2>Notes touched</h2>
-            {touched.length ? (
-              <ul className="note-touch-list">{noteRows}</ul>
-            ) : (
-              <p className="muted">No notes changed today.</p>
-            )}
-          </section>
+    <div className="today">
+      <div className="today-page">
+        <header className="today-header">
+          <h1>
+            <button className="today-title" onClick={() => void openToday()} title="Open today's page">
+              {date}
+            </button>
+          </h1>
+        </header>
+
+        <div className="glance">
+          <WeatherCard />
+          <HabitsGlance data={habits} />
+          <StocksCard />
         </div>
-        <div className="today-col">
-          <WeatherCard variant="panel" />
-          <StocksCard variant="panel" />
-          <NewsCard variant="panel" />
+
+        <CaptureInput onSaved={refresh} autoFocus voice />
+
+        <div className="today-zones">
+          <div className="today-col">
+            <HabitChips data={habits} />
+            <Card title="Your day" meta={day.length ? `${plural(captures.length, "capture")} · ${plural(noteCount, "note")}` : undefined} className="today-day">
+              {day.length ? (
+                day.map((r) =>
+                  r.kind === "capture" ? (
+                    <li key={`c-${r.c.line}`} className="card-pick capture" onClick={() => void openCapture(r.c)}>
+                      <span className="day-time">{r.time}</span>
+                      <span className="day-kind" role="img" aria-label="Capture" />
+                      <span className="card-grow capture-text">{r.c.text}</span>
+                    </li>
+                  ) : (
+                    <li key={r.n.path} className="card-pick" onClick={() => openNote(r.n)}>
+                      <span className="day-time">{r.time}</span>
+                      <span className="day-kind note" role="img" aria-label="Note" />
+                      <span className="card-grow card-ellipsis">{r.n.rel}</span>
+                    </li>
+                  ),
+                )
+              ) : (
+                <li className="card-faint">Nothing yet today. ⌘⇧N captures a thought.</li>
+              )}
+            </Card>
+          </div>
+          <div className="today-col">
+            <NewsCard />
+          </div>
         </div>
       </div>
     </div>
