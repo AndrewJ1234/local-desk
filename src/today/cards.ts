@@ -1,5 +1,5 @@
 // Pure helpers for the Today cards.
-import type { Habit, Price, Trade } from "../lib/api";
+import type { Capture, Habit, NoteMeta, Price, Trade } from "../lib/api";
 import { holdings } from "../money/holdings";
 import { markedRow, type Marks } from "../habits/stats";
 
@@ -53,4 +53,21 @@ export function habitsToday(habits: Habit[], marks: Marks, today: Date) {
     .filter((h) => h.kind === "marked" && !h.archived)
     .map((h) => ({ h, done: markedRow(h, marks, "today", today).done === 1 }));
   return { rows, done: rows.filter((r) => r.done).length };
+}
+
+export type DayRow = { kind: "capture"; time: string; c: Capture } | { kind: "note"; time: string; n: NoteMeta };
+
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+/** "Your day": today's captures and today's changed notes in one list, newest first. On the same minute a capture comes first. */
+export function dayTimeline(captures: Capture[], notes: NoteMeta[], now: Date): DayRow[] {
+  const day = now.toDateString();
+  const rows: DayRow[] = [
+    ...captures.map((c) => ({ kind: "capture" as const, time: c.time, c })),
+    ...notes
+      .filter((n) => new Date(n.modified_ms).toDateString() === day)
+      .map((n) => ({ kind: "note" as const, time: hhmm(new Date(n.modified_ms)), n })),
+  ];
+  // Stable sort: captures stay before notes, and in file order, when the minute is the same.
+  return rows.reverse().sort((a, b) => b.time.localeCompare(a.time) || (a.kind === b.kind ? 0 : a.kind === "capture" ? -1 : 1));
 }

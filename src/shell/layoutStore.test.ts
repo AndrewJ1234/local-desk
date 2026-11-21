@@ -4,12 +4,10 @@ import {
   loadLayout,
   loadSidebar,
   loadSidebarWidth,
-  loadTodayView,
   saveActiveWorkspace,
   saveLayout,
   saveSidebar,
   saveSidebarWidth,
-  saveTodayView,
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
@@ -33,14 +31,6 @@ describe("layoutStore", () => {
     expect(loadActiveWorkspace()).toBe("today");
     saveActiveWorkspace("habits");
     expect(loadActiveWorkspace()).toBe("habits");
-  });
-
-  it("Today view defaults to compact and remembers the choice", () => {
-    expect(loadTodayView()).toBe("compact");
-    saveTodayView("list");
-    expect(loadTodayView()).toBe("list");
-    localStorage.setItem("todayView", "garbage");
-    expect(loadTodayView()).toBe("compact");
   });
 
   it("roundtrips a layout", () => {

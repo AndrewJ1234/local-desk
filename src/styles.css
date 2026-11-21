@@ -179,7 +179,6 @@ button.primary:active { background: color-mix(in srgb, var(--accent) 88%, #000);
 /* Sidebar-style section headings: small, semibold, secondary. */
 .note-group-title,
 .group-title,
-.today .panel h2,
 .palette [cmdk-group-heading] {
   font-size: var(--fs-label);
   font-weight: 600;
@@ -503,49 +502,128 @@ body.resizing {
 .newtab-error { padding: 2px 10px 6px; color: var(--danger-text); font-size: var(--fs-meta); }
 
 /* ==========================================================================
-   Today: a compact dashboard or a centred grouped list (switch top-right)
+   Today: glance strip (weather, habits, stocks), capture field, then two
+   zones: your day (left) and the news (right). Flat sections, no tiles.
    ========================================================================== */
 .today {
   flex: 1;
   overflow: auto;
   background: var(--sidebar);
 }
-/* Content caps at 1100px and centres, so wide windows keep a calm measure. */
-.today-compact { padding: 40px max(40px, calc((100% - 1100px) / 2)); }
-.today-list { padding: 34px 24px; }
-.today-column { max-width: 620px; margin: 0 auto; }
+/* Content caps at 1040px and centres, so wide windows keep a calm measure. */
+.today-page { max-width: 1040px; margin: 0 auto; padding: 36px 40px 48px; }
 
-.today-header {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 18px;
-}
+.today-header { margin-bottom: 22px; }
 .today-header h1 {
   margin: 0;
   font-size: var(--fs-display);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: -0.022em;
   line-height: 1.1;
 }
-.today-compact .today-header { margin-bottom: 24px; }
-.today-compact .today-header h1 { font-weight: 600; }
-.today-counts {
-  margin-left: 12px;
-  font-size: var(--fs-body);
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--faint);
-}
-.today-weekday {
-  margin-bottom: 3px;
-  font-size: 12px;
+
+/* Section label: small grey title, meta pushed right. */
+.today-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font-size: var(--fs-label);
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--faint);
 }
+.today-label .card-meta { margin-left: auto; font-weight: 400; }
+
+/* Rows in every section. */
+.today-sec .card-rows li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border-radius: var(--radius);
+  font-size: 13.5px;
+  line-height: 20px;
+  transition: background 0.12s var(--ease);
+}
+
+/* Glance strip: three cells in one hairline frame. */
+.glance {
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
+  margin-bottom: 22px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.glance-cell { min-width: 0; padding: 14px 18px; }
+.glance-cell + .glance-cell { border-left: 1px solid var(--border); }
+.glance-cell .today-label { margin-bottom: 6px; }
+.glance .card-rows li.glance-big { min-height: 0; padding-top: 0; padding-bottom: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; line-height: 32px; font-variant-numeric: tabular-nums; }
+.glance-of { color: var(--faint); font-size: 18px; letter-spacing: 0; }
+.glance .card-rows li.glance-line { display: block; min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 18px; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
+.glance-line b { color: var(--text); font-weight: 500; }
+.glance .card-rows li.glance-meter { min-height: 0; padding-top: 0; padding-bottom: 0; display: flex; gap: 3px; margin-top: 10px; }
+.glance-meter i { flex: 1; height: 4px; border-radius: 2px; background: var(--pressed); transition: background 0.2s var(--ease); }
+.glance-meter i.on { background: var(--accent); }
+.glance .card-rows li { min-height: 24px; padding: 2px 8px; }
+
+.today-zones {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 40px;
+  margin-top: 28px;
+}
+/* One minmax(0) track: an auto track grows to the longest unwrapped headline and overflows the window. */
+.today-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
+@media (max-width: 760px) {
+  .today-page { padding: 28px 20px 40px; }
+  .glance, .today-zones { grid-template-columns: minmax(0, 1fr); }
+  .glance-cell + .glance-cell { border-left: 0; border-top: 1px solid var(--border); }
+}
+
+/* Your day: time, a dot (filled = capture, ring = note), text. */
+.day-time { flex: none; width: 38px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.day-kind { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
+.day-kind.note { background: transparent; box-shadow: inset 0 0 0 1.2px var(--faint); }
+.capture-text { white-space: pre-wrap; }
+
+/* Habit pills: the whole pill is the button. */
+.habit-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.habit-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 28px;
+  padding: 0 11px 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+.habit-chip:hover { background: var(--hover); color: var(--text); }
+.habit-chip i { width: 10px; height: 10px; border-radius: 50%; box-shadow: inset 0 0 0 1.4px var(--faint); transition: background 0.15s var(--ease); }
+.habit-chip.on { background: rgba(var(--tint), 0.05); color: var(--text); }
+.habit-chip.on i { background: var(--accent); box-shadow: none; }
+.habit-chip small { color: var(--faint); font-size: 11px; }
+
+/* News group: text tabs with an underline, not a boxed control. */
+.today-tabs { display: flex; gap: 14px; }
+.today-tabs button {
+  padding: 0 0 3px;
+  border-bottom: 1.5px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  transition: color 0.12s var(--ease);
+}
+.today-tabs button:hover { background: none; color: var(--muted); }
+.today-tabs button[aria-pressed="true"] { color: var(--text); border-bottom-color: var(--text); }
 
 /* Finder-style segmented control. */
 .segmented {
@@ -569,78 +647,17 @@ body.resizing {
   color: var(--text);
 }
 
-/* Rows shared by both views. */
-.capture-list, .note-touch-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.capture-time {
-  flex: 0 0 auto;
-  width: 40px;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-}
-.capture-text { white-space: pre-wrap; }
 .muted { color: var(--muted); margin: 0; }
-
-/* Compact: two columns of borderless widget tiles, like macOS widgets. */
-.today-panels {
-  display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 16px;
-}
-.today .panel {
-  padding: 16px 18px 12px;
-  background: var(--raised);
-  border-radius: var(--radius-xl);
-}
-.today .panel h2 {
-  display: flex;
-  align-items: center;
-  margin: 0 0 8px;
-  font-size: var(--fs-body);
-  color: var(--muted);
-}
-.today .panel li {
-  display: flex;
-  gap: 10px;
-  margin: 0 -8px;
-  padding: 5px 8px;
-  border-radius: var(--radius);
-  font-size: 14px;
-  line-height: 20px;
-}
-.today .panel li:hover { background: var(--hover); }
-
-/* List: System Settings-style grouped rows with inset separators. */
 .group-title { margin: 0 0 6px 12px; }
-.group {
-  margin-bottom: 22px;
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  overflow: hidden;
-}
-.group li {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  padding: 8px 12px;
-  line-height: 18px;
-}
-.group li + li { box-shadow: inset 12px 1px 0 var(--raised), inset 0 1px 0 var(--border); }
-.capture-list.group li:hover, .note-touch-list.group li:hover { background: var(--hover); }
-.group .group-empty { color: var(--faint); }
 
 /* ==========================================================================
    Capture field (Today + quick-capture window)
    ========================================================================== */
 .capture-input { margin-bottom: 22px; }
-.today-col .capture-input { margin: 0; }
-.today-col .capture-field { padding: 11px 12px 11px 16px; }
+.today .capture-input { margin: 0; }
+.today .capture-field { align-items: center; min-height: 48px; padding: 12px 14px 12px 16px; border-color: var(--border); border-radius: var(--radius-lg); }
+.today .capture-field textarea { font-size: 15px; }
+.today .capture-field:focus-within { border-color: var(--border-strong); }
 .capture-field {
   display: flex;
   align-items: flex-start;
@@ -837,7 +854,7 @@ body.resizing {
   letter-spacing: inherit;
   color: inherit;
 }
-.today-title:hover { background: none; color: var(--accent); }
+.today-title:hover { background: none; color: var(--muted); }
 .today-title:active { background: none; }
 
 /* Backlinks + similar thoughts strip under a note. */
@@ -1036,7 +1053,7 @@ body.resizing {
   .palette-backdrop { animation: fade-in 120ms var(--ease); }
   .palette-backdrop > .palette { animation: palette-in 160ms var(--ease); }
   /* A new capture is the list's new last row: it mounts with a blue flash. */
-  .capture-list li:last-child { animation: capture-saved 900ms ease-out; }
+  .today-day li.capture:first-child { animation: capture-saved 900ms ease-out; }
 }
 @keyframes fade-in {
   from { opacity: 0; }
@@ -1490,8 +1507,6 @@ body.resizing {
 .git-age { margin-left: 8px; color: var(--faint); font-size: var(--fs-meta); font-variant-numeric: tabular-nums; }
 
 /* Today cards */
-/* One minmax(0) track: an auto track grows to the longest unwrapped headline and overflows the window. */
-.today-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; min-width: 0; }
 .card-rows { list-style: none; margin: 0; padding: 0; }
 .card-meta { margin-left: 6px; font-weight: 400; }
 .card-link { padding: 0; background: none; color: inherit; font: inherit; }
@@ -1504,16 +1519,10 @@ body.resizing {
 .card-pct { width: 54px; text-align: right; }
 .card-pct.up { color: var(--ok); }
 .card-pct.down { color: var(--danger-text); }
-.card-temp { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 18px; }
 .card-input { flex: 1; min-width: 0; padding: 6px 10px; border: 0; border-radius: var(--radius-md); outline: none; background: var(--hover); color: var(--text); font: inherit; }
 .card-input:focus { box-shadow: inset 0 0 0 1px var(--border-strong); }
 .card-pick { cursor: pointer; }
 .card-rows li:has(.card-input):hover { background: none; }
-.card-dot { flex: none; align-self: center; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 50%; background: var(--pressed); }
-.card-dot:hover { box-shadow: inset 0 0 0 1.5px var(--accent); }
-.card-dot.on { background: var(--accent); }
-h2 .segmented { display: inline-flex; padding: 1px; }
-h2 .segmented button { padding: 1px 8px; font-size: 11.5px; font-weight: 500; }
 .card-rows li.card-pick:hover { background: var(--hover); }
 
 /* Undo toast: a strip between the tab row and the page (the native page view draws above the DOM) */

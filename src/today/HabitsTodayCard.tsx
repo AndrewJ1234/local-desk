@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import { on, emit } from "../lib/events";
 import { iso, type Marks } from "../habits/stats";
-import { Card, useRefresh, type CardVariant } from "./Card";
+import { Card, useRefresh } from "./Card";
 import { habitsToday } from "./cards";
 
-export function HabitsTodayCard({ variant }: { variant: CardVariant }) {
+/** Today's marked habits, shared by the glance strip and the habit pills. */
+export function useHabitsToday() {
   const [habits, setHabits] = useState<api.Habit[]>([]);
   const [marks, setMarks] = useState<Marks>(new Set());
   const [today, setToday] = useState(() => new Date());
@@ -36,24 +37,57 @@ export function HabitsTodayCard({ variant }: { variant: CardVariant }) {
     }
   };
 
+  return { rows, done, toggle };
+}
+type HabitsToday = ReturnType<typeof useHabitsToday>;
+
+/** Glance strip cell: "2 of 4" and one bar segment per habit. */
+export function HabitsGlance({ data: { rows, done } }: { data: HabitsToday }) {
   return (
-    <Card variant={variant} title="Habits today" meta={rows.length ? `${done} of ${rows.length}` : undefined}>
+    <Card className="glance-cell" title="Habits">
       {rows.length ? (
-        rows.map(({ h, done: isDone }) => (
-          <li key={h.id}>
+        <>
+          <li className="glance-big">
+            {done}
+            <span className="glance-of"> of {rows.length}</span>
+          </li>
+          <li className="glance-meter" aria-hidden>
+            {rows.map(({ h }, i) => (
+              <i key={h.id} className={i < done ? "on" : undefined} />
+            ))}
+          </li>
+        </>
+      ) : (
+        <li className="card-faint">No habits yet.</li>
+      )}
+    </Card>
+  );
+}
+
+/** One pill per habit; a click marks or unmarks it for today. */
+export function HabitChips({ data: { rows, toggle } }: { data: HabitsToday }) {
+  return (
+    <section className="today-sec">
+      <h2 className="today-label">Habits today</h2>
+      {rows.length ? (
+        <div className="habit-chips">
+          {rows.map(({ h, done: isDone }) => (
             <button
-              className={isDone ? "card-dot on" : "card-dot"}
+              key={h.id}
+              className={isDone ? "habit-chip on" : "habit-chip"}
               aria-label={`${h.name}, ${isDone ? "done" : "not done"} today`}
               aria-pressed={isDone}
               onClick={() => void toggle(h, isDone)}
-            />
-            <span className="card-grow card-ellipsis">{h.name}</span>
-            {h.rhythm === "weekly" && <span className="card-src">weekly</span>}
-          </li>
-        ))
+            >
+              <i />
+              {h.name}
+              {h.rhythm === "weekly" && <small>weekly</small>}
+            </button>
+          ))}
+        </div>
       ) : (
-        <li className="card-faint">No habits yet. Add them in Habits.</li>
+        <p className="card-faint">No habits yet. Add them in Habits.</p>
       )}
-    </Card>
+    </section>
   );
 }
