@@ -8,13 +8,15 @@ export function WeatherSheet(props: {
   unit: Unit;
   onUnit(u: Unit): void;
   /** The city list was saved: reload the forecasts. */
-  onSaved(): void;
+  onSaved(): Promise<unknown>;
   onClose(): void;
 }) {
   const { list, unit } = props;
   const [text, setText] = useState("");
   const [matches, setMatches] = useState<api.City[] | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Edits wait until the last save has reloaded, so each one builds on the saved list.
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && props.onClose();
@@ -23,12 +25,15 @@ export function WeatherSheet(props: {
   }, [props.onClose]);
 
   const save = async (cities: api.City[]) => {
+    setBusy(true);
     try {
       await api.weatherSetCities(cities);
       setMessage(null);
-      props.onSaved();
+      await props.onSaved();
     } catch (e) {
       setMessage(String(e));
+    } finally {
+      setBusy(false);
     }
   };
   const cities = list.map((c) => c.city);
@@ -78,11 +83,16 @@ export function WeatherSheet(props: {
               )}
               <span className="weather-acts">
                 {i > 0 && (
-                  <button className="card-link" title="Move up (the first city shows on Today)" onClick={() => void save(moveUp(cities, i))}>
+                  <button
+                    className="card-link"
+                    disabled={busy}
+                    title="Move up (the first city shows on Today)"
+                    aria-label={`Move ${city.label} up`}
+                    onClick={() => void save(moveUp(cities, i))}>
                     ↑
                   </button>
                 )}
-                <button className="card-link" title="Remove" aria-label={`Remove ${city.label}`} onClick={() => void save(cities.filter((_, j) => j !== i))}>
+                <button className="card-link" disabled={busy} title="Remove" aria-label={`Remove ${city.label}`} onClick={() => void save(cities.filter((_, j) => j !== i))}>
                   ×
                 </button>
               </span>
@@ -117,7 +127,7 @@ export function WeatherSheet(props: {
               }}
             />
             {matches?.map((c) => (
-              <button key={`${c.lat},${c.lon},${c.label}`} className="weather-match" onClick={() => void add(c)}>
+              <button key={`${c.lat},${c.lon},${c.label}`} className="weather-match" disabled={busy} onClick={() => void add(c)}>
                 {c.label}
               </button>
             ))}

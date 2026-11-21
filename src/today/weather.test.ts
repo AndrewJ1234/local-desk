@@ -25,7 +25,9 @@ describe("weather view helpers", () => {
 
   it("names days from the city's date, first as Today", () => {
     expect(dayName("2026-11-21", 0)).toBe("Today");
-    expect(dayName("2026-11-22", 1)).toBe(new Date(2026, 10, 22).toLocaleDateString(undefined, { weekday: "short" }));
+    // 2026-11-22 is a Sunday; the reference is built in UTC, so a local-vs-UTC slip in dayName shows.
+    const sunday = new Date(Date.UTC(2026, 10, 22, 12)).toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
+    expect(dayName("2026-11-22", 1)).toBe(sunday);
   });
 
   it("maps weather codes to glyphs", () => {

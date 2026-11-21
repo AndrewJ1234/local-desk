@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import * as api from "../lib/api";
 import { Card, useRefresh } from "./Card";
 import { deg, loadUnit, saveUnit, type Unit } from "./weather";
@@ -12,14 +12,19 @@ export function WeatherCard() {
   const [open, setOpen] = useState(false);
   const [unit, setUnit] = useState<Unit>(loadUnit);
 
-  const load = () =>
-    api.todayWeather().then(
+  // Only the newest load may write: an older, slower one must not bring back an old city list.
+  const seq = useRef(0);
+  const load = () => {
+    const n = ++seq.current;
+    return api.todayWeather().then(
       (x) => {
+        if (n !== seq.current) return;
         setList(x);
         setFailed(false);
       },
-      () => setFailed(true),
+      () => n === seq.current && setFailed(true),
     );
+  };
   useRefresh(() => void load(), 30 * 60_000);
 
   const changeUnit = (u: Unit) => {
@@ -34,8 +39,10 @@ export function WeatherCard() {
   if (list === undefined) body = <li className="card-faint">{failed ? "Can't reach the weather right now." : "Loading…"}</li>;
   else if (!first)
     body = (
-      <li className="card-pick" onClick={() => setOpen(true)}>
-        Add a city
+      <li>
+        <button className="card-link" onClick={() => setOpen(true)}>
+          Add a city
+        </button>
       </li>
     );
   else if (!w) body = <li className="card-faint">Can't reach the weather right now.</li>;
@@ -74,7 +81,7 @@ export function WeatherCard() {
           list={list ?? []}
           unit={unit}
           onUnit={changeUnit}
-          onSaved={() => void load()}
+          onSaved={load}
           onClose={() => setOpen(false)}
         />
       )}
