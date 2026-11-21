@@ -207,6 +207,7 @@ pub fn run() {
             git::git_status,
             git::git_log,
             git::git_ignored,
+            git::git_changes,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
