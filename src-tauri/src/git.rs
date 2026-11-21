@@ -402,7 +402,8 @@ pub fn parse_status(out: &str, top: &Path) -> Vec<Change> {
             continue;
         };
         let (x, y) = (&xy[..1], &xy[1..]);
-        if x == "R" || x == "C" {
+        let renamed = matches!(x, "R" | "C") || matches!(y, "R" | "C");
+        if renamed {
             fields.next(); // the old path of a rename or copy
         }
         let kind = match xy {
@@ -410,7 +411,7 @@ pub fn parse_status(out: &str, top: &Path) -> Vec<Change> {
             "DD" | "AA" => "!",
             _ if x == "U" || y == "U" => "!",
             _ if x == "D" || y == "D" => "D",
-            _ if x == "A" || x == "R" || x == "C" => "A",
+            _ if x == "A" || renamed => "A",
             _ => "M",
         };
         let path = top.join(rel.trim_end_matches('/'));
@@ -722,8 +723,7 @@ mod tests {
 
     #[test]
     fn parse_status_kinds_and_renames() {
-        let out =
-            " M src/a.ts\0A  b.ts\0R  new.ts\0old.ts\0?? tmp/\0 D gone.ts\0UU c.ts\0AM d.ts\0";
+        let out = " M src/a.ts\0A  b.ts\0R  new.ts\0old.ts\0?? tmp/\0 D gone.ts\0UU c.ts\0AM d.ts\0 R moved.ts\0was.ts\0";
         let got: Vec<_> = parse_status(out, Path::new("/r"))
             .into_iter()
             .map(|c| (c.path, c.kind))
@@ -736,6 +736,7 @@ mod tests {
             ("/r/gone.ts", "D"),
             ("/r/c.ts", "!"),
             ("/r/d.ts", "A"),
+            ("/r/moved.ts", "A"),
         ];
         assert_eq!(got, want.map(|(p, k)| (p.to_string(), k)).to_vec());
     }
@@ -766,5 +767,29 @@ mod tests {
         assert_eq!(got, [(s("sub/a.txt"), "M"), (s("sub/new.txt"), "U")]);
         let none = tempfile::tempdir().unwrap();
         assert!(changes_in(none.path()).unwrap().is_empty());
+    }
+
+    /// `status` may refresh the index; GIT_OPTIONAL_LOCKS=0 in `run` must stop that write.
+    #[test]
+    fn changes_in_does_not_write_the_index() {
+        if !have_git() {
+            return;
+        }
+        let t = repo_with(0);
+        let p = t.path();
+        std::fs::write(p.join("a.txt"), "same").unwrap();
+        g(p, &["add", "."]);
+        g(p, &["commit", "-m", "c"]);
+        std::thread::sleep(Duration::from_millis(1100));
+        std::fs::write(p.join("a.txt"), "same").unwrap(); // stat-dirty, content unchanged
+        let index = p.join(".git/index");
+        let before = std::fs::read(&index).unwrap();
+        assert!(changes_in(p).unwrap().is_empty());
+        assert_eq!(
+            std::fs::read(&index).unwrap(),
+            before,
+            "git status wrote the index"
+        );
+        assert!(!p.join(".git/index.lock").exists());
     }
 }
