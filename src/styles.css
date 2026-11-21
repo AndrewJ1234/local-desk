@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Tokens: macOS dark appearance. System greys, system blue, SF Pro / SF Mono.
+   Tokens: dark, Raycast-style surface steps (raycast-DESIGN.md). System greys, system blue, SF Pro / SF Mono.
    theme/pink.css redefines them for the Pink theme. TerminalPane.tsx keeps
    literal copies (xterm needs hex values).
    ========================================================================== */
@@ -7,25 +7,25 @@
   color-scheme: dark;
 
   /* Surfaces, darkest to lightest */
-  --bg: #1e1e20;       /* panes: terminal, editor, empty workspaces */
-  --sidebar: #232325;  /* icon bar, sidebar, Today page */
-  --chrome: #2a2a2c;   /* title bar with workspace tabs, status bar */
-  --raised: #2c2c2e;   /* cards, buttons, inputs on the sidebar */
-  --popover: #2c2c2e;  /* palettes, tooltips */
+  --bg: #0d0d0d;       /* panes: terminal, editor, empty workspaces */
+  --sidebar: #101111;  /* icon bar, sidebar, Today page */
+  --chrome: #141516;   /* title bar with workspace tabs, status bar */
+  --raised: #1b1c1d;   /* cards, buttons, inputs on the sidebar */
+  --popover: #1b1c1d;  /* palettes, tooltips */
   --tint: 255, 255, 255; /* overlays: hover, press, scrollbars (rgb triple) */
-  --glass: 44, 44, 46;   /* translucent panels: palette, menus (rgb triple) */
+  --glass: 27, 28, 29;   /* translucent panels: palette, menus (rgb triple) */
   --hover: rgba(var(--tint), 0.06);
   --pressed: rgba(var(--tint), 0.1);
 
   /* Separators */
   --border: rgba(var(--tint), 0.08);
-  --border-strong: rgba(var(--tint), 0.14);
-  --titlebar-line: rgba(0, 0, 0, 0.5);
+  --border-strong: rgba(var(--tint), 0.16);
+  --titlebar-line: #000000;
 
   /* Text */
   --text: #f5f5f7;     /* primary label */
-  --muted: #a1a1a6;    /* secondary label, 6.9:1 on --sidebar */
-  --faint: #7c7c82;    /* tertiary: hints and section labels, 4.1:1 on --sidebar */
+  --muted: #a1a1a6;    /* secondary label, 7.4:1 on --sidebar */
+  --faint: #7c7c82;    /* tertiary: hints and section labels, 4.6:1 on --sidebar */
 
   /* System blue */
   --accent: #0a84ff;
