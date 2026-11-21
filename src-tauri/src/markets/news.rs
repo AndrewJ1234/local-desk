@@ -2,9 +2,9 @@
 //! network code. A request is a plain GET with no cookies and no account: either a fixed feed address,
 //! or the Yahoo per-ticker feed whose only variable is a checked ticker symbol (`check_ticker`).
 use chrono::DateTime;
+use quick_xml::events::{BytesStart, Event};
 use quick_xml::Reader;
 use quick_xml::XmlVersion;
-use quick_xml::events::{BytesStart, Event};
 use serde::Serialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -43,7 +43,42 @@ pub const FEEDS: &[(&str, &str, &str)] = &[
         "https://feeds.arstechnica.com/arstechnica/index",
     ),
     ("tech", "Hacker News", "https://news.ycombinator.com/rss"),
+    (
+        "finance",
+        "CNBC",
+        "https://www.cnbc.com/id/10000664/device/rss/rss.html",
+    ),
+    (
+        "finance",
+        "NerdWallet",
+        "https://www.nerdwallet.com/blog/feed/",
+    ),
+    (
+        "world",
+        "BBC",
+        "https://feeds.bbci.co.uk/news/world/rss.xml",
+    ),
+    ("world", "NPR", "https://feeds.npr.org/1004/rss.xml"),
+    (
+        "science",
+        "ScienceDaily",
+        "https://www.sciencedaily.com/rss/top.xml",
+    ),
+    (
+        "science",
+        "Ars Technica",
+        "https://feeds.arstechnica.com/arstechnica/science",
+    ),
+    (
+        "ai",
+        "The Verge",
+        "https://www.theverge.com/rss/ai-artificial-intelligence/index.xml",
+    ),
+    ("ai", "Ars Technica", "https://arstechnica.com/ai/feed/"),
 ];
+
+/// News groups the UI may ask for (the Today tabs).
+pub const GROUPS: &[&str] = &["markets", "tech", "finance", "world", "science", "ai"];
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct Headline {
@@ -188,7 +223,7 @@ pub fn merge(lists: Vec<Vec<Headline>>, n: usize) -> Vec<Headline> {
 fn feeds_for(
     group: &str,
 ) -> Result<Vec<&'static (&'static str, &'static str, &'static str)>, String> {
-    if !matches!(group, "markets" | "tech") {
+    if !GROUPS.contains(&group) {
         return Err("unknown news group".into());
     }
     Ok(FEEDS.iter().filter(|f| f.0 == group).collect())
@@ -425,7 +460,21 @@ mod tests {
     fn groups() {
         assert_eq!(feeds_for("markets").unwrap().len(), 2);
         assert_eq!(feeds_for("tech").unwrap().len(), 3);
+        for g in ["finance", "world", "science", "ai"] {
+            assert_eq!(feeds_for(g).unwrap().len(), 2, "{g}");
+        }
         assert!(feeds_for("sports").is_err());
+        // Every feed belongs to a known group, so none is unreachable.
+        assert!(FEEDS.iter().all(|f| GROUPS.contains(&f.0)));
+    }
+
+    #[test]
+    fn rss_date_with_us_zone_name() {
+        // ScienceDaily writes "EST" instead of an offset.
+        let xml = r#"<rss><channel><item><title>Voyager</title><link>http://example.com/v</link>
+            <pubDate>Fri, 20 Nov 2026 21:24:22 EST</pubDate></item></channel></rss>"#;
+        let h = parse_feed(xml, "ScienceDaily");
+        assert_eq!(h[0].published, Some(1795227862));
     }
 
     // Trimmed real Yahoo feed (AAPL). Links are plain http: the privacy test scans this file.

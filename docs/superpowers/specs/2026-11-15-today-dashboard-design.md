@@ -53,6 +53,7 @@ Done when the owner opens Today and, without clicking anything, sees the weather
 - Fixed feeds (RSS or Atom), in code:
   - **Markets:** CNBC Markets, MarketWatch Top Stories.
   - **Tech:** The Verge, Ars Technica, Hacker News front page.
+  - Added 2026-11-20 (owner request): **Finance:** CNBC Finance, NerdWallet. **World:** BBC World, NPR World. **Science:** ScienceDaily, Ars Technica Science. **AI:** The Verge AI, Ars Technica AI. Tab order: Markets, Finance, Tech, AI, Science, World.
   - The builder confirms each feed address works today and uses the final address (no redirects followed).
 - Rust reads each feed (size limit, 10 s timeout), takes title, link and time, keeps only `http(s)` links, merges the feeds of one group, sorts newest first, and returns the first five with the source name and age ("CNBC · 1h").
 - Parse with **`quick-xml`** (new dependency: widely used, small, no network code). RSS `<item>` and Atom `<entry>` are both handled.

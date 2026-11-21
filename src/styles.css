@@ -525,6 +525,7 @@ body.resizing {
 /* Section label: small grey title, meta pushed right. */
 .today-label {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin: 0 0 8px;
@@ -612,7 +613,7 @@ body.resizing {
 .habit-chip small { color: var(--faint); font-size: 11px; }
 
 /* News group: text tabs with an underline, not a boxed control. */
-.today-tabs { display: flex; gap: 14px; }
+.today-tabs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .today-tabs button {
   padding: 0 0 3px;
   border-bottom: 1.5px solid transparent;
