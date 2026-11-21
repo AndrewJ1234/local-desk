@@ -334,10 +334,10 @@ body.resizing {
   visibility: hidden;
   pointer-events: none;
 }
-/* The project color dot exists only on terminals inside a project dock. */
-.tab-project-dot { display: none; }
-.project-dock .tab-project-dot { display: block; }
-/* dockview wraps each tab in a block div: make it a row so the dot sits left of the name. */
+/* The color tint exists only on terminals inside a project dock. */
+.tab-tint { display: none; }
+.project-dock .tab-tint { display: block; }
+/* dockview wraps each tab in a block div: make it a row so the rename field sits in line. */
 .project-dock .dv-tab .dv-react-part { display: flex; align-items: center; }
 
 /* ==========================================================================
@@ -389,12 +389,8 @@ body.resizing {
   border-radius: var(--radius-xs);
 }
 .workspace .dv-tab.dv-inactive-tab .dv-default-tab-action:hover { background: var(--hover); }
-/* dockview shows it only over the name; the project dot is part of the tab too. */
+/* dockview shows it only over the name; the padding is part of the tab too. */
 .workspace .dv-tab.dv-inactive-tab:hover .dv-default-tab-action { visibility: visible; }
-/* A terminal tab: the × takes the project dot's place (like Safari's site icon), so a short
-   name stays readable. Its box is the whole tab, not the name part. */
-.project-dock .dv-tab.dv-inactive-tab:has(.tab-project-dot) .dv-default-tab { position: static; }
-.project-dock .dv-tab.dv-inactive-tab:has(.tab-project-dot) .dv-default-tab-action { right: auto; left: 12px; padding: 2px; }
 
 /* ==========================================================================
    Sidebar panels: header, tree, notes list
@@ -1651,15 +1647,20 @@ body.resizing {
 .note-head button:active { transform: scale(0.95); }
 .note-beside .editor-pane { flex: 1; }
 
-/* Terminal tabs: a dot in the project's color, and the in-place rename field. */
-.tab-project-dot {
-  width: 8px;
-  height: 8px;
-  margin: 0 2px 0 10px;
-  border-radius: 50%;
-  flex: none;
-  align-self: center;
-  background: var(--project-color, transparent);
+/* Terminal tabs: a tint in the tab's color (its own, else the project's) behind the name;
+   the open tab is stronger, with a 2px line at the bottom. isolation keeps the tint
+   above the tab's own background and below its name. */
+.project-dock .dv-tab:has(.tab-tint) { isolation: isolate; }
+.tab-tint {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: color-mix(in srgb, var(--tab-color, var(--project-color, transparent)) 10%, transparent);
+}
+.dv-active-tab .tab-tint {
+  background: color-mix(in srgb, var(--tab-color, var(--project-color, transparent)) 22%, transparent);
+  box-shadow: inset 0 -2px 0 var(--tab-color, var(--project-color, transparent));
 }
 .tab-rename {
   min-width: 0;
