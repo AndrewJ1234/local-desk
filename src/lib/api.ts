@@ -35,6 +35,18 @@ export const listDir = (path: string) => invoke<Entry[]>("list_dir", { path });
 export const listNotes = () => invoke<NoteMeta[]>("list_notes");
 /** File names in notes and in each of `projects` (the open Code project folders). */
 export const listFiles = (projects: string[]) => invoke<FileHit[]>("list_files", { projects });
+export interface CodeHit {
+  path: string;
+  rel: string;
+  base: string;
+  /** 1-based. */
+  line: number;
+  /** The line without leading spaces, cut at 200 characters. */
+  text: string;
+}
+/** Plain-text, case-insensitive search of the files of `projects`; at most 300 lines. */
+export const searchCode = (projects: string[], query: string) =>
+  invoke<CodeHit[]>("search_code", { projects, query });
 export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
