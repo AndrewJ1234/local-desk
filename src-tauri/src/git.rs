@@ -21,6 +21,7 @@ const SUBCOMMANDS: &[&str] = &[
     "worktree list",
     "check-ignore",
     "ls-files",
+    "status",
 ];
 
 /// Never `/usr/bin/git`: without the Command Line Tools it opens an install dialog.
@@ -385,6 +386,63 @@ pub fn ignored_in(dir: &Path) -> Result<Vec<String>, String> {
     Ok(names)
 }
 
+#[derive(Debug, Serialize, PartialEq)]
+pub struct Change {
+    pub path: String,
+    /// "M" modified, "A" added or renamed to, "U" untracked, "D" deleted, "!" conflict.
+    pub kind: &'static str,
+}
+
+/// Parses `git status --porcelain=v1 -z` output; paths become absolute under `top`.
+pub fn parse_status(out: &str, top: &Path) -> Vec<Change> {
+    let mut changes = Vec::new();
+    let mut fields = out.split('\0');
+    while let Some(f) = fields.next() {
+        let (Some(xy), Some(rel)) = (f.get(..2), f.get(3..)) else {
+            continue;
+        };
+        let (x, y) = (&xy[..1], &xy[1..]);
+        if x == "R" || x == "C" {
+            fields.next(); // the old path of a rename or copy
+        }
+        let kind = match xy {
+            "??" => "U",
+            "DD" | "AA" => "!",
+            _ if x == "U" || y == "U" => "!",
+            _ if x == "D" || y == "D" => "D",
+            _ if x == "A" || x == "R" || x == "C" => "A",
+            _ => "M",
+        };
+        let path = top.join(rel.trim_end_matches('/'));
+        changes.push(Change {
+            path: path.to_string_lossy().into_owned(),
+            kind,
+        });
+    }
+    changes
+}
+
+/// Changed files under `dir` (untracked folders as one entry). Not a repo → empty.
+pub fn changes_in(dir: &Path) -> Result<Vec<Change>, String> {
+    let top = match run(dir, "rev-parse", &["--show-toplevel"]) {
+        Ok(t) => PathBuf::from(t.trim()),
+        Err(e) if e == NOT_INSTALLED => return Err(e),
+        Err(_) => return Ok(vec![]),
+    };
+    let out = run(
+        dir,
+        "status",
+        &[
+            "--porcelain=v1",
+            "-z",
+            "--untracked-files=normal",
+            "--",
+            ".",
+        ],
+    )?;
+    Ok(parse_status(&out, &top))
+}
+
 fn project_dir(state: &State<'_, AppState>) -> Result<Option<PathBuf>, String> {
     let s = state
         .settings
@@ -405,6 +463,14 @@ pub fn git_status(state: State<'_, AppState>) -> Result<Option<GitStatus>, Strin
 pub fn git_log(state: State<'_, AppState>, limit: u32) -> Result<Vec<Commit>, String> {
     match project_dir(&state)? {
         Some(p) => log_in(&p, limit),
+        None => Ok(vec![]),
+    }
+}
+
+#[tauri::command(async)]
+pub fn git_changes(state: State<'_, AppState>) -> Result<Vec<Change>, String> {
+    match project_dir(&state)? {
+        Some(p) => changes_in(&p),
         None => Ok(vec![]),
     }
 }
@@ -436,6 +502,7 @@ mod tests {
         assert_eq!(status_in(t.path()).unwrap_err(), NOT_INSTALLED);
         assert_eq!(log_in(t.path(), 5).unwrap_err(), NOT_INSTALLED);
         assert_eq!(ignored_in(t.path()).unwrap_err(), NOT_INSTALLED);
+        assert_eq!(changes_in(t.path()).unwrap_err(), NOT_INSTALLED);
     }
 
     #[test]
@@ -651,5 +718,53 @@ mod tests {
         std::fs::create_dir(p.join("r\u{e9}sum\u{e9}")).unwrap();
         std::fs::write(p.join("r\u{e9}sum\u{e9}/x"), "").unwrap();
         assert_eq!(ignored_in(p).unwrap(), ["r\u{e9}sum\u{e9}"]);
+    }
+
+    #[test]
+    fn parse_status_kinds_and_renames() {
+        let out =
+            " M src/a.ts\0A  b.ts\0R  new.ts\0old.ts\0?? tmp/\0 D gone.ts\0UU c.ts\0AM d.ts\0";
+        let got: Vec<_> = parse_status(out, Path::new("/r"))
+            .into_iter()
+            .map(|c| (c.path, c.kind))
+            .collect();
+        let want = [
+            ("/r/src/a.ts", "M"),
+            ("/r/b.ts", "A"),
+            ("/r/new.ts", "A"),
+            ("/r/tmp", "U"),
+            ("/r/gone.ts", "D"),
+            ("/r/c.ts", "!"),
+            ("/r/d.ts", "A"),
+        ];
+        assert_eq!(got, want.map(|(p, k)| (p.to_string(), k)).to_vec());
+    }
+
+    #[test]
+    fn changes_in_a_real_repo() {
+        if !have_git() {
+            return;
+        }
+        let t = repo_with(0);
+        let p = t.path().canonicalize().unwrap();
+        std::fs::create_dir(p.join("sub")).unwrap();
+        std::fs::write(p.join("sub/a.txt"), "1").unwrap();
+        std::fs::write(p.join("top.txt"), "1").unwrap();
+        g(&p, &["add", "."]);
+        g(&p, &["commit", "-m", "c"]);
+        std::fs::write(p.join("sub/a.txt"), "2").unwrap();
+        std::fs::write(p.join("sub/new.txt"), "").unwrap();
+        std::fs::write(p.join("top.txt"), "2").unwrap();
+        // From the subfolder: only its own changes, with absolute paths.
+        let mut got: Vec<_> = changes_in(&p.join("sub"))
+            .unwrap()
+            .into_iter()
+            .map(|c| (c.path, c.kind))
+            .collect();
+        got.sort();
+        let s = |x: &str| p.join(x).to_string_lossy().into_owned();
+        assert_eq!(got, [(s("sub/a.txt"), "M"), (s("sub/new.txt"), "U")]);
+        let none = tempfile::tempdir().unwrap();
+        assert!(changes_in(none.path()).unwrap().is_empty());
     }
 }

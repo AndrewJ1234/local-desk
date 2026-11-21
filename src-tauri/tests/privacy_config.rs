@@ -540,7 +540,8 @@ fn git_runs_only_read_only_commands() {
             "for-each-ref",
             "worktree list",
             "check-ignore",
-            "ls-files"
+            "ls-files",
+            "status"
         ]
     );
     // (c) no write or network subcommand appears as a string literal outside tests.
