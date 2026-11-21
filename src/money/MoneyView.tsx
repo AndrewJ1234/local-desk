@@ -1,5 +1,5 @@
 // Finance workspace (step 5, part 1): say or type purchases, see the month. Calm, like Habits.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as api from "../lib/api";
 import type { MoneyData } from "../lib/api";
 import { iso } from "../habits/stats";
@@ -13,7 +13,7 @@ const dayLabel = (day: string) => {
   return new Date(y, m - 1, d).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
 };
 
-export function MoneyView() {
+export function MoneyView(props: { tabs: ReactNode }) {
   const [month, setMonth] = useState(() => monthStart(new Date()));
   const [data, setData] = useState<MoneyData>({ entries: [], accounts: [], budget_cents: null });
   const [text, setText] = useState("");
@@ -75,7 +75,7 @@ export function MoneyView() {
   return (
     <>
       <header className="habits-header">
-        <h1>Spending</h1>
+        {props.tabs}
         <div className="money-month">
           <button aria-label="Previous month" onClick={() => shift(-1)}>
             ‹
@@ -90,7 +90,18 @@ export function MoneyView() {
 
       <div className="money-total">
         <span className={over ? "money-big needs" : "money-big"}>{formatCents(s.total)}</span>
-        <span className="money-of">{budget !== null ? `of ${formatCents(budget)} budget` : "spent"}</span>
+        <span className="money-of">
+          {budget !== null ? (
+            `of ${formatCents(budget)} budget`
+          ) : (
+            <>
+              spent ·{" "}
+              <button className="habits-link" onClick={() => setSheet(true)}>
+                Set a budget
+              </button>
+            </>
+          )}
+        </span>
       </div>
       {budget !== null && (
         <span className="habits-meter money-meter">
@@ -103,7 +114,7 @@ export function MoneyView() {
 
       <div className="habits-label">
         Log a purchase
-        <button className="habits-add" onClick={() => setSheet(true)}>
+        <button className="habits-link" onClick={() => setSheet(true)}>
           Accounts and budget
         </button>
       </div>

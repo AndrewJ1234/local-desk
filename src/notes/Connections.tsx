@@ -49,7 +49,7 @@ export function Connections(props: { path: string; onOpen(hit: api.Hit): void; o
         <ul className="connections-list">
           {rows.map((r) => (
             <li key={`${r.group}:${r.hit.path}:${r.hit.line}`} onClick={() => props.onOpen(r.hit)}>
-              <span className="connections-date">{day(r.hit.date_ms)}</span>
+              <span className="connections-date">{r.dated && day(r.hit.date_ms)}</span>
               <span className="connections-text">{r.hit.title}</span>
               {r.reason && <span className="connections-reason">{r.reason}</span>}
             </li>

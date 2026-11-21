@@ -1,5 +1,5 @@
 // Investing (step 5, part 2): say trades, see total value, gain, and each stock (approved prototype).
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import type { InvestData } from "../lib/api";
 import { iso } from "../habits/stats";
@@ -24,7 +24,7 @@ const when = (at: string) => {
 };
 const clock = (fetchedAt: string) => when(fetchedAt.slice(0, 16)).split(", ").pop();
 
-export function InvestView(props: { active: boolean }) {
+export function InvestView(props: { active: boolean; tabs: ReactNode }) {
   const [data, setData] = useState<InvestData>({ trades: [], prices: [] });
   const [accounts, setAccounts] = useState<string[]>([]);
   const [text, setText] = useState("");
@@ -122,7 +122,7 @@ export function InvestView(props: { active: boolean }) {
   return (
     <>
       <header className="habits-header">
-        <h1>Investing</h1>
+        {props.tabs}
       </header>
       {error && <p className="habits-error">{error}</p>}
 

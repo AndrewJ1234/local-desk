@@ -28,3 +28,13 @@ describe("connectionRows", () => {
     expect(row.reason).toBe("shares: a, b");
   });
 });
+
+describe("connectionRows dates", () => {
+  it("drops the date of a daily note, whose title is already the date", () => {
+    const rows = connectionRows({
+      links_in: [{ ...hit("/n/daily/2026-11-07.md", 0), kind: "note" }],
+      similar: [{ ...hit("/n/daily/2026-11-08.md", 3), shared: ["work"] }, { ...hit("/n/goals.md", 0), kind: "note", shared: ["work"] }],
+    });
+    expect(rows.map((r) => r.dated)).toEqual([false, true, true]);
+  });
+});
