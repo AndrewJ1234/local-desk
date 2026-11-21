@@ -221,6 +221,11 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  // After the dock's --project-color is set, so terminals read the new value.
+  useEffect(() => {
+    emit("project-color-changed");
+  }, [color]);
+
   // A hidden dock keeps its size (see .project-dock.hidden); re-fit when it shows again.
   useEffect(() => {
     if (hidden) return;

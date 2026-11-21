@@ -8,6 +8,7 @@ import { idGate } from "../lib/idGate";
 import { terminalTitle, type PaneParams } from "../shell/panes";
 import { on } from "../lib/events";
 import { loadTheme } from "../theme/theme";
+import { tabColor, withTabColor } from "../code/tabColor";
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
@@ -66,6 +67,10 @@ const xtermTheme = () => (loadTheme() === "pink" ? PINK : DARK);
 export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
   const host = useRef<HTMLDivElement | null>(null);
   const params = props.params;
+  // The tab color can change after spawn (tab menu); paint() reads it from here.
+  const own = useRef(params.color);
+  own.current = params.color;
+  const paintRef = useRef(() => {});
 
   useEffect(() => {
     const el = host.current;
@@ -89,7 +94,15 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     const offs: Array<() => void> = [];
 
     const track = (off: () => void) => (cancelled ? off() : offs.push(off));
-    track(on("theme-changed", () => (term.options.theme = xtermTheme())));
+    // Cursor and selection in the tab's color: its own, else the project's (CSS var on the dock).
+    const paint = () => {
+      const project = getComputedStyle(el).getPropertyValue("--project-color").trim();
+      term.options.theme = withTabColor(xtermTheme(), tabColor(own.current, project));
+    };
+    paintRef.current = paint;
+    paint();
+    track(on("theme-changed", paint));
+    track(on("project-color-changed", paint));
     // Listen before spawning: the shell can print before termSpawn returns its id.
     const output = idGate<string>();
     const exit = idGate<null>();
@@ -135,6 +148,8 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     // Spawn once per panel; cwd is persisted back into params on spawn.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => paintRef.current(), [params.color]);
 
   return <div className="terminal-host" ref={host} />;
 }

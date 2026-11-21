@@ -2,6 +2,7 @@
 // a compile error, not a listener that silently never fires. Events from Rust are in api.ts.
 export type AppEvent =
   | "project-changed" // the open project folder changed
+  | "project-color-changed" // a project's color changed (its dock's --project-color is set)
   | "settings-changed" // settings were saved
   | "theme-changed" // the app theme changed (theme/theme.ts)
   | "habits-changed" // habits or screen-time data changed outside the Habits view
