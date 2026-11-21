@@ -311,14 +311,30 @@ export interface City {
   lat: number;
   lon: number;
 }
-export interface Weather {
-  city: string;
-  temp_f: number;
+/** One forecast day; temperatures in °C (the view converts). */
+export interface Day {
+  /** `YYYY-MM-DD` in the city's own time. */
+  date: string;
+  high_c: number;
+  low_c: number;
+  code: number;
   condition: string;
-  high_f: number;
-  low_f: number;
+  /** Highest hourly rain chance that day, in percent. */
+  rain_pct: number | null;
+}
+export interface Weather {
+  temp_c: number;
+  code: number;
+  condition: string;
   rain: string | null;
+  /** Today first, then the next days (up to 7). */
+  days: Day[];
   fetched_at: string;
+}
+export interface CityWeather {
+  city: City;
+  /** null when the forecast could not be fetched and nothing is cached. */
+  now: Weather | null;
 }
 export interface Headline {
   title: string;
@@ -327,9 +343,11 @@ export interface Headline {
   /** Unix seconds. */
   published: number | null;
 }
-export const todayWeather = () => invoke<Weather | null>("today_weather");
+/** Every saved city, first = the glance city. */
+export const todayWeather = () => invoke<CityWeather[]>("today_weather");
 export const weatherFindCity = (name: string) => invoke<City[]>("weather_find_city", { name });
-export const weatherSetCity = (city: City) => invoke<void>("weather_set_city", { city });
+/** Replaces the city list (at most 8; order kept). */
+export const weatherSetCities = (cities: City[]) => invoke<void>("weather_set_cities", { cities });
 /** Today news tabs; must match `GROUPS` in src-tauri/src/markets/news.rs. */
 export type NewsGroup = "markets" | "tech" | "finance" | "world" | "science" | "ai";
 export const todayNews = (group: NewsGroup) => invoke<Headline[]>("today_news", { group });
