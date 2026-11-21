@@ -3,6 +3,7 @@
 export type AppEvent =
   | "project-changed" // the open project folder changed
   | "settings-changed" // settings were saved
+  | "theme-changed" // the app theme changed (theme/theme.ts)
   | "habits-changed" // habits or screen-time data changed outside the Habits view
   | "habit-new" // open the new-habit sheet
   | "money-log" // open Finance → Spending with the field focused
