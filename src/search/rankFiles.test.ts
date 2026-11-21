@@ -6,6 +6,7 @@ const hit = (rel: string, root: FileHit["root"] = "project"): FileHit => ({
   path: `/r/${rel}`,
   rel,
   root,
+  base: "/r",
 });
 
 describe("rankFiles", () => {

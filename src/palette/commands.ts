@@ -142,6 +142,7 @@ export const COMMANDS: Command[] = [
   },
   { id: "go-to-file", label: "Go to file…", run: () => shell.openFilePalette() },
   { id: "search-notes", label: "Search notes…", run: () => shell.searchNotes() },
+  { id: "search-code", label: "Search code…", run: () => shell.searchCode() },
   { id: "open-thought-map", label: "Open thought map", run: () => openPane(paneWorkspace(), { kind: "graph" }) },
   { id: "toggle-sidebar", label: "Toggle sidebar", run: () => shell.toggleSidebar() },
   {

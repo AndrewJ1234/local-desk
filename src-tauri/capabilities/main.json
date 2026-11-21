@@ -24,6 +24,7 @@
     "allow-attachment-data",
     "allow-open-attachment",
     "allow-list-files",
+    "allow-search-code",
     "allow-search-thoughts",
     "allow-note-connections",
     "allow-thought-graph",

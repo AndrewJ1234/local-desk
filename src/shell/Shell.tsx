@@ -352,7 +352,10 @@ export function Shell() {
     commitProjects(rest);
     codeApis.current.delete(path);
     unregisterExtraApi("code", path);
-    if (activeProjectRef.current !== path) return;
+    if (activeProjectRef.current !== path) {
+      emit("project-changed"); // file search drops its files
+      return;
+    }
     // Point "code" at a remaining dock now; then try projects in order until set_project_dir accepts one.
     commitActive(rest[0].path);
     for (const p of rest) if (await activate(p.path, false)) return;
@@ -386,6 +389,14 @@ export function Shell() {
     setPanels((prev) => ({ ...prev, notes: "search" }));
     setSidebarOpen("notes", () => true);
     setSearchMode("text");
+  };
+
+  // ⌘⇧F in Code (or ⌘K "Search code…"): Code workspace, sidebar open on Search, in Code mode.
+  const searchCode = () => {
+    switchTo("code");
+    setPanels((prev) => ({ ...prev, code: "search" }));
+    setSidebarOpen("code", () => true);
+    setSearchMode("code");
   };
 
   // Drag the sidebar's right edge to resize; dragging it nearly shut closes it (⌘B reopens).
@@ -450,6 +461,7 @@ export function Shell() {
       toggleSidebar,
       openFilePalette: () => setFileOpen(true),
       searchNotes,
+      searchCode,
       split: (direction) => {
         const ws = activeRef.current;
         const target = ws === "code" || ws === "notes" ? ws : "notes";
@@ -502,7 +514,7 @@ export function Shell() {
       if (id.startsWith("ws-") && n >= 1 && n <= WORKSPACES.length) switchTo(WORKSPACES[n - 1].id);
       else if (id === "sidebar") toggleSidebar();
       else if (id === "palette") setPaletteOpen(true);
-      else if (id === "search-notes") searchNotes();
+      else if (id === "search-notes") (activeRef.current === "code" ? searchCode : searchNotes)();
       else if (id === "go-to-file") setFileOpen(true);
     }).then((u) => (disposed ? u() : (off = u)));
     return () => {

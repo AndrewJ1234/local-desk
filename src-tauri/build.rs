@@ -15,6 +15,7 @@ const COMMANDS: &[&str] = &[
     "attachment_data",
     "open_attachment",
     "list_files",
+    "search_code",
     "search_thoughts",
     "note_connections",
     "thought_graph",

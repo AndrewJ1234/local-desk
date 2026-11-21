@@ -1,7 +1,7 @@
 // Events between UI modules (observer pattern). The names live only here, so a misspelt name is
 // a compile error, not a listener that silently never fires. Events from Rust are in api.ts.
 export type AppEvent =
-  | "project-changed" // the open project folder changed
+  | "project-changed" // the active project changed, or a project was closed
   | "project-color-changed" // a project's color changed (its dock's --project-color is set)
   | "settings-changed" // settings were saved
   | "theme-changed" // the app theme changed (theme/theme.ts)

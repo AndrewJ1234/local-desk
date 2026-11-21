@@ -8,6 +8,7 @@ export interface ShellActions {
   toggleSidebar(): void;
   openFilePalette(): void;
   searchNotes(): void;
+  searchCode(): void;
   split(direction: "right" | "below"): void;
   switchProject(path: string): Promise<void>;
   openProject(): Promise<string | null>;
@@ -22,6 +23,7 @@ export const shell: ShellActions = {
   toggleSidebar: () => {},
   openFilePalette: () => {},
   searchNotes: () => {},
+  searchCode: () => {},
   split: () => {},
   switchProject: async () => {},
   openProject: async () => null,

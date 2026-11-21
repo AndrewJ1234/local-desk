@@ -81,7 +81,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     view.append(&item("sidebar", "Toggle Sidebar", true, "CmdOrCtrl+B")?)?;
     view.append(&item(
         "search-notes",
-        "Search Notes",
+        "Search Text",
         true,
         "CmdOrCtrl+Shift+F",
     )?)?;
