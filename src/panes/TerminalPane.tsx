@@ -13,10 +13,10 @@ type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
 /** macOS dark palette; mirrors the :root tokens in styles.css (xterm needs literal colours). */
 const DARK = {
-  background: "#1e1e20",
+  background: "#0d0d0d",
   foreground: "#dcdce0",
   cursor: "#f5f5f7",
-  cursorAccent: "#1e1e20",
+  cursorAccent: "#0d0d0d",
   selectionBackground: "#0a84ff61",
   black: "#48484a",
   red: "#ff6961",
