@@ -411,4 +411,12 @@ export interface Commit {
 export const gitStatus = () => invoke<GitStatus | null>("git_status");
 export const gitLog = (limit: number) => invoke<Commit[]>("git_log", { limit });
 export const gitIgnored = (dir: string) => invoke<string[]>("git_ignored", { dir });
+export interface GitChange {
+  /** Absolute path of a changed file (or of an untracked folder). */
+  path: string;
+  /** M modified, A added or renamed to, U untracked, D deleted, ! conflict. */
+  kind: "M" | "A" | "U" | "D" | "!";
+}
+/** Changed files in the active project; empty when it is not a git repository. */
+export const gitChanges = () => invoke<GitChange[]>("git_changes");
 export const notesWithText = (text: string) => invoke<string[]>("notes_with_text", { text });
