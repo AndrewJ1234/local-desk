@@ -379,6 +379,22 @@ body.resizing {
   outline: 2px solid var(--accent) !important;
   outline-offset: -2px;
 }
+/* A tab fits its name: an inactive tab keeps no empty room for its hidden ×.
+   On hover the × floats over the tab's right end. */
+.workspace .dv-tab.dv-inactive-tab .dv-default-tab-content { margin-right: 0; }
+.workspace .dv-tab.dv-inactive-tab .dv-default-tab-action {
+  position: absolute;
+  right: 4px;
+  background: var(--sidebar);
+  border-radius: var(--radius-xs);
+}
+.workspace .dv-tab.dv-inactive-tab .dv-default-tab-action:hover { background: var(--hover); }
+/* dockview shows it only over the name; the project dot is part of the tab too. */
+.workspace .dv-tab.dv-inactive-tab:hover .dv-default-tab-action { visibility: visible; }
+/* A terminal tab: the × takes the project dot's place (like Safari's site icon), so a short
+   name stays readable. Its box is the whole tab, not the name part. */
+.project-dock .dv-tab.dv-inactive-tab:has(.tab-project-dot) .dv-default-tab { position: static; }
+.project-dock .dv-tab.dv-inactive-tab:has(.tab-project-dot) .dv-default-tab-action { right: auto; left: 12px; padding: 2px; }
 
 /* ==========================================================================
    Sidebar panels: header, tree, notes list
