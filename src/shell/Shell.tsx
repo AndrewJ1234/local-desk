@@ -352,7 +352,10 @@ export function Shell() {
     commitProjects(rest);
     codeApis.current.delete(path);
     unregisterExtraApi("code", path);
-    if (activeProjectRef.current !== path) return;
+    if (activeProjectRef.current !== path) {
+      emit("project-changed"); // file search drops its files
+      return;
+    }
     // Point "code" at a remaining dock now; then try projects in order until set_project_dir accepts one.
     commitActive(rest[0].path);
     for (const p of rest) if (await activate(p.path, false)) return;

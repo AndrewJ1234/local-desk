@@ -9,6 +9,8 @@ export async function openHit(hit: api.FileHit): Promise<void> {
   const att = attachmentLinkOf(hit);
   if (att) return api.openAttachment(att.note, att.link);
   // Binary / non-UTF-8 / too big: throws, no tab opens. Notes folders can hold attachments too.
+  // The guard allows the active project only: a file of another open project switches to it first.
+  if (hit.root === "project" && hit.base !== shell.projects().active) await shell.switchProject(hit.base);
   await api.readText(hit.path);
   const ws = hit.root === "project" ? "code" : "notes";
   shell.switchWorkspace(ws);
