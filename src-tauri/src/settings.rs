@@ -16,8 +16,11 @@ pub struct Settings {
     pub nudge_time: String,
     /// Screen-time recording paused by the owner.
     pub screen_time_paused: bool,
-    /// City for the Today weather card (coordinates rounded to 1 decimal).
+    /// Old single weather city: read once into `weather_cities`, never written.
+    #[serde(skip_serializing)]
     pub weather_city: Option<crate::markets::weather::City>,
+    /// Cities for the weather card and sheet, first = the glance city (coordinates 1 decimal).
+    pub weather_cities: Vec<crate::markets::weather::City>,
 }
 
 impl Default for Settings {
@@ -31,6 +34,7 @@ impl Default for Settings {
             nudge_time: "21:00".to_string(),
             screen_time_paused: false,
             weather_city: None,
+            weather_cities: Vec::new(),
         }
     }
 }
@@ -43,6 +47,11 @@ pub fn load_settings(file: &Path) -> Settings {
         .unwrap_or_default();
     if s.project_dir.as_ref().is_some_and(|p| !p.is_dir()) {
         s.project_dir = None;
+    }
+    if let Some(c) = s.weather_city.take()
+        && s.weather_cities.is_empty()
+    {
+        s.weather_cities.push(c);
     }
     s
 }
@@ -137,11 +146,12 @@ mod tests {
             nudge_enabled: false,
             nudge_time: "07:30".into(),
             screen_time_paused: true,
-            weather_city: Some(crate::markets::weather::City {
+            weather_city: None,
+            weather_cities: vec![crate::markets::weather::City {
                 label: "Brooklyn, New York, US".into(),
                 lat: 40.7,
                 lon: -73.9,
-            }),
+            }],
         };
         save_settings(&f, &s).unwrap();
         assert_eq!(load_settings(&f), s);
@@ -155,5 +165,25 @@ mod tests {
         let s = load_settings(&f);
         assert_eq!(s.capture_shortcut, "Alt+X");
         assert_eq!(s.weather_city, None);
+        assert!(s.weather_cities.is_empty());
+    }
+
+    #[test]
+    fn old_single_weather_city_moves_into_the_list_and_is_not_written_back() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("settings.json");
+        std::fs::write(
+            &f,
+            r#"{"weather_city":{"label":"Tokyo, JP","lat":35.7,"lon":139.7}}"#,
+        )
+        .unwrap();
+        let s = load_settings(&f);
+        assert_eq!(s.weather_city, None);
+        assert_eq!(s.weather_cities.len(), 1);
+        assert_eq!(s.weather_cities[0].label, "Tokyo, JP");
+        save_settings(&f, &s).unwrap();
+        let text = std::fs::read_to_string(&f).unwrap();
+        assert!(!text.contains("\"weather_city\""), "{text}");
+        assert_eq!(load_settings(&f), s);
     }
 }
