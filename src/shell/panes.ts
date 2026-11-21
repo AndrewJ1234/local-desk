@@ -1,8 +1,9 @@
 import type { DockviewApi } from "dockview-react";
 import type { WorkspaceId } from "../workspaces";
+import type { SpaceColor } from "../browser/tabs";
 
 export type PaneParams =
-  | { kind: "terminal"; cwd?: string; title?: string }
+  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor }
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
   | { kind: "timeline"; subject: string }

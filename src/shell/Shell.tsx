@@ -24,12 +24,13 @@ import {
   sidebarDrag,
   sidebarLiveWidth,
 } from "./layoutStore";
-import { Menu, MenuItem } from "@tauri-apps/api/menu";
+import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
 import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
-import { SPACE_COLORS } from "../browser/tabs";
+import { SPACE_COLORS, type SpaceColor } from "../browser/tabs";
+import { isSpaceColor } from "../code/tabColor";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
@@ -94,10 +95,24 @@ function GuardedTab(props: IDockviewPanelHeaderProps) {
     props.api.updateParameters({ ...p, title: name.trim() });
     props.api.setTitle(terminalTitle(name, p.cwd ?? ""));
   };
+  const own = (props.params as { color?: unknown } | undefined)?.color;
   const showMenu = async () => {
-    const item = await MenuItem.new({ text: "Rename Tab…", action: () => setRenaming(true) });
+    const rename = await MenuItem.new({ text: "Rename Tab…", action: () => setRenaming(true) });
+    // undefined removes the key (dockview), so the tab follows the project color again.
+    const pick = (color: SpaceColor | undefined, text: string) =>
+      CheckMenuItem.new({ text, checked: own === color, action: () => props.api.updateParameters({ color }) });
+    const colors = await Submenu.new({
+      text: "Color",
+      items: [
+        await pick(undefined, "Project Color"),
+        await PredefinedMenuItem.new({ item: "Separator" }),
+        ...(await Promise.all(
+          (Object.keys(SPACE_COLORS) as SpaceColor[]).map((c) => pick(c, c[0].toUpperCase() + c.slice(1))),
+        )),
+      ],
+    });
     // ponytail: menus are not closed: closing right after popup() can drop the click; a few small resources per click.
-    await (await Menu.new({ items: [item] })).popup();
+    await (await Menu.new({ items: [rename, colors] })).popup();
   };
   const close = () => closeAsking(props.api, props.params);
   // dockview closes a focused tab on Delete/Backspace from a bubble listener on the tab list,
@@ -129,7 +144,12 @@ function GuardedTab(props: IDockviewPanelHeaderProps) {
           : undefined
       }
     >
-      {terminal && <span className="tab-project-dot" />}
+      {terminal && (
+        <span
+          className="tab-tint"
+          style={isSpaceColor(own) ? { ["--tab-color" as string]: SPACE_COLORS[own] } : undefined}
+        />
+      )}
       {renaming ? (
         <input
           className="tab-rename"
@@ -200,6 +220,11 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
   };
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  // After the dock's --project-color is set, so terminals read the new value.
+  useEffect(() => {
+    emit("project-color-changed");
+  }, [color]);
 
   // A hidden dock keeps its size (see .project-dock.hidden); re-fit when it shows again.
   useEffect(() => {
