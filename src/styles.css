@@ -1061,13 +1061,33 @@ body.resizing {
 .palette [cmdk-item][data-selected="true"] .hit-excerpt,
 .palette [cmdk-item][data-selected="true"] .hit-when { color: rgba(255, 255, 255, 0.8); }
 .file-name { margin-right: 8px; }
+.search-panel [cmdk-group-heading] { padding: 8px 10px 2px; color: var(--text); font-size: var(--fs-body); }
+.sidebar-header:has(.segmented) { flex-wrap: wrap; }
+.palette [cmdk-item][data-selected="true"] .code-line-no { color: rgba(255, 255, 255, 0.75); }
+.code-line-no {
+  display: inline-block;
+  min-width: 3ch;
+  margin-right: 8px;
+  color: var(--faint);
+  font-size: var(--fs-meta);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.code-line { font-family: var(--font-mono); font-size: 12px; white-space: pre; }
+.search-panel [cmdk-item]:has(.code-line) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.code-line mark { background: rgba(255, 214, 10, 0.25); color: inherit; border-radius: 2px; }
+.code-more { padding: 8px 10px; color: var(--faint); font-size: var(--fs-meta); }
 .file-dir {
   color: var(--faint);
   font-size: var(--fs-meta);
 }
+.file-row { display: flex; align-items: baseline; min-width: 0; }
+.file-row .file-name { flex: none; }
+.file-row .file-dir,
+.file-row .file-root { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .file-root {
-  float: right;
-  margin-top: 1px;
+  margin-left: auto;
+  padding-left: 8px;
   color: var(--faint);
   font-size: 10.5px;
 }
