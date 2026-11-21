@@ -178,7 +178,7 @@ pub fn run() {
             money::invest_delete,
             money::invest_refresh,
             markets::weather::weather_find_city,
-            markets::weather::weather_set_city,
+            markets::weather::weather_set_cities,
             markets::weather::today_weather,
             markets::news::today_news,
             markets::news::ticker_news,

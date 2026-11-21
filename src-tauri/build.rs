@@ -60,7 +60,7 @@ const COMMANDS: &[&str] = &[
     "invest_delete",
     "invest_refresh",
     "weather_find_city",
-    "weather_set_city",
+    "weather_set_cities",
     "today_weather",
     "today_news",
     "ticker_news",

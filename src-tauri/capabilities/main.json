@@ -67,7 +67,7 @@
     "allow-invest-delete",
     "allow-invest-refresh",
     "allow-weather-find-city",
-    "allow-weather-set-city",
+    "allow-weather-set-cities",
     "allow-today-weather",
     "allow-today-news",
     "allow-ticker-news",

@@ -263,7 +263,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-invest-refresh",
     // Weather: city search and forecast fetched in Rust (city name / rounded coordinates only).
     "allow-weather-find-city",
-    "allow-weather-set-city",
+    "allow-weather-set-cities",
     "allow-today-weather",
     // News: public RSS/Atom feeds fetched in Rust from fixed addresses (no personal data in a request).
     "allow-today-news",
