@@ -4,8 +4,10 @@ import { listen } from "@tauri-apps/api/event";
 import * as api from "../lib/api";
 import { rankFiles } from "./rankFiles";
 import { on } from "../lib/events";
+import { shell } from "../shell/actions";
+import { projectName } from "../code/projects";
 
-/** Search box + results over every project and notes file name. Rendered only while visible. */
+/** Search box + results over every open project and notes file name. Rendered only while visible. */
 export function FileSearch(props: { onOpen: (hit: api.FileHit) => void; filter?: (h: api.FileHit) => boolean }) {
   const [hits, setHits] = useState<api.FileHit[]>([]);
   const [query, setQuery] = useState("");
@@ -13,7 +15,7 @@ export function FileSearch(props: { onOpen: (hit: api.FileHit) => void; filter?:
 
   const load = useCallback(async () => {
     try {
-      setHits(await api.listFiles());
+      setHits(await api.listFiles(shell.projects().list.map((p) => p.path)));
     } catch {
       setHits([]);
     }
@@ -53,7 +55,7 @@ export function FileSearch(props: { onOpen: (hit: api.FileHit) => void; filter?:
             <Command.Item key={h.path} value={h.path} onSelect={() => props.onOpen(h)}>
               <span className="file-name">{h.rel.slice(slash + 1)}</span>
               <span className="file-dir">{slash >= 0 ? h.rel.slice(0, slash) : ""}</span>
-              <span className="file-root">{h.root === "notes" ? "note" : "project"}</span>
+              <span className="file-root">{h.root === "notes" ? "note" : projectName(h.base)}</span>
             </Command.Item>
           );
         })}

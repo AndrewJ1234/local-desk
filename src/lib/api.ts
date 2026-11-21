@@ -33,7 +33,8 @@ export const getSettings = () => invoke<Settings>("get_settings");
 export const setProjectDir = (path: string) => invoke<string>("set_project_dir", { path });
 export const listDir = (path: string) => invoke<Entry[]>("list_dir", { path });
 export const listNotes = () => invoke<NoteMeta[]>("list_notes");
-export const listFiles = () => invoke<FileHit[]>("list_files");
+/** File names in notes and in each of `projects` (the open Code project folders). */
+export const listFiles = (projects: string[]) => invoke<FileHit[]>("list_files", { projects });
 export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
