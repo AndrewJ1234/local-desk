@@ -97,12 +97,19 @@ pub fn list_files_in(
 }
 
 #[tauri::command]
-pub fn list_files(
-    state: State<AppState>,
+pub async fn list_files(
+    state: State<'_, AppState>,
     projects: Vec<String>,
 ) -> Result<Vec<FileHit>, PathError> {
-    let roots = project_roots(&projects, &home()?, &data_dir());
-    list_files_in(&state.guard()?, &notes_dir(), &roots, MAX_FILES)
+    let guard = state.guard()?;
+    let home = home()?;
+    // Off the main thread: it walks every open project.
+    tauri::async_runtime::spawn_blocking(move || {
+        let roots = project_roots(&projects, &home, &data_dir());
+        list_files_in(&guard, &notes_dir(), &roots, MAX_FILES)
+    })
+    .await
+    .map_err(|e| PathError::Io(e.to_string()))?
 }
 
 const MAX_CODE_HITS: usize = 300;
@@ -355,5 +362,16 @@ mod tests {
         let hits = search_code_in(&[p], "zz", 4);
         assert_eq!(hits.len(), 4);
         assert_eq!(hits[0].text.chars().count(), MAX_LINE_CHARS);
+    }
+
+    #[test]
+    fn search_code_does_not_follow_symlinks() {
+        let (t, _n, p, _g) = setup();
+        let outside = t.path().join("outside");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(outside.join("secret.txt"), "needle").unwrap();
+        std::os::unix::fs::symlink(&outside, p.join("linkdir")).unwrap();
+        std::os::unix::fs::symlink(outside.join("secret.txt"), p.join("linkfile")).unwrap();
+        assert!(search_code_in(&[p], "needle", 100).is_empty());
     }
 }
