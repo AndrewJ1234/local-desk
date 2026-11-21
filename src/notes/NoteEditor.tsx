@@ -220,7 +220,7 @@ export function NoteEditor(props: NoteEditorProps) {
               editorTheme,
               syntaxHighlighting(syntaxColors),
               language.of([]),
-              isMarkdownPath(path) ? [notesMarkdown(), slashExtension(), livePreview(), attachments(path)] : [],
+              isMarkdownPath(path) ? [EditorView.lineWrapping, notesMarkdown(), slashExtension(), livePreview(), attachments(path)] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
                     openNote: (p) => cb.current.onOpenNote(p),

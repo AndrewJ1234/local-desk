@@ -36,6 +36,11 @@ describe("previewSpecs", () => {
     expect(s).toContainEqual({ kind: "line", at: 6, cls: "cm-h2" });
     expect(s.some((x) => x.kind === "hide")).toBe(false);
   });
+  it("hides marks on the cursor line when the editor has no focus", () => {
+    const state = EditorState.create({ doc, selection: { anchor: 10 }, extensions: [markdown()] });
+    ensureSyntaxTree(state, state.doc.length, 5000);
+    expect(previewSpecs(state, 0, state.doc.length, false)).toContainEqual({ kind: "hide", from: 6, to: 9 });
+  });
   it("turns a done task into a checkbox", () => {
     const s = specs("- [x] done\nother", 12);
     expect(s).toContainEqual({ kind: "checkbox", from: 0, to: 5, done: true });

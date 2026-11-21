@@ -337,6 +337,8 @@ body.resizing {
 /* The project color dot exists only on terminals inside a project dock. */
 .tab-project-dot { display: none; }
 .project-dock .tab-project-dot { display: block; }
+/* dockview wraps each tab in a block div: make it a row so the dot sits left of the name. */
+.project-dock .dv-tab .dv-react-part { display: flex; align-items: center; }
 
 /* ==========================================================================
    Dockview (panes, pane tabs, splits)
@@ -1290,6 +1292,10 @@ body.resizing {
   transition: background 0.15s var(--ease);
 }
 .space-btn svg { color: var(--faint); }
+/* A long project name shrinks with "…"; the folder button beside it stays whole. */
+.sidebar-header .space-btn { min-width: 0; }
+.sidebar-header .icon-btn { flex: none; }
+.space-name { overflow: hidden; text-overflow: ellipsis; }
 .space-btn:hover, .space-btn.open { background: var(--hover); }
 .space-btn:active { transform: scale(0.95); }
 .space-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
