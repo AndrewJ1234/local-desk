@@ -13,12 +13,23 @@ import {
 import * as api from "../lib/api";
 import { aroundNode, radius } from "./graph";
 import { openPane, workspaceOf } from "../shell/panes";
+import { on } from "../lib/events";
 
 type Node = api.GraphNode & SimulationNodeDatum;
 type Link = SimulationLinkDatum<Node> & { kind: api.GraphEdge["kind"] };
 
-const FILL = { note: "#8e8e93", capture: "#636366", tag: "#d0bf69" } as const;
-const ACCENT = "#0a84ff";
+/** Canvas colours read from the theme tokens in styles.css (canvas cannot use CSS variables). */
+function colors(el: Element) {
+  const css = getComputedStyle(el);
+  const v = (name: string) => css.getPropertyValue(name).trim();
+  return {
+    fill: { note: "#8e8e93", capture: "#636366", tag: v("--tag") },
+    accent: v("--accent"),
+    tint: v("--tint"),
+    text: v("--text"),
+    muted: v("--muted"),
+  };
+}
 const reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Opens a dot in the map's workspace: a note or capture in the editor, a tag as its timeline. */
@@ -62,6 +73,7 @@ export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: st
     let hovered: Node | null = null;
     const ctx = canvas.getContext("2d")!;
 
+    let c = colors(canvas);
     const draw = () => {
       const dpr = window.devicePixelRatio || 1;
       const { width, height } = canvas;
@@ -72,7 +84,7 @@ export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: st
       for (const l of links) {
         const s = l.source as Node;
         const t = l.target as Node;
-        ctx.strokeStyle = l.kind === "similar" ? "rgba(255,255,255,.08)" : "rgba(255,255,255,.18)";
+        ctx.strokeStyle = l.kind === "similar" ? `rgba(${c.tint}, .08)` : `rgba(${c.tint}, .18)`;
         ctx.setLineDash(l.kind === "similar" ? [3 / view.k, 3 / view.k] : []);
         ctx.beginPath();
         ctx.moveTo(s.x!, s.y!);
@@ -81,7 +93,7 @@ export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: st
       }
       ctx.setLineDash([]);
       for (const n of nodes) {
-        ctx.fillStyle = n.id === focus ? ACCENT : FILL[n.kind];
+        ctx.fillStyle = n.id === focus ? c.accent : c.fill[n.kind];
         ctx.beginPath();
         ctx.arc(n.x!, n.y!, radius(n.degree), 0, 2 * Math.PI);
         ctx.fill();
@@ -91,7 +103,7 @@ export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: st
       for (const n of nodes) {
         const label = n === hovered || n.id === focus || n.kind === "tag" || (view.k > 1.6 && n.degree > 2);
         if (!label) continue;
-        ctx.fillStyle = n === hovered ? "#f5f5f7" : "#a1a1a6";
+        ctx.fillStyle = n === hovered ? c.text : c.muted;
         ctx.fillText(n.label, n.x!, n.y! + radius(n.degree) + 12 / view.k);
       }
     };
@@ -185,7 +197,13 @@ export function GraphPane(props: IDockviewPanelProps<{ kind: "graph"; focus?: st
     canvas.addEventListener("pointercancel", onUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
 
+    const offTheme = on("theme-changed", () => {
+      c = colors(canvas);
+      draw();
+    });
+
     return () => {
+      offTheme();
       sim.stop();
       for (const n of nodes) positions.current.set(n.id, { x: n.x!, y: n.y! });
       ro.disconnect();
