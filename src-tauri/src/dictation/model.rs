@@ -121,7 +121,8 @@ fn fetch(
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }
-    let mut body = resp.into_body().into_with_config().limit(SIZE).reader();
+    // ureq errors when the body reaches the limit, so allow one byte more; the hash check catches a wrong file.
+    let mut body = resp.into_body().into_with_config().limit(SIZE + 1).reader();
     let mut out = fs::File::create(part).map_err(|e| e.to_string())?;
     let mut buf = vec![0u8; 1 << 16];
     let mut done = 0u64;
