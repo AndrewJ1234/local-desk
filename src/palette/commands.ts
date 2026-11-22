@@ -1,7 +1,7 @@
 import * as api from "../lib/api";
 import { shell } from "../shell/actions";
 import { openProjectFolder } from "../shell/actions";
-import { openPane } from "../shell/panes";
+import { openPane, toggleBottomTerminal, workspaceApi } from "../shell/panes";
 import { resolveLink } from "../notes/links";
 import { downloadModel, startDictation } from "../dictation/Dictation";
 import { emit } from "../lib/events";
@@ -111,6 +111,15 @@ export const COMMANDS: Command[] = [
   },
   { id: "split-right", label: "New terminal to the right", run: () => shell.split("right") },
   { id: "split-down", label: "New terminal below", run: () => shell.split("below") },
+  {
+    id: "toggle-terminal",
+    label: "Toggle terminal under the file (⌃`)",
+    run: () => {
+      shell.switchWorkspace("code");
+      const dock = workspaceApi("code");
+      if (dock) toggleBottomTerminal(dock);
+    },
+  },
   {
     id: "map-right",
     label: "Open thought map to the right",
