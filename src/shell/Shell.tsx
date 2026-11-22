@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { DockviewApi } from "dockview-react";
 import {
   DockviewDefaultTab,
@@ -31,6 +31,7 @@ import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
 import { SPACE_COLORS, type SpaceColor } from "../browser/tabs";
 import { isSpaceColor } from "../code/tabColor";
+import { tabHints } from "../code/tabOrder";
 import { registerShellActions } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
@@ -84,10 +85,39 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
   if (ok) api.close();
 }
 
+/** The Code project folder, for file tab folder hints; undefined outside Code (no hints). */
+const TabRoot = createContext<string | undefined>(undefined);
+
+/** "ui/" for a Code file tab (nearest folder; more when two tabs would read the same). */
+function useFolderHint(props: IDockviewPanelHeaderProps): { hint: string; rel?: string } {
+  const root = useContext(TabRoot);
+  const p = props.params as { kind?: string; path?: string } | undefined;
+  const path = root !== undefined && p?.kind === "editor" ? p.path : undefined;
+  const [, bump] = useState(0);
+  useEffect(() => {
+    if (!path) return;
+    const api = props.containerApi;
+    const again = () => bump((n) => n + 1);
+    const offs = [api.onDidAddPanel(again), api.onDidRemovePanel(again), api.onDidMovePanel(again)];
+    return () => offs.forEach((o) => o.dispose());
+  }, [path, props.containerApi]);
+  if (!path) return { hint: "" };
+  const peers = props.api.group.panels.flatMap((x) => {
+    const q = x.params as { kind?: string; path?: string } | undefined;
+    return q?.kind === "editor" && q.path ? [q.path] : [];
+  });
+  const base = root ? root.replace(/\/?$/, "/") : "";
+  return {
+    hint: tabHints(peers, root || undefined).get(path) ?? "",
+    rel: base && path.startsWith(base) ? path.slice(base.length) : path,
+  };
+}
+
 /** Default tab whose × (and middle-click) asks before closing an editor with unsaved changes. */
 function GuardedTab(props: IDockviewPanelHeaderProps) {
   const marker = useRef<HTMLSpanElement>(null);
   const [renaming, setRenaming] = useState(false);
+  const { hint, rel } = useFolderHint(props);
   const terminal = (props.params as { kind?: string } | undefined)?.kind === "terminal";
   const saveName = (name: string) => {
     setRenaming(false);
@@ -135,6 +165,7 @@ function GuardedTab(props: IDockviewPanelHeaderProps) {
     <span
       ref={marker}
       style={{ display: "contents" }}
+      title={rel}
       onContextMenu={
         terminal
           ? (e) => {
@@ -165,7 +196,10 @@ function GuardedTab(props: IDockviewPanelHeaderProps) {
           }}
         />
       ) : (
-        <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />
+        <>
+          {hint && <span className="tab-dir">{hint}</span>}
+          <DockviewDefaultTab {...props} closeActionOverride={() => void close()} />
+        </>
       )}
     </span>
   );
@@ -240,12 +274,14 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
       inert={hidden}
       style={{ ...(color ? { ["--project-color" as string]: color } : {}) }}
     >
-      <DockviewReact
-        components={COMPONENTS}
-        defaultTabComponent={GuardedTab}
-        onReady={onReady}
-        className="dockview-theme-dark"
-      />
+      <TabRoot.Provider value={ws === "code" ? defaultCwd ?? "" : undefined}>
+        <DockviewReact
+          components={COMPONENTS}
+          defaultTabComponent={GuardedTab}
+          onReady={onReady}
+          className="dockview-theme-dark"
+        />
+      </TabRoot.Provider>
     </div>
   );
 }

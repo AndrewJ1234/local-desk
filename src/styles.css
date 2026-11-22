@@ -382,18 +382,14 @@ body.resizing {
   outline: 2px solid var(--accent) !important;
   outline-offset: -2px;
 }
-/* A tab fits its name: an inactive tab keeps no empty room for its hidden ×.
-   On hover the × floats over the tab's right end. */
+/* A tab fits its name: an inactive tab keeps no room for its hidden ×. On hover the ×
+   takes its own room after the name, so it never covers the name. */
+.workspace .dv-tab.dv-inactive-tab .dv-default-tab-action { display: none; }
 .workspace .dv-tab.dv-inactive-tab .dv-default-tab-content { margin-right: 0; }
-.workspace .dv-tab.dv-inactive-tab .dv-default-tab-action {
-  position: absolute;
-  right: 4px;
-  background: var(--sidebar);
-  border-radius: var(--radius-xs);
-}
-.workspace .dv-tab.dv-inactive-tab .dv-default-tab-action:hover { background: var(--hover); }
-/* dockview shows it only over the name; the padding is part of the tab too. */
-.workspace .dv-tab.dv-inactive-tab:hover .dv-default-tab-action { visibility: visible; }
+.workspace .dv-tab.dv-inactive-tab:hover .dv-default-tab-content { margin-right: 4px; }
+.workspace .dv-tab.dv-inactive-tab:hover .dv-default-tab-action { display: flex; visibility: visible; }
+/* Code file tabs: the nearest folder before the name ("ui/ Button.tsx"). */
+.tab-dir { flex: none; margin-right: 3px; color: var(--faint); font-size: 11px; }
 
 /* ==========================================================================
    Sidebar panels: header, tree, notes list
