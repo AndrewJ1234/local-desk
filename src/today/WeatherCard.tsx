@@ -1,8 +1,11 @@
 import { useRef, useState } from "react";
 import * as api from "../lib/api";
 import { Card, useRefresh } from "./Card";
-import { deg, loadUnit, saveUnit, type Unit } from "./weather";
+import { deg, glyph, loadUnit, saveUnit, type Unit } from "./weather";
 import { WeatherSheet } from "./WeatherSheet";
+
+/** Other cities shown as rows under the first one; the rest are "+N more". */
+const MORE_ROWS = 3;
 
 /** Today's glance cell: the first city now. A click opens the sheet with every city's week. */
 export function WeatherCard() {
@@ -57,6 +60,29 @@ export function WeatherCard() {
           {today && ` · H ${deg(today.high_c, unit)}° L ${deg(today.low_c, unit)}°`}
           {w.rain && ` · ${w.rain}`}
         </li>
+        {list.slice(1, 1 + MORE_ROWS).map(({ city, now }) => (
+          <li key={`${city.lat},${city.lon}`} className="glance-city card-pick" title={city.label} onClick={() => setOpen(true)}>
+            <span className="glance-city-name">{city.label.split(",")[0]}</span>
+            {now ? (
+              <>
+                <span className="weather-glyph">{glyph(now.code)}</span>
+                <span>{deg(now.temp_c, unit)}°</span>
+                <span className="card-faint">
+                  {now.days[0] && `H${deg(now.days[0].high_c, unit)} L${deg(now.days[0].low_c, unit)}`}
+                </span>
+              </>
+            ) : (
+              <span className="card-faint">—</span>
+            )}
+          </li>
+        ))}
+        {list.length > 1 + MORE_ROWS && (
+          <li className="glance-city">
+            <button className="card-link card-faint" onClick={() => setOpen(true)}>
+              +{list.length - 1 - MORE_ROWS} more
+            </button>
+          </li>
+        )}
       </>
     );
 
