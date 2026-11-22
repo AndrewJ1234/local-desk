@@ -166,3 +166,39 @@ describe("terminalTitle", () => {
     expect(terminalTitle(undefined, "/a/b")).toBe("b");
   });
 });
+
+describe("openPane in Code sorts file tabs", () => {
+  const fake = (existing: Array<{ params: PaneParams }>) => {
+    const moves: unknown[] = [];
+    const group: { panels: unknown[] } = { panels: [] };
+    const api = {
+      panels: [],
+      addPanel: (o: { params: PaneParams }) => {
+        const p = { params: o.params, group, api: { moveTo: (m: unknown) => void moves.push(m) } };
+        group.panels = [...existing, p];
+        return p;
+      },
+    } as unknown as DockviewApi;
+    return { api, moves, group };
+  };
+
+  it("puts a new code file tab at its sorted place, before terminals", () => {
+    const f = fake([
+      { params: { kind: "editor", path: "/p/a.ts" } },
+      { params: { kind: "editor", path: "/p/c.ts" } },
+      { params: { kind: "terminal" } },
+    ]);
+    registerWorkspaceApi("code", f.api);
+    openPane("code", { kind: "editor", path: "/p/b.ts" });
+    expect(f.moves).toEqual([{ group: f.group, index: 1 }]);
+  });
+
+  it("does not move a tab that is already in place, nor Notes tabs", () => {
+    const f = fake([{ params: { kind: "editor", path: "/p/a.ts" } }]);
+    registerWorkspaceApi("code", f.api);
+    openPane("code", { kind: "editor", path: "/p/b.ts" });
+    registerWorkspaceApi("notes", f.api);
+    openPane("notes", { kind: "editor", path: "/p/0.md" });
+    expect(f.moves).toEqual([]);
+  });
+});

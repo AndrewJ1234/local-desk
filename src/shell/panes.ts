@@ -1,6 +1,7 @@
 import type { DockviewApi } from "dockview-react";
 import type { WorkspaceId } from "../workspaces";
 import type { SpaceColor } from "../browser/tabs";
+import { insertIndex } from "../code/tabOrder";
 
 export type PaneParams =
   | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor }
@@ -125,7 +126,7 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
       return;
     }
   }
-  api.addPanel({
+  const panel = api.addPanel({
     id: `${params.kind}-${Date.now()}-${seq++}`,
     component: params.kind,
     title: paneTitle(params),
@@ -134,4 +135,16 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
     ...(blank && { position: { referencePanel: blank.id } }),
   });
   blank?.api.close();
+  // Code file tabs sort like the file tree (spec 2026-11-22-code-tabs-by-folder).
+  if (ws === "code" && params.kind === "editor" && !position && panel?.group) {
+    const others = panel.group.panels.filter((p) => p !== panel);
+    const index = insertIndex(
+      others.map((p) => {
+        const x = p.params as PaneParams | undefined;
+        return { path: x?.kind === "editor" ? x.path : undefined };
+      }),
+      params.path,
+    );
+    if (panel.group.panels.indexOf(panel) !== index) panel.api.moveTo({ group: panel.group, index });
+  }
 }
