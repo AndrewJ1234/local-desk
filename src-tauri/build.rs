@@ -89,6 +89,7 @@ const COMMANDS: &[&str] = &[
     "git_status",
     "git_log",
     "git_ignored",
+    "git_changes",
 ];
 
 fn main() {

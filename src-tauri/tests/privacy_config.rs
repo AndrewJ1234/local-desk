@@ -297,6 +297,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-git-status",
     "allow-git-log",
     "allow-git-ignored",
+    "allow-git-changes",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
@@ -540,7 +541,8 @@ fn git_runs_only_read_only_commands() {
             "for-each-ref",
             "worktree list",
             "check-ignore",
-            "ls-files"
+            "ls-files",
+            "status"
         ]
     );
     // (c) no write or network subcommand appears as a string literal outside tests.

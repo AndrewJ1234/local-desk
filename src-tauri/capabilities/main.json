@@ -95,6 +95,7 @@
     "allow-browser-folder-delete",
     "allow-git-status",
     "allow-git-log",
-    "allow-git-ignored"
+    "allow-git-ignored",
+    "allow-git-changes"
   ]
 }
