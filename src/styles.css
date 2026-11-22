@@ -579,6 +579,13 @@ body.resizing {
 .glance-of { color: var(--faint); font-size: 18px; letter-spacing: 0; }
 .glance .card-rows li.glance-line { display: block; min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 18px; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
 .glance-line b { color: var(--text); font-weight: 500; }
+.glance .card-rows li.glance-city { display: grid; grid-template-columns: minmax(0, 1fr) 18px 34px 72px; align-items: baseline; gap: 6px; min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 20px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.glance .card-rows li.glance-line + li.glance-city { margin-top: 10px; }
+.glance-city-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.glance-city .weather-glyph { font-size: 13px; line-height: 20px; }
+.glance-city .card-link { grid-column: 1 / -1; text-align: left; }
+.glance-city > span.card-faint { text-align: right; }
+.glance-city > span.card-faint:nth-child(2) { grid-column: 3; text-align: left; }
 .glance .card-rows li.glance-meter { min-height: 0; padding-top: 0; padding-bottom: 0; display: flex; gap: 3px; margin-top: 10px; }
 .glance-meter i { flex: 1; height: 4px; border-radius: 2px; background: var(--pressed); transition: background 0.2s var(--ease); }
 .glance-meter i.on { background: var(--accent); }
