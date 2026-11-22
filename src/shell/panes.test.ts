@@ -251,3 +251,19 @@ describe("toggleBottomTerminal (⌃`)", () => {
     expect(f.log).toEqual([["active", "t"]]);
   });
 });
+
+describe("openPane from the ⌃` terminal", () => {
+  it("opens the file in the file group above, not among the terminals", () => {
+    const files = { panels: [] as unknown[] };
+    const bottom = { panels: [] as unknown[] };
+    const term = { id: "t", params: { kind: "terminal", below: true }, group: bottom };
+    const added: Array<{ position?: unknown }> = [];
+    registerWorkspaceApi("code", {
+      activePanel: term,
+      panels: [{ id: "f", params: { kind: "editor", path: "/p/a.ts" }, group: files }, term],
+      addPanel: (o: { position?: unknown }) => void added.push(o),
+    } as unknown as DockviewApi);
+    openPane("code", { kind: "editor", path: "/p/b.ts" });
+    expect(added[0].position).toEqual({ referenceGroup: files });
+  });
+});

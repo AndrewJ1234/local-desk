@@ -126,6 +126,12 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
       return;
     }
   }
+  // From the ⌃` terminal, a file opens in the file group above, not among the terminals.
+  const fromBelow =
+    ws === "code" && params.kind === "editor" && !position && active !== undefined && isBelowTerminal(active.params);
+  const home = fromBelow
+    ? api.panels.find((p) => p.group !== active.group && (p.params as PaneParams | undefined)?.kind === "editor")?.group
+    : undefined;
   const panel = api.addPanel({
     id: `${params.kind}-${Date.now()}-${seq++}`,
     component: params.kind,
@@ -133,6 +139,7 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
     params,
     ...(position && { position: { direction: position } }),
     ...(blank && { position: { referencePanel: blank.id } }),
+    ...(home && { position: { referenceGroup: home } }),
   });
   blank?.api.close();
   // Code file tabs sort like the file tree (spec 2026-11-22-code-tabs-by-folder).
@@ -149,14 +156,16 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
   }
 }
 
+const isBelowTerminal = (params: unknown): boolean => {
+  const x = params as PaneParams | undefined;
+  return x?.kind === "terminal" && x.below === true;
+};
+
 /** ⌃` in Code (spec 2026-11-22-code-tabs-by-folder): open a terminal under the file, or hide it
  *  (the file's group is maximized; the shell keeps running), show it again, or focus it. The
  *  terminal carries `below: true`, so one from a restored layout is reused. */
 export function toggleBottomTerminal(api: DockviewApi): void {
-  const term = api.panels.find((p) => {
-    const x = p.params as PaneParams | undefined;
-    return x?.kind === "terminal" && x.below === true;
-  });
+  const term = api.panels.find((p) => isBelowTerminal(p.params));
   if (api.hasMaximizedGroup()) {
     api.exitMaximizedGroup();
     if (term) return term.api.setActive();
