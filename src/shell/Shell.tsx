@@ -32,7 +32,7 @@ import { addProject, loadProjects, projectName, removeProject, saveProjects, set
 import { SPACE_COLORS, type SpaceColor } from "../browser/tabs";
 import { isSpaceColor } from "../code/tabColor";
 import { tabHints } from "../code/tabOrder";
-import { registerShellActions } from "./actions";
+import { registerShellActions, shell } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
@@ -504,6 +504,14 @@ export function Shell() {
         switchTo(target);
         openPane(target, { kind: "terminal" }, direction);
       },
+      toggleTerminal: () => {
+        switchTo("code");
+        // After React shows the Code dock (it is inert while hidden), so the focus lands.
+        requestAnimationFrame(() => {
+          const dock = workspaceApi("code");
+          if (dock) toggleBottomTerminal(dock);
+        });
+      },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -552,11 +560,7 @@ export function Shell() {
       else if (id === "palette") setPaletteOpen(true);
       else if (id === "search-notes") (activeRef.current === "code" ? searchCode : searchNotes)();
       else if (id === "go-to-file") setFileOpen(true);
-      else if (id === "toggle-terminal") {
-        switchTo("code");
-        const dock = workspaceApi("code");
-        if (dock) toggleBottomTerminal(dock);
-      }
+      else if (id === "toggle-terminal") shell.toggleTerminal();
     }).then((u) => (disposed ? u() : (off = u)));
     return () => {
       disposed = true;

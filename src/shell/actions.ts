@@ -10,6 +10,8 @@ export interface ShellActions {
   searchNotes(): void;
   searchCode(): void;
   split(direction: "right" | "below"): void;
+  /** ⌃`: switch to Code, then open, hide, show or focus the terminal under the file. */
+  toggleTerminal(): void;
   switchProject(path: string): Promise<void>;
   openProject(): Promise<string | null>;
   closeProject(path: string): Promise<void>;
@@ -25,6 +27,7 @@ export const shell: ShellActions = {
   searchNotes: () => {},
   searchCode: () => {},
   split: () => {},
+  toggleTerminal: () => {},
   switchProject: async () => {},
   openProject: async () => null,
   closeProject: async () => {},
