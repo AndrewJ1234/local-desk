@@ -1,9 +1,10 @@
 import type { DockviewApi } from "dockview-react";
 import type { WorkspaceId } from "../workspaces";
 import type { SpaceColor } from "../browser/tabs";
+import { insertIndex } from "../code/tabOrder";
 
 export type PaneParams =
-  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor }
+  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor; below?: boolean } // below: made by ⌃`
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
   | { kind: "timeline"; subject: string }
@@ -125,13 +126,68 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
       return;
     }
   }
-  api.addPanel({
+  // From the ⌃` terminal, a file opens in the file group above, not among the terminals.
+  const fromBelow =
+    ws === "code" && params.kind === "editor" && !position && active !== undefined && isBelowTerminal(active.params);
+  const home = fromBelow
+    ? api.panels.find((p) => p.group !== active.group && (p.params as PaneParams | undefined)?.kind === "editor")?.group
+    : undefined;
+  const panel = api.addPanel({
     id: `${params.kind}-${Date.now()}-${seq++}`,
     component: params.kind,
     title: paneTitle(params),
     params,
     ...(position && { position: { direction: position } }),
     ...(blank && { position: { referencePanel: blank.id } }),
+    ...(home && { position: { referenceGroup: home } }),
   });
   blank?.api.close();
+  // Code file tabs sort like the file tree (spec 2026-11-22-code-tabs-by-folder).
+  if (ws === "code" && params.kind === "editor" && !position && panel?.group) {
+    const others = panel.group.panels.filter((p) => p !== panel);
+    const index = insertIndex(
+      others.map((p) => {
+        const x = p.params as PaneParams | undefined;
+        return { path: x?.kind === "editor" ? x.path : undefined };
+      }),
+      params.path,
+    );
+    if (panel.group.panels.indexOf(panel) !== index) panel.api.moveTo({ group: panel.group, index });
+  }
+}
+
+const isBelowTerminal = (params: unknown): boolean => {
+  const x = params as PaneParams | undefined;
+  return x?.kind === "terminal" && x.below === true;
+};
+
+/** ⌃` in Code (spec 2026-11-22-code-tabs-by-folder): open a terminal under the file, or hide it
+ *  (the file's group is maximized; the shell keeps running), show it again, or focus it. The
+ *  terminal carries `below: true`, so one from a restored layout is reused. */
+export function toggleBottomTerminal(api: DockviewApi): void {
+  const term = api.panels.find((p) => isBelowTerminal(p.params));
+  if (api.hasMaximizedGroup()) {
+    api.exitMaximizedGroup();
+    if (term) return term.api.setActive();
+  }
+  if (!term) {
+    const anchor = api.activePanel;
+    const params: PaneParams = { kind: "terminal", below: true };
+    api.addPanel({
+      id: `terminal-${Date.now()}-${seq++}`,
+      component: "terminal",
+      title: paneTitle(params),
+      params,
+      ...(anchor && { position: { referencePanel: anchor.id, direction: "below" } }),
+      initialHeight: Math.round(api.height / 3),
+    });
+    return;
+  }
+  if (api.activePanel !== term) return term.api.setActive();
+  const others = api.panels.filter((p) => p.group !== term.group);
+  const file = others.find((p) => (p.params as PaneParams | undefined)?.kind === "editor") ?? others[0];
+  if (!file) return; // the terminal is alone: nothing to give the space to
+  const shown = file.group.activePanel ?? file;
+  api.maximizeGroup(shown);
+  shown.api.setActive();
 }

@@ -112,6 +112,11 @@ export const COMMANDS: Command[] = [
   { id: "split-right", label: "New terminal to the right", run: () => shell.split("right") },
   { id: "split-down", label: "New terminal below", run: () => shell.split("below") },
   {
+    id: "toggle-terminal",
+    label: "Toggle terminal under the file (⌃`)",
+    run: () => shell.toggleTerminal(),
+  },
+  {
     id: "map-right",
     label: "Open thought map to the right",
     run: () => openPane(paneWorkspace(), { kind: "graph" }, "right"),

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { closeEditors, confirmClose, terminalTitle, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
+import { closeEditors, confirmClose, terminalTitle, toggleBottomTerminal, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -164,5 +164,106 @@ describe("terminalTitle", () => {
     expect(terminalTitle("", "/a/b")).toBe("b");
     expect(terminalTitle("  ", "/a/b")).toBe("b");
     expect(terminalTitle(undefined, "/a/b")).toBe("b");
+  });
+});
+
+describe("openPane in Code sorts file tabs", () => {
+  const fake = (existing: Array<{ params: PaneParams }>) => {
+    const moves: unknown[] = [];
+    const group: { panels: unknown[] } = { panels: [] };
+    const api = {
+      panels: [],
+      addPanel: (o: { params: PaneParams }) => {
+        const p = { params: o.params, group, api: { moveTo: (m: unknown) => void moves.push(m) } };
+        group.panels = [...existing, p];
+        return p;
+      },
+    } as unknown as DockviewApi;
+    return { api, moves, group };
+  };
+
+  it("puts a new code file tab at its sorted place, before terminals", () => {
+    const f = fake([
+      { params: { kind: "editor", path: "/p/a.ts" } },
+      { params: { kind: "editor", path: "/p/c.ts" } },
+      { params: { kind: "terminal" } },
+    ]);
+    registerWorkspaceApi("code", f.api);
+    openPane("code", { kind: "editor", path: "/p/b.ts" });
+    expect(f.moves).toEqual([{ group: f.group, index: 1 }]);
+  });
+
+  it("does not move a tab that is already in place, nor Notes tabs", () => {
+    const f = fake([{ params: { kind: "editor", path: "/p/a.ts" } }]);
+    registerWorkspaceApi("code", f.api);
+    openPane("code", { kind: "editor", path: "/p/b.ts" });
+    registerWorkspaceApi("notes", f.api);
+    openPane("notes", { kind: "editor", path: "/p/0.md" });
+    expect(f.moves).toEqual([]);
+  });
+});
+
+describe("toggleBottomTerminal (⌃`)", () => {
+  type P = { id: string; params: PaneParams; group: object; api: { setActive: () => void } };
+  const make = (opts: { maximized?: boolean; activeId?: string; withBelow?: boolean } = {}) => {
+    const log: unknown[] = [];
+    const files = { id: "g1" };
+    const bottom = { id: "g2" };
+    const panel = (id: string, params: PaneParams, group: object): P => ({ id, params, group, api: { setActive: () => void log.push(["active", id]) } });
+    const panels: P[] = [panel("f", { kind: "editor", path: "/p/a.ts" }, files)];
+    if (opts.withBelow) panels.push(panel("t", { kind: "terminal", below: true }, bottom));
+    const api = {
+      panels,
+      groups: [files, ...(opts.withBelow ? [bottom] : [])],
+      activePanel: panels.find((p) => p.id === (opts.activeId ?? "f")),
+      height: 600,
+      addPanel: (o: unknown) => void log.push(["add", o]),
+      hasMaximizedGroup: () => !!opts.maximized,
+      exitMaximizedGroup: () => void log.push(["exit"]),
+      maximizeGroup: (p: P) => void log.push(["max", p.id]),
+    } as unknown as DockviewApi;
+    return { api, log };
+  };
+
+  it("opens a terminal below the file when there is none", () => {
+    const f = make();
+    toggleBottomTerminal(f.api);
+    expect(f.log).toEqual([
+      ["add", expect.objectContaining({ component: "terminal", params: { kind: "terminal", below: true }, position: { referencePanel: "f", direction: "below" }, initialHeight: 200 })],
+    ]);
+  });
+
+  it("hides the focused terminal: the file's group takes the space", () => {
+    const f = make({ withBelow: true, activeId: "t" });
+    toggleBottomTerminal(f.api);
+    expect(f.log).toEqual([["max", "f"], ["active", "f"]]);
+  });
+
+  it("shows a hidden terminal again", () => {
+    const f = make({ withBelow: true, maximized: true });
+    toggleBottomTerminal(f.api);
+    expect(f.log).toEqual([["exit"], ["active", "t"]]);
+  });
+
+  it("moves focus to the terminal when the file has focus; reuses a restored one", () => {
+    const f = make({ withBelow: true });
+    toggleBottomTerminal(f.api);
+    expect(f.log).toEqual([["active", "t"]]);
+  });
+});
+
+describe("openPane from the ⌃` terminal", () => {
+  it("opens the file in the file group above, not among the terminals", () => {
+    const files = { panels: [] as unknown[] };
+    const bottom = { panels: [] as unknown[] };
+    const term = { id: "t", params: { kind: "terminal", below: true }, group: bottom };
+    const added: Array<{ position?: unknown }> = [];
+    registerWorkspaceApi("code", {
+      activePanel: term,
+      panels: [{ id: "f", params: { kind: "editor", path: "/p/a.ts" }, group: files }, term],
+      addPanel: (o: { position?: unknown }) => void added.push(o),
+    } as unknown as DockviewApi);
+    openPane("code", { kind: "editor", path: "/p/b.ts" });
+    expect(added[0].position).toEqual({ referenceGroup: files });
   });
 });

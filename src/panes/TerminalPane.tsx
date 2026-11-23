@@ -103,6 +103,9 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     paint();
     track(on("theme-changed", paint));
     track(on("project-color-changed", paint));
+    // A tab that becomes active (a click, ⌃` showing it) takes the keys.
+    const activeSub = props.api.onDidActiveChange((e) => e.isActive && term.focus());
+    track(() => activeSub.dispose());
     // Listen before spawning: the shell can print before termSpawn returns its id.
     const output = idGate<string>();
     const exit = idGate<null>();
