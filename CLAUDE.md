@@ -4,6 +4,10 @@ All-in-one macOS desktop app — terminal, editor, notes/second brain, voice jou
 
 The owner is the **planner and reviewer**; AI writes the code. Every change must be reviewable by someone who did not write it: small diffs, plain-language PR descriptions, tests as evidence.
 
+## Reporting to the owner
+
+When reporting information to the owner, be extremely concise; sacrifice grammar for concision.
+
 ## Source of truth
 
 - Vision, goals, anti-goals, build order: `docs/superpowers/specs/2026-11-05-vision-design.md` — read before starting any new module or spec.
