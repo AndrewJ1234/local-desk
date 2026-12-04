@@ -152,6 +152,8 @@ export interface NoteEditorProps {
   path: string;
   line?: number;
   onDirty?(dirty: boolean): void;
+  /** The full text, once loaded and after every change. */
+  onText?(text: string): void;
   onOpenNote(path: string): void;
   onOpenTag(tag: string): void;
   onReady?(h: NoteEditorHandle | null): void;
@@ -212,6 +214,7 @@ export function NoteEditor(props: NoteEditorProps) {
         });
         if (disposed) return;
         lastSaved.current = text;
+        cb.current.onText?.(text);
         const language = new Compartment();
         view = new EditorView({
           state: EditorState.create({
@@ -243,6 +246,7 @@ export function NoteEditor(props: NoteEditorProps) {
               EditorView.updateListener.of((u) => {
                 if (u.docChanged) {
                   markDirty(true);
+                  cb.current.onText?.(u.state.doc.toString());
                   auto?.changed();
                 }
               }),
