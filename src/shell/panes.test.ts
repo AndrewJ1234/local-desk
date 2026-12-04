@@ -303,6 +303,7 @@ describe("spawnedTerminalParams", () => {
   it("drops the first command once the terminal has started", () => {
     const p = spawnedTerminalParams({ kind: "terminal", run: "echo hi", title: "x" }, "/repo");
     expect(p).toEqual({ kind: "terminal", title: "x", cwd: "/repo", run: undefined });
-    expect(p.run).toBeUndefined();
+    // The key must be present as undefined: that is what makes dockview delete the old value.
+    expect(Object.keys(p)).toContain("run");
   });
 });
