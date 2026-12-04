@@ -4,8 +4,10 @@
 const SCRIPT = [
   'if ! command -v gh >/dev/null; then echo "GitHub CLI not found. Install it with: brew install gh"; exit 0; fi',
   "gh auth login --web --git-protocol https --hostname github.com && gh auth setup-git || exit 1",
-  '[ -n "$(git config --global user.name)" ] || git config --global user.name "$(gh api user --jq .login)"',
-  '[ -n "$(git config --global user.email)" ] || git config --global user.email "$(gh api user --jq .id)+$(gh api user --jq .login)@users.noreply.github.com"',
+  // Read once and stop on failure: an empty login would save "+@users.noreply.github.com" for good.
+  "login=$(gh api user --jq .login) && id=$(gh api user --jq .id) || exit 1",
+  '[ -n "$(git config --global user.name)" ] || git config --global user.name "$login"',
+  '[ -n "$(git config --global user.email)" ] || git config --global user.email "$id+$login@users.noreply.github.com"',
   'echo "Signed in to GitHub."',
 ].join("; ");
 

@@ -15,3 +15,8 @@ it("only fills an empty git name and email", () => {
   expect(s).toContain('[ -n "$(git config --global user.email)" ] || git config --global user.email');
   expect(s).toContain("@users.noreply.github.com");
 });
+
+it("stops before git config if the GitHub user cannot be read", () => {
+  expect(s).toContain("login=$(gh api user --jq .login) && id=$(gh api user --jq .id) || exit 1");
+  expect(s).toContain('git config --global user.email "$id+$login@users.noreply.github.com"');
+});
