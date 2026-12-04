@@ -5,7 +5,7 @@ import { FitAddon } from "@xterm/addon-fit";
 import "@xterm/xterm/css/xterm.css";
 import * as api from "../lib/api";
 import { idGate } from "../lib/idGate";
-import { terminalTitle, type PaneParams } from "../shell/panes";
+import { spawnedTerminalParams, terminalTitle, type PaneParams } from "../shell/panes";
 import { on } from "../lib/events";
 import { loadTheme } from "../theme/theme";
 import { tabColor, withTabColor } from "../code/tabColor";
@@ -131,10 +131,11 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
         id = info.id;
         el.dataset.termId = String(info.id); // dictation sends text to this terminal
         props.api.setTitle(terminalTitle(params.title, info.cwd));
-        props.api.updateParameters({ ...params, kind: "terminal", cwd: info.cwd });
+        props.api.updateParameters(spawnedTerminalParams(params, info.cwd));
         output.open(info.id, (data) => term.write(data));
         exit.open(info.id, () => term.write("\r\n[process exited]\r\n"));
         term.onData((data) => void api.termWrite(info.id, data));
+        if (params.run) void api.termWrite(info.id, params.run + "\r");
         term.focus();
       } catch (e) {
         term.write(`\r\n[failed to start terminal: ${String(e)}]\r\n`);
