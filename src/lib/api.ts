@@ -207,7 +207,7 @@ export const onMenuTab = async (cb: (item: MenuItemId) => void): Promise<Unliste
   return () => offs.forEach((off) => off());
 };
 
-/** App-wide View items (ws-1..ws-6, palette, go-to-file, sidebar, search-notes). */
+/** App-wide View items (ws-1..ws-6, palette, go-to-file, sidebar, search-notes, toggle-terminal, show-files, show-git). */
 export const onMenuApp = (cb: (id: string) => void): Promise<UnlistenFn> =>
   listen<string>("menu://app", (e) => cb(e.payload));
 /** Browser menu items (location, reload, back, forward, space-1..space-9). */
