@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-habit-archive"
+description = "Enables the habit_archive command without any pre-configured scope."
+commands.allow = ["habit_archive"]
+
+[[permission]]
+identifier = "deny-habit-archive"
+description = "Denies the habit_archive command without any pre-configured scope."
+commands.deny = ["habit_archive"]

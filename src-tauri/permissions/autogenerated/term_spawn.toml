@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-term-spawn"
+description = "Enables the term_spawn command without any pre-configured scope."
+commands.allow = ["term_spawn"]
+
+[[permission]]
+identifier = "deny-term-spawn"
+description = "Denies the term_spawn command without any pre-configured scope."
+commands.deny = ["term_spawn"]

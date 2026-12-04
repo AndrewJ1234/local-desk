@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-space-rename"
+description = "Enables the browser_space_rename command without any pre-configured scope."
+commands.allow = ["browser_space_rename"]
+
+[[permission]]
+identifier = "deny-browser-space-rename"
+description = "Denies the browser_space_rename command without any pre-configured scope."
+commands.deny = ["browser_space_rename"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-money-delete"
+description = "Enables the money_delete command without any pre-configured scope."
+commands.allow = ["money_delete"]
+
+[[permission]]
+identifier = "deny-money-delete"
+description = "Denies the money_delete command without any pre-configured scope."
+commands.deny = ["money_delete"]

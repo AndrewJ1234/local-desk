@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-space-delete"
+description = "Enables the browser_space_delete command without any pre-configured scope."
+commands.allow = ["browser_space_delete"]
+
+[[permission]]
+identifier = "deny-browser-space-delete"
+description = "Denies the browser_space_delete command without any pre-configured scope."
+commands.deny = ["browser_space_delete"]

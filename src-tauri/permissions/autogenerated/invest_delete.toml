@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-invest-delete"
+description = "Enables the invest_delete command without any pre-configured scope."
+commands.allow = ["invest_delete"]
+
+[[permission]]
+identifier = "deny-invest-delete"
+description = "Denies the invest_delete command without any pre-configured scope."
+commands.deny = ["invest_delete"]

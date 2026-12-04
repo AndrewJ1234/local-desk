@@ -1,0 +1,85 @@
+/* ==========================================================================
+   Pink theme: light pink chrome around white panes, a dark icon bar and a
+   hot-pink status bar (copied from the owner's VS Code screenshot).
+   Redefines the tokens from styles.css; theme.ts sets <html data-theme>.
+   ========================================================================== */
+:root[data-theme="pink"] {
+  color-scheme: light;
+
+  --bg: #ffffff;
+  --sidebar: #fecad9;
+  --chrome: #fcdee8;
+  --raised: #fbeaf0;
+  --popover: #fff6fa;
+  --tint: 205, 40, 95;
+  --glass: 255, 246, 250;
+  --hover: rgba(var(--tint), 0.07);
+  --pressed: rgba(var(--tint), 0.12);
+
+  --border: #f0b5c9;
+  --border-strong: #e9a3ba;
+  --titlebar-line: #f0b5c9;
+
+  --text: #3b3b3b;
+  --muted: #6b4f59;    /* 5.1:1 on --sidebar */
+  --faint: #7d5f6a;    /* 4.0:1 on --sidebar */
+
+  --accent: #fd4674;
+  --accent-hover: #ff6b90;
+  --accent-soft: rgba(253, 70, 116, 0.18);
+  --accent-line: rgba(253, 70, 116, 0.6);
+  --on-accent: #ffffff;
+  --selection: rgba(253, 70, 116, 0.22);
+
+  --danger-bg: rgba(205, 49, 49, 0.1);
+  --danger-border: rgba(205, 49, 49, 0.3);
+  --danger-text: #c4262e;
+  --git-mod: #8a6100;
+  --git-new: #217a45;
+  --git-del: #c4262e;
+  --warn-bg: rgba(255, 200, 0, 0.15);
+  --warn-border: rgba(200, 150, 0, 0.4);
+  --warn-text: #7a5500;
+  --ok: #1f9d3a;
+  --caution: #c77400;
+
+  /* VS Code "Light+" text and syntax colours */
+  --code-text: #3b3b3b;
+  --line-number: #237893;
+  --link: #0451a5;
+  --tag: #9c5d00;
+  --syn-keyword: #0000ff;
+  --syn-number: #098658;
+  --syn-string: #a31515;
+  --syn-meta: #811f3f;
+  --syn-type: #267f99;
+  --syn-def: #001080;
+  --syn-fn: #795e26;
+  --syn-comment: #008000;
+  --syn-invalid: #cd3131;
+}
+
+/* Hot-pink status bar with white text. */
+:root[data-theme="pink"] .statusbar {
+  --chrome: #fd4674;
+  --hover: rgba(255, 255, 255, 0.15);
+  --text: #ffffff;
+  --muted: #ffffff;
+  --faint: #ffffff;
+  --accent: #ffffff; /* the open panel's icon: white on a lighter square */
+  --border: transparent;
+}
+
+/* Pane tabs: pale strip, pink tabs, as in VS Code's tab bar. */
+:root[data-theme="pink"] .workspace .dockview-theme-dark {
+  --dv-tabs-and-actions-container-background-color: #fff6fa;
+  --dv-activegroup-visiblepanel-tab-background-color: var(--chrome);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--chrome);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--raised);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--raised);
+}
+
+/* Habits, Finance and Today pages: white, not the darker sidebar pink. */
+:root[data-theme="pink"] :is(.habits, .today) {
+  background: var(--bg);
+}

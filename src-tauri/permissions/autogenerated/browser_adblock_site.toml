@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-browser-adblock-site"
+description = "Enables the browser_adblock_site command without any pre-configured scope."
+commands.allow = ["browser_adblock_site"]
+
+[[permission]]
+identifier = "deny-browser-adblock-site"
+description = "Denies the browser_adblock_site command without any pre-configured scope."
+commands.deny = ["browser_adblock_site"]

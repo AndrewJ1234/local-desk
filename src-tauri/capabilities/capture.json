@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "capture",
+  "description": "Capability for the quick-capture window: append a capture and hide itself; no file, terminal, dialog, or network access",
+  "windows": [
+    "capture"
+  ],
+  "permissions": [
+    "core:default",
+    "allow-capture",
+    "allow-hide-capture"
+  ]
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notes-with-text"
+description = "Enables the notes_with_text command without any pre-configured scope."
+commands.allow = ["notes_with_text"]
+
+[[permission]]
+identifier = "deny-notes-with-text"
+description = "Denies the notes_with_text command without any pre-configured scope."
+commands.deny = ["notes_with_text"]

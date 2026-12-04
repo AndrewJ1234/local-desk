@@ -1,0 +1,77 @@
+import { describe, expect, it } from "vitest";
+import { EditorSelection, EditorState } from "@codemirror/state";
+import { keymap } from "@codemirror/view";
+import { deleteMarkupBackward } from "@codemirror/lang-markdown";
+import { checkboxFrom, checkboxOnInput, continueList, notesMarkdown } from "./listEditing";
+
+/** The text after pressing Enter at the end of `doc` in a note. */
+function enter(doc: string): string {
+  let state = EditorState.create({ doc, extensions: notesMarkdown(), selection: EditorSelection.cursor(doc.length) });
+  continueList({ state, dispatch: (tr) => (state = tr.state) });
+  return state.doc.toString();
+}
+
+describe("notesMarkdown", () => {
+  it("binds Enter and Backspace to the Markdown list keys", () => {
+    const bindings = EditorState.create({ extensions: notesMarkdown() }).facet(keymap).flat();
+    expect(bindings.some((b) => b.key === "Enter" && b.run === continueList)).toBe(true);
+    expect(bindings.some((b) => b.key === "Backspace" && b.run === deleteMarkupBackward)).toBe(true);
+  });
+});
+
+describe("continueList", () => {
+  it("continues a to-do and a bullet", () => {
+    expect(enter("- [ ] milk")).toBe("- [ ] milk\n- [ ] ");
+    expect(enter("- [x] milk")).toBe("- [x] milk\n- [ ] ");
+    expect(enter("- milk")).toBe("- milk\n- ");
+  });
+
+  it("ends the list on an empty item", () => {
+    expect(enter("- [ ] milk\n- [ ] ")).toBe("- [ ] milk\n");
+    expect(enter("- milk\n- ")).toBe("- milk\n");
+  });
+});
+
+describe("checkboxFrom", () => {
+  it("turns a '[' at the line start into a to-do", () => {
+    expect(checkboxFrom("[")).toBe("- [ ] ");
+  });
+
+  it("adds no space after a '[ ]' typed in full, so the typed space is the only one", () => {
+    expect(checkboxFrom("[ ")).toBe("- [ ]");
+    expect(checkboxFrom("- [ ")).toBe("- [ ]");
+  });
+
+  it("keeps the indent and replaces a bullet", () => {
+    expect(checkboxFrom("  [")).toBe("  - [ ] ");
+    expect(checkboxFrom("- [")).toBe("- [ ] ");
+    expect(checkboxFrom("    * [")).toBe("    - [ ] ");
+  });
+
+  it("leaves brackets inside text alone", () => {
+    expect(checkboxFrom("see [")).toBeNull();
+    expect(checkboxFrom("- buy [")).toBeNull();
+    expect(checkboxFrom("[[")).toBeNull();
+    expect(checkboxFrom("")).toBeNull();
+  });
+});
+
+describe("checkboxOnInput", () => {
+  it("makes a to-do when a space is typed inside the auto-closed '[]'", () => {
+    expect(checkboxOnInput(" ", "- [", "]")).toBe("- [ ] ");
+    expect(checkboxOnInput(" ", "[", "]")).toBe("- [ ] ");
+    expect(checkboxOnInput(" ", "  - [", "]")).toBe("  - [ ] ");
+  });
+
+  it("still makes a to-do on ']'", () => {
+    expect(checkboxOnInput("]", "- [", "")).toBe("- [ ] ");
+    expect(checkboxOnInput("]", "- [ ", "]")).toBe("- [ ]");
+  });
+
+  it("leaves other spaces alone", () => {
+    expect(checkboxOnInput(" ", "- [", "")).toBeNull();
+    expect(checkboxOnInput(" ", "see [", "]")).toBeNull();
+    expect(checkboxOnInput(" ", "- milk", "")).toBeNull();
+    expect(checkboxOnInput("x", "- [", "]")).toBeNull();
+  });
+});
