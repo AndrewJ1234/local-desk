@@ -12,3 +12,7 @@ export function iconBarClick(
 ): { panel: SidebarPanel; open: boolean } {
   return { panel: clicked, open: !(clicked === active && open) };
 }
+
+/** Where a panel key (⌘⇧E Files, ⌃⇧G Git) shows its panel: Notes keeps Files; the rest go to Code. */
+export const panelKeyWorkspace = (ws: string, panel: SidebarPanel): "code" | "notes" =>
+  ws === "notes" && iconsFor("notes").includes(panel) ? "notes" : "code";

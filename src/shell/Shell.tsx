@@ -59,8 +59,9 @@ type SearchProps = {
   onOpenSubject(subject: string): void;
 };
 import { GitSidebar } from "../sidebars/GitSidebar";
+import { Icon } from "./Icon";
 import { IconBar } from "./IconBar";
-import { iconBarClick, iconsFor, type SidebarPanel } from "./iconBarClick";
+import { iconBarClick, iconsFor, panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
 
 const COMPONENTS = {
   terminal: TerminalPane,
@@ -326,6 +327,10 @@ export function Shell() {
   };
   const activeRef = useRef(active);
   activeRef.current = active;
+  const panelsRef = useRef(panels);
+  panelsRef.current = panels;
+  const sidebarsRef = useRef(sidebars);
+  sidebarsRef.current = sidebars;
 
   // Open code projects: one dock each. `loaded` stays false until settings say which one is active.
   const [projects, setProjects] = useState<Project[]>([]);
@@ -435,16 +440,16 @@ export function Shell() {
     setSearchMode("code");
   };
 
-  // Drag the sidebar's right edge to resize; dragging it nearly shut closes it (⌘B reopens).
+  // Drag the sidebar's left edge to resize (it sits on the right); dragging it nearly shut closes it (⌘B reopens).
   const startResize = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
     const handle = e.currentTarget;
-    const left = handle.parentElement!.getBoundingClientRect().left;
+    const right = handle.parentElement!.getBoundingClientRect().right;
     handle.setPointerCapture(e.pointerId);
     document.body.classList.add("resizing");
     let width = sidebarWidth;
     const onMove = (ev: PointerEvent) => {
-      width = ev.clientX - left;
+      width = right - ev.clientX;
       setSidebarWidth(sidebarLiveWidth(width));
     };
     const onUp = () => {
@@ -561,6 +566,12 @@ export function Shell() {
       else if (id === "search-notes") (activeRef.current === "code" ? searchCode : searchNotes)();
       else if (id === "go-to-file") setFileOpen(true);
       else if (id === "toggle-terminal") shell.toggleTerminal();
+      else if (id === "show-files" || id === "show-git") {
+        const panel = id === "show-files" ? "files" : "git";
+        const ws = panelKeyWorkspace(activeRef.current, panel);
+        switchTo(ws);
+        showPanel(ws, panel);
+      }
     }).then((u) => (disposed ? u() : (off = u)));
     return () => {
       disposed = true;
@@ -572,33 +583,21 @@ export function Shell() {
   const hasIconBar = active === "code" || active === "notes";
   const showsSidebar = hasIconBar && sidebars[active];
   const panel = hasIconBar ? panels[active] : undefined;
+  // Reads refs: the menu listener (⌘⇧E, ⌃⇧G) is registered once.
+  function showPanel(ws: "code" | "notes", clicked: SidebarPanel) {
+    if (ws === "notes" && clicked === "git") return;
+    const next = iconBarClick(clicked, panelsRef.current[ws], sidebarsRef.current[ws]);
+    setPanels((prev) => ({ ...prev, [ws]: next.panel }));
+    setSidebarOpen(ws, () => next.open);
+  }
   const clickIcon = (clicked: SidebarPanel) => {
-    if (!hasIconBar) return;
-    const next = iconBarClick(clicked, panels[active], sidebars[active]);
-    if (active === "notes" && next.panel === "git") return;
-    setPanels((prev) => ({ ...prev, [active]: next.panel }));
-    setSidebarOpen(active, () => next.open);
+    if (active === "code" || active === "notes") showPanel(active, clicked);
   };
 
   return (
     <div className="shell">
       <WorkspaceTabs active={active} onSelect={switchTo} />
       <div className="shell-main">
-        {hasIconBar && <IconBar panels={iconsFor(active)} active={sidebars[active] ? panels[active] : null} onClick={clickIcon} />}
-        {showsSidebar && (
-          <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
-            <div className="sidebar-content">
-              <Sidebar ws={active} panel={panel} search={searchProps} />
-            </div>
-            <div
-              className="sidebar-resizer"
-              role="separator"
-              aria-orientation="vertical"
-              aria-label="Resize sidebar"
-              onPointerDown={startResize}
-            />
-          </aside>
-        )}
         <div className="workspace-stack">
           {WORKSPACES.map((w) => (
             <section
@@ -641,10 +640,41 @@ export function Shell() {
             </section>
           ))}
         </div>
+        {showsSidebar && (
+          <aside className="sidebar" style={{ width: sidebarWidth, flexBasis: sidebarWidth }}>
+            <div className="sidebar-content">
+              <Sidebar ws={active} panel={panel} search={searchProps} />
+            </div>
+            <div
+              className="sidebar-resizer"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize sidebar"
+              onPointerDown={startResize}
+            />
+          </aside>
+        )}
       </div>
       <footer className="statusbar">
-        <span>⌘K palette · ⌘P go to file · ⌘B sidebar · ⌘⇧N capture · ⌥Space dictate · ⌘1–6 workspaces</span>
-        <DictationButton />
+        {hasIconBar ? (
+          <IconBar panels={iconsFor(active)} active={sidebars[active] ? panels[active] : null} onClick={clickIcon} />
+        ) : (
+          <span />
+        )}
+        <div className="statusbar-right">
+          {active === "code" && (
+            <button
+              className="icon-btn"
+              aria-label="Toggle terminal"
+              title="Terminal (⌃`)"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => shell.toggleTerminal()}
+            >
+              <Icon name="terminal" size={14} />
+            </button>
+          )}
+          <DictationButton />
+        </div>
       </footer>
       <DictationBar />
       <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} />

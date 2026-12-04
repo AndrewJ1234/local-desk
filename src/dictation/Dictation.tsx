@@ -211,7 +211,7 @@ export function DictationButton() {
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => void (on ? stopDictation() : startDictation())}
     >
-      <Icon name="mic" size={12} />
+      <Icon name="mic" size={14} />
     </button>
   );
 }

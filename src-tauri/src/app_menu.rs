@@ -15,7 +15,9 @@ fn event_for(id: &str) -> Option<(&'static str, &str)> {
         "new-tab" => Some(("menu://new-tab", "")),
         "close-tab" => Some(("menu://close-tab", "")),
         "ws-1" | "ws-2" | "ws-3" | "ws-4" | "ws-5" | "ws-6" | "palette" | "go-to-file"
-        | "sidebar" | "search-notes" | "toggle-terminal" => Some(("menu://app", id)),
+        | "sidebar" | "search-notes" | "toggle-terminal" | "show-files" | "show-git" => {
+            Some(("menu://app", id))
+        }
         _ => match id.strip_prefix("browser-")? {
             "location" | "reload" | "back" | "forward" | "space-1" | "space-2" | "space-3"
             | "space-4" | "space-5" | "space-6" | "space-7" | "space-8" | "space-9" | "save" => {
@@ -79,6 +81,9 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     view.append(&item("palette", "Command Palette", true, "CmdOrCtrl+K")?)?;
     view.append(&item("go-to-file", "Go to File", true, "CmdOrCtrl+P")?)?;
     view.append(&item("sidebar", "Toggle Sidebar", true, "CmdOrCtrl+B")?)?;
+    // VS Code's keys for these panels.
+    view.append(&item("show-files", "Files", true, "CmdOrCtrl+Shift+E")?)?;
+    view.append(&item("show-git", "Git", true, "Ctrl+Shift+G")?)?;
     // Control + ` (not ⌘): the terminal under the file in Code, like VS Code.
     view.append(&item("toggle-terminal", "Toggle Terminal", true, "Ctrl+`")?)?;
     view.append(&item(
@@ -197,6 +202,8 @@ mod tests {
             event_for("toggle-terminal"),
             Some(("menu://app", "toggle-terminal"))
         );
+        assert_eq!(event_for("show-files"), Some(("menu://app", "show-files")));
+        assert_eq!(event_for("show-git"), Some(("menu://app", "show-git")));
         assert_eq!(
             event_for("browser-space-9"),
             Some(("menu://browser", "space-9"))
