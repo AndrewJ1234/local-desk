@@ -36,6 +36,7 @@ import { registerShellActions, shell } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
+import { formatNoteStats, useNoteStats } from "./noteStats";
 import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
 import { NewTabPane } from "../notes/NewTabPane";
@@ -305,6 +306,7 @@ export function Shell() {
     () => Object.fromEntries(WORKSPACES.map((w) => [w.id, loadSidebar(w.id)])) as Record<WorkspaceId, boolean>,
   );
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
+  const noteStats = useNoteStats();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const dictationShown = useDictationBarShown();
   const [fileOpen, setFileOpen] = useState(false);
@@ -666,6 +668,7 @@ export function Shell() {
           <span />
         )}
         <div className="statusbar-right">
+          {active === "notes" && noteStats && <span>{formatNoteStats(noteStats)}</span>}
           {active === "code" && (
             <button
               className="icon-btn"
