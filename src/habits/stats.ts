@@ -192,6 +192,26 @@ export function streak(h: Habit, marks: Marks, today: Date): number {
   return n;
 }
 
+/** Longest run ever, same daily/weekly rules as `streak`. */
+export function bestStreak(h: Habit, marks: Marks, today: Date): number {
+  const prefix = `${h.id}:`;
+  const first = [...marks].filter((k) => k.startsWith(prefix)).map((k) => k.slice(prefix.length)).sort()[0];
+  if (!first) return 0;
+  const [y, m, d] = first.split("-").map(Number);
+  const weekly = h.rhythm === "weekly";
+  const step = weekly ? 7 : 1;
+  const done = (from: Date) => range(from, step).some((day) => has(marks, h, day));
+  const last = weekly ? mondayOf(today) : today;
+  let at = weekly ? mondayOf(new Date(y, m - 1, d)) : new Date(y, m - 1, d);
+  let run = 0;
+  let best = 0;
+  for (; iso(at) <= iso(last); at = addDays(at, step)) {
+    run = done(at) ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
 export interface Trend {
   points: { label: string; value: number }[];
   avg: number | null;
