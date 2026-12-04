@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { basicSetup } from "codemirror";
 import { EditorView, keymap } from "@codemirror/view";
 import { Compartment, EditorState } from "@codemirror/state";
+import { gotoLine } from "@codemirror/search";
 import {
   HighlightStyle,
   LanguageDescription,
@@ -228,6 +229,8 @@ export function NoteEditor(props: NoteEditorProps) {
                   })
                 : [],
               keymap.of([
+                // Cursor / VS Code's Go to Line (CodeMirror's own key, ⌘⌥G, also works).
+                { key: "Ctrl-g", run: gotoLine, preventDefault: true },
                 {
                   key: "Mod-s",
                   preventDefault: true,
