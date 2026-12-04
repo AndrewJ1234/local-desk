@@ -59,15 +59,6 @@
   --syn-invalid: #cd3131;
 }
 
-/* Dark icon bar, as in the screenshot. */
-:root[data-theme="pink"] .icon-bar {
-  --sidebar: #2e2538;
-  --hover: rgba(255, 255, 255, 0.08);
-  --muted: #e6dfee;
-  --faint: #b9adc4;
-  --border: transparent;
-}
-
 /* Hot-pink status bar with white text. */
 :root[data-theme="pink"] .statusbar {
   --chrome: #fd4674;
@@ -75,6 +66,7 @@
   --text: #ffffff;
   --muted: #ffffff;
   --faint: #ffffff;
+  --accent: #ffffff; /* the open panel's icon: white on a lighter square */
   --border: transparent;
 }
 

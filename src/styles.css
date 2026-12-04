@@ -234,7 +234,7 @@ button.primary:active { background: color-mix(in srgb, var(--accent) 88%, #000);
   align-items: center;
   justify-content: space-between;
   flex: 0 0 auto;
-  padding: 3px 12px;
+  padding: 2px 6px;
   background: var(--chrome);
   border-top: 1px solid var(--border);
   color: var(--faint);
@@ -245,14 +245,12 @@ button.primary:active { background: color-mix(in srgb, var(--accent) 88%, #000);
 /* ==========================================================================
    Icon bar
    ========================================================================== */
-.icon-bar {
-  flex: 0 0 auto;
+/* Status-bar panel toggles (left) and terminal + mic (right). */
+.icon-bar,
+.statusbar-right {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 8px 6px;
-  background: var(--sidebar);
-  border-right: 1px solid var(--border);
+  align-items: center;
+  gap: 2px;
 }
 .icon-btn {
   display: flex;
@@ -261,6 +259,7 @@ button.primary:active { background: color-mix(in srgb, var(--accent) 88%, #000);
   border-radius: var(--radius);
   color: var(--faint);
 }
+.statusbar .icon-btn { padding: 3px 4px; border-radius: var(--radius-xs); }
 .icon-btn:hover { background: var(--hover); color: var(--muted); }
 .icon-btn.active { background: var(--hover); color: var(--accent); }
 
@@ -272,7 +271,7 @@ button.primary:active { background: color-mix(in srgb, var(--accent) 88%, #000);
   flex: 0 0 auto;
   overflow: hidden;
   background: var(--sidebar);
-  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
 }
 .sidebar-content {
   height: 100%;
@@ -281,7 +280,7 @@ button.primary:active { background: color-mix(in srgb, var(--accent) 88%, #000);
 .sidebar-resizer {
   position: absolute;
   top: 0;
-  right: 0;
+  left: 0;
   width: 6px;
   height: 100%;
   cursor: col-resize;
@@ -1156,9 +1155,9 @@ body.resizing {
    ========================================================================== */
 .statusbar-mic {
   display: flex;
-  padding: 2px 4px;
+  padding: 3px 4px;
   border: 0;
-  border-radius: var(--radius);
+  border-radius: var(--radius-xs);
   background: none;
   color: var(--faint);
 }
