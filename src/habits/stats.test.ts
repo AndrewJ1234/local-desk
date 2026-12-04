@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Habit, UsageRow } from "../lib/api";
-import { addDays, iso, markedRow, measuredRow, periodDays, streak, topSentence, trend } from "./stats";
+import { addDays, bestStreak, iso, markedRow, measuredRow, periodDays, streak, topSentence, trend } from "./stats";
 
 const TODAY = new Date(2026, 10, 8); // Sunday, Nov 8 2026
 const habit = (h: Partial<Habit>): Habit => ({
@@ -127,6 +127,34 @@ describe("streak", () => {
   it("weekly: four weeks in a row → 4", () => {
     const days = ["2026-11-05", "2026-10-29", "2026-10-22", "2026-10-15"];
     expect(streak(habit({ rhythm: "weekly" }), marksOf(1, days), TODAY)).toBe(4);
+  });
+});
+
+describe("bestStreak", () => {
+  const run = (end: string, n: number) => {
+    const [y, m, d] = end.split("-").map(Number);
+    return Array.from({ length: n }, (_, i) => iso(addDays(new Date(y, m - 1, d), -i)));
+  };
+  it("no marks → 0", () => {
+    expect(bestStreak(habit({}), marksOf(1, []), TODAY)).toBe(0);
+  });
+  it("one run of 3 days, ended a while ago", () => {
+    expect(bestStreak(habit({}), marksOf(1, run("2026-11-03", 3)), TODAY)).toBe(3);
+  });
+  it("older run of 5 beats current run of 2", () => {
+    const days = [...run("2026-10-10", 5), ...run("2026-11-07", 2)];
+    const marks = marksOf(1, days);
+    expect(bestStreak(habit({}), marks, TODAY)).toBe(5);
+    expect(streak(habit({}), marks, TODAY)).toBe(2);
+  });
+  it("weekly: older 3-week run beats current 1-week run", () => {
+    const days = ["2026-09-30", "2026-10-07", "2026-10-14", "2026-11-05"];
+    expect(bestStreak(habit({ rhythm: "weekly" }), marksOf(1, days), TODAY)).toBe(3);
+  });
+  it("best >= current", () => {
+    const marks = marksOf(1, run("2026-11-08", 4));
+    expect(bestStreak(habit({}), marks, TODAY)).toBe(4);
+    expect(bestStreak(habit({}), marks, TODAY)).toBeGreaterThanOrEqual(streak(habit({}), marks, TODAY));
   });
 });
 
