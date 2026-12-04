@@ -191,3 +191,12 @@ export function toggleBottomTerminal(api: DockviewApi): void {
   api.maximizeGroup(shown);
   shown.api.setActive();
 }
+
+/** ⌘⇧] / ⌘⇧[: the next or previous tab in the focused group, wrapping at the ends. */
+export function cycleTab(api: DockviewApi, step: 1 | -1): void {
+  const group = api.activeGroup;
+  if (!group?.activePanel) return;
+  const tabs = group.panels;
+  const i = tabs.indexOf(group.activePanel);
+  tabs[(i + step + tabs.length) % tabs.length].api.setActive();
+}

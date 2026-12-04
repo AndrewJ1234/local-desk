@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { closeEditors, confirmClose, terminalTitle, toggleBottomTerminal, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
+import { closeEditors, confirmClose, cycleTab, terminalTitle, toggleBottomTerminal, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -265,5 +265,36 @@ describe("openPane from the ⌃` terminal", () => {
     } as unknown as DockviewApi);
     openPane("code", { kind: "editor", path: "/p/b.ts" });
     expect(added[0].position).toEqual({ referenceGroup: files });
+  });
+});
+
+describe("cycleTab (⌘⇧] / ⌘⇧[)", () => {
+  const make = (activeId: string | null) => {
+    const log: string[] = [];
+    const panels = ["a", "b", "c"].map((id) => ({ id, api: { setActive: () => void log.push(id) } }));
+    const group = { panels, activePanel: panels.find((p) => p.id === activeId) };
+    const api = { activeGroup: activeId === null ? undefined : group } as unknown as DockviewApi;
+    return { api, log };
+  };
+
+  it("moves to the next tab in the focused group and wraps", () => {
+    const f = make("b");
+    cycleTab(f.api, 1);
+    expect(f.log).toEqual(["c"]);
+    const g = make("c");
+    cycleTab(g.api, 1);
+    expect(g.log).toEqual(["a"]);
+  });
+
+  it("moves to the previous tab and wraps", () => {
+    const f = make("a");
+    cycleTab(f.api, -1);
+    expect(f.log).toEqual(["c"]);
+  });
+
+  it("does nothing without a focused group", () => {
+    const f = make(null);
+    cycleTab(f.api, 1);
+    expect(f.log).toEqual([]);
   });
 });

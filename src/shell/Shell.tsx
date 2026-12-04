@@ -25,7 +25,7 @@ import {
   sidebarLiveWidth,
 } from "./layoutStore";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
-import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
+import { basename, confirmClose, cycleTab, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
 import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
@@ -566,6 +566,10 @@ export function Shell() {
       else if (id === "search-notes") (activeRef.current === "code" ? searchCode : searchNotes)();
       else if (id === "go-to-file") setFileOpen(true);
       else if (id === "toggle-terminal") shell.toggleTerminal();
+      else if (id === "next-tab" || id === "prev-tab") {
+        const dock = workspaceApi(activeRef.current);
+        if (dock) cycleTab(dock, id === "next-tab" ? 1 : -1);
+      }
       else if (id === "show-files" || id === "show-git") {
         const panel = id === "show-files" ? "files" : "git";
         const ws = panelKeyWorkspace(activeRef.current, panel);

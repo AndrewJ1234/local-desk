@@ -9,6 +9,7 @@ import { terminalTitle, type PaneParams } from "../shell/panes";
 import { on } from "../lib/events";
 import { loadTheme } from "../theme/theme";
 import { tabColor, withTabColor } from "../code/tabColor";
+import { terminalKeyText } from "./terminalKeys";
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
@@ -90,6 +91,13 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     fit.fit();
 
     let id: number | undefined;
+    term.attachCustomKeyEventHandler((e) => {
+      const text = e.type === "keydown" ? terminalKeyText(e) : null;
+      if (text === null) return true;
+      e.preventDefault();
+      if (id !== undefined) void api.termWrite(id, text);
+      return false;
+    });
     let cancelled = false;
     const offs: Array<() => void> = [];
 
