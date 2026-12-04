@@ -6,6 +6,7 @@ import {
   loadSidebarWidth,
   saveActiveWorkspace,
   saveLayout,
+  saveLayoutKey,
   saveSidebar,
   saveSidebarWidth,
   sidebarDrag,
@@ -92,5 +93,20 @@ describe("sidebar live drag", () => {
     expect(sidebarLiveWidth(40)).toBe(40);
     expect(sidebarLiveWidth(-25)).toBe(0);
     expect(sidebarLiveWidth(900)).toBe(600);
+  });
+});
+
+describe("saving a layout", () => {
+  it("never saves a terminal's first command, so a restart does not rerun it", () => {
+    const json = {
+      panels: { t: { id: "t", params: { kind: "terminal", run: "gh auth login", title: "x" } } },
+    } as unknown as SerializedDockview;
+    saveLayout("code", json);
+    saveLayoutKey("project:/a", json);
+    for (const key of ["layout:code", "project:/a"]) {
+      const saved = localStorage.getItem(key)!;
+      expect(saved).not.toContain("gh auth login");
+      expect(saved).toContain('"title":"x"');
+    }
   });
 });

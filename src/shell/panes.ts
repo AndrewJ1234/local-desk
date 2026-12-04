@@ -4,7 +4,8 @@ import type { SpaceColor } from "../browser/tabs";
 import { insertIndex } from "../code/tabOrder";
 
 export type PaneParams =
-  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor; below?: boolean } // below: made by ⌃`
+  // below: made by ⌃`. run: typed into the shell once after it starts; never saved (see spawnedTerminalParams).
+  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor; below?: boolean; run?: string }
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
   | { kind: "timeline"; subject: string }
@@ -50,6 +51,14 @@ export function workspaceOf(panelId: string): WorkspaceId | undefined {
 
 export function basename(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
+}
+
+type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
+
+/** A started terminal's params: its real cwd, and `run` removed (dockview deletes keys set to
+ *  `undefined`) so a restored layout never runs it again. */
+export function spawnedTerminalParams(params: TerminalParams, cwd: string): TerminalParams {
+  return { ...params, cwd, run: undefined };
 }
 
 /** A terminal tab's title: the owner's custom name wins; empty or missing means the folder name. */

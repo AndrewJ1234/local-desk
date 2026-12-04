@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { closeEditors, confirmClose, cycleTab, terminalTitle, toggleBottomTerminal, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
+import { closeEditors, confirmClose, cycleTab, terminalTitle, spawnedTerminalParams, toggleBottomTerminal, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -296,5 +296,14 @@ describe("cycleTab (⌘⇧] / ⌘⇧[)", () => {
     const f = make(null);
     cycleTab(f.api, 1);
     expect(f.log).toEqual([]);
+  });
+});
+
+describe("spawnedTerminalParams", () => {
+  it("drops the first command once the terminal has started", () => {
+    const p = spawnedTerminalParams({ kind: "terminal", run: "echo hi", title: "x" }, "/repo");
+    expect(p).toEqual({ kind: "terminal", title: "x", cwd: "/repo", run: undefined });
+    // The key must be present as undefined: that is what makes dockview delete the old value.
+    expect(Object.keys(p)).toContain("run");
   });
 });
