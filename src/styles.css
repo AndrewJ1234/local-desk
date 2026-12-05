@@ -1165,6 +1165,15 @@ body.resizing {
 }
 .statusbar-mic:hover { background: var(--hover); color: var(--text); }
 .statusbar-mic.on { color: var(--danger-text); }
+.statusbar-text-btn {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--faint);
+  font-size: 12px;
+}
+.statusbar-text-btn:hover { background: var(--hover); color: var(--text); }
 .dictation-bar {
   position: fixed;
   left: 50%;

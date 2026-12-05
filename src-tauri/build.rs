@@ -91,6 +91,7 @@ const COMMANDS: &[&str] = &[
     "git_log",
     "git_ignored",
     "git_changes",
+    "github_login",
 ];
 
 fn main() {

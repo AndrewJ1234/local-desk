@@ -440,4 +440,6 @@ export interface GitChange {
 }
 /** Changed files in the active project; empty when it is not a git repository. */
 export const gitChanges = () => invoke<GitChange[]>("git_changes");
+/** The signed-in GitHub login from gh's config; `null` when signed out. Never the token. */
+export const githubLogin = () => invoke<string | null>("github_login");
 export const notesWithText = (text: string) => invoke<string[]>("notes_with_text", { text });

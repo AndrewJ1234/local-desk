@@ -7,7 +7,7 @@ import { downloadModel, startDictation } from "../dictation/Dictation";
 import { emit } from "../lib/events";
 import { browserStore } from "../browser/store";
 import { setTheme } from "../theme/theme";
-import { GITHUB_SIGN_IN } from "../github/signIn";
+import { signInToGitHub } from "../github/signIn";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -121,10 +121,7 @@ export const COMMANDS: Command[] = [
   {
     id: "github-sign-in",
     label: "Sign in to GitHub",
-    run: () => {
-      shell.switchWorkspace("code");
-      openPane("code", { kind: "terminal", run: GITHUB_SIGN_IN });
-    },
+    run: signInToGitHub,
   },
   { id: "split-right", label: "New terminal to the right", run: () => shell.split("right") },
   { id: "split-down", label: "New terminal below", run: () => shell.split("below") },

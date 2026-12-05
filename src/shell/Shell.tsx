@@ -60,6 +60,7 @@ type SearchProps = {
   onOpenSubject(subject: string): void;
 };
 import { GitSidebar } from "../sidebars/GitSidebar";
+import { GitHubStatus } from "../github/GitHubStatus";
 import { TerminalActions } from "./TerminalActions";
 import { Icon } from "./Icon";
 import { IconBar } from "./IconBar";
@@ -674,6 +675,7 @@ export function Shell() {
           <span />
         )}
         <div className="statusbar-right">
+          <GitHubStatus />
           {active === "notes" && noteStats && <span>{formatNoteStats(noteStats)}</span>}
           {active === "code" && (
             <button

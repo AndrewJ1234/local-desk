@@ -97,6 +97,7 @@
     "allow-git-status",
     "allow-git-log",
     "allow-git-ignored",
-    "allow-git-changes"
+    "allow-git-changes",
+    "allow-github-login"
   ]
 }
