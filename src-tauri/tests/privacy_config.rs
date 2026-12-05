@@ -299,6 +299,8 @@ const MAIN_PERMS: &[&str] = &[
     "allow-git-log",
     "allow-git-ignored",
     "allow-git-changes",
+    // Reads the GitHub login name from gh's config; no token, no network.
+    "allow-github-login",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
@@ -340,6 +342,15 @@ fn main_window_capability_is_exact() {
     assert_eq!(cap["webviews"], serde_json::json!(["main"]));
     assert!(cap["remote"].is_null(), "remote URLs must not get IPC");
     assert_eq!(permissions(&cap), MAIN_PERMS);
+}
+
+/// The GitHub status reader only reads a file: no process, no network, no token.
+#[test]
+fn github_module_reads_login_only() {
+    let src = read("src/github.rs");
+    for banned in ["Command::", "ureq", "TcpStream", "oauth_token\")", "keyring"] {
+        assert!(!src.contains(banned), "github.rs must not use {banned}");
+    }
 }
 
 /// `*` matches any run of characters, as in Tauri's capability patterns.
