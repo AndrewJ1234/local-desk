@@ -8,6 +8,7 @@ pub mod git;
 pub mod github;
 pub mod habits;
 pub mod index;
+pub mod lsp;
 pub mod markets;
 pub mod money;
 pub mod notes;
