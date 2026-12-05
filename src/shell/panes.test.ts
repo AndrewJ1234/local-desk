@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { closeEditors, confirmClose, cycleTab, terminalTitle, spawnedTerminalParams, toggleBottomTerminal, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
-import type { DockviewApi } from "dockview-react";
+import { addTerminal, closeEditors, confirmClose, cycleTab, terminalTitle, spawnedTerminalParams, toggleBottomTerminal, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
+import type { DockviewApi, DockviewGroupPanel } from "dockview-react";
 
 describe("closing editor tabs", () => {
   it("closes a clean tab without asking", async () => {
@@ -305,5 +305,30 @@ describe("spawnedTerminalParams", () => {
     expect(p).toEqual({ kind: "terminal", title: "x", cwd: "/repo", run: undefined });
     // The key must be present as undefined: that is what makes dockview delete the old value.
     expect(Object.keys(p)).toContain("run");
+  });
+});
+
+describe("addTerminal (terminal header buttons)", () => {
+  const run = (active: PaneParams | undefined, opts?: { run?: string; right?: boolean }) => {
+    const added: Array<{ params: PaneParams; position: { referenceGroup: unknown; direction?: string } }> = [];
+    const group = { activePanel: active && { params: active } } as unknown as DockviewGroupPanel;
+    addTerminal({ addPanel: ((o: (typeof added)[number]) => void added.push(o)) as never }, group, opts);
+    return { added: added[0], group };
+  };
+
+  it("opens in the same group, in the active terminal's folder", () => {
+    const { added, group } = run({ kind: "terminal", cwd: "/p/app" });
+    expect(added.params).toEqual({ kind: "terminal", cwd: "/p/app" });
+    expect(added.position).toEqual({ referenceGroup: group });
+  });
+
+  it("splits to the right and types `run` once", () => {
+    const { added } = run({ kind: "terminal", cwd: "/p" }, { run: "claude", right: true });
+    expect(added.params).toEqual({ kind: "terminal", cwd: "/p", run: "claude" });
+    expect(added.position.direction).toBe("right");
+  });
+
+  it("ignores a non-terminal active pane's folder", () => {
+    expect(run({ kind: "editor", path: "/p/a.ts" }).added.params).toEqual({ kind: "terminal" });
   });
 });
