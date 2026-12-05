@@ -120,6 +120,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             notes::get_settings,
+            settings::set_ai_command,
             notes::set_project_dir,
             notes::list_dir,
             notes::list_notes,
