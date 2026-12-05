@@ -28,8 +28,8 @@ export function TerminalActions({ containerApi, api, group, activePanel }: IDock
   );
   return (
     <div className="term-actions">
-      {btn("New…", "plus", (e) => setMenuAt(e.currentTarget.getBoundingClientRect()))}
-      {btn("New AI terminal", "sparkle", newAi)}
+      {btn("New terminal (⌃`)", "plus", (e) => setMenuAt(e.currentTarget.getBoundingClientRect()))}
+      {btn("New AI terminal (⌘⇧R)", "sparkle", newAi)}
       {btn("Split terminal", "split", () => addTerminal(containerApi, group, { right: true }))}
       {max
         ? btn("Restore panel size", "restore", () => api.exitMaximized())
