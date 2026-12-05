@@ -234,6 +234,7 @@ const MAIN_PERMS: &[&str] = &[
     "allow-model-cancel",
     "allow-model-delete",
     "allow-set-dictation-shortcut",
+    "allow-set-ai-command",
     "allow-set-nudge",
     // Microphone on/off for dictation; only text comes back to the window.
     "allow-dictation-start",
