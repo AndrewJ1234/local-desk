@@ -37,6 +37,7 @@ import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
 import { formatNoteStats, useNoteStats } from "./noteStats";
+import { stopProject } from "../code/lsp";
 import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
 import { NewTabPane } from "../notes/NewTabPane";
@@ -90,7 +91,7 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
 }
 
 /** The Code project folder, for file tab folder hints; undefined outside Code (no hints). */
-const TabRoot = createContext<string | undefined>(undefined);
+export const TabRoot = createContext<string | undefined>(undefined);
 
 /** "ui/" for a Code file tab (nearest folder; more when two tabs would read the same). */
 function useFolderHint(props: IDockviewPanelHeaderProps): { hint: string; rel?: string } {
@@ -396,6 +397,7 @@ export function Shell() {
     });
     if (!ok) return;
     commitProjects(rest);
+    stopProject(path);
     codeApis.current.delete(path);
     unregisterExtraApi("code", path);
     if (activeProjectRef.current !== path) {

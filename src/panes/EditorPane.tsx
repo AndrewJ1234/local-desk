@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { IDockviewPanelProps } from "dockview-react";
 import * as api from "../lib/api";
 import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
 import { NoteEditor } from "../notes/NoteEditor";
+import { TabRoot } from "../shell/Shell";
 import { wordStats } from "../notes/wordCount";
 import { setNoteStats } from "../shell/noteStats";
 import { Connections } from "../notes/Connections";
@@ -40,6 +41,7 @@ function DailyNav({ path, open }: { path: string; open(path: string): void }) {
 
 export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
   const path = props.params.path;
+  const root = useContext(TabRoot);
   const [dirty, setDirty] = useState(false);
   const ws = () => workspaceOf(props.api.id) ?? "notes";
 
@@ -71,6 +73,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
       {isDailyPath(path) && <DailyNav path={path} open={(p) => openPane(ws(), { kind: "editor", path: p })} />}
       <NoteEditor
         path={path}
+        root={root}
         line={props.params.line}
         onDirty={setDirty}
         onText={(text) => {
