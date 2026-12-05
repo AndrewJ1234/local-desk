@@ -113,6 +113,21 @@ export function closeEditors(path: string): void {
   }
 }
 
+/** Open editor tabs in the active Code and Notes docks, one per path per workspace (⌘K "Open tabs"). */
+export function openEditorTabs(): Array<{ ws: "code" | "notes"; path: string }> {
+  const out: Array<{ ws: "code" | "notes"; path: string }> = [];
+  for (const ws of ["code", "notes"] as const) {
+    const seen = new Set<string>();
+    for (const p of apis.get(ws)?.panels ?? []) {
+      const x = p.params as PaneParams | undefined;
+      if (x?.kind !== "editor" || seen.has(x.path)) continue;
+      seen.add(x.path);
+      out.push({ ws, path: x.path });
+    }
+  }
+  return out;
+}
+
 /** Opens a pane in `ws`; with `position`, beside the active pane (split screen). */
 export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): void {
   const api = apis.get(ws);

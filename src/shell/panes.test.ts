@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { addTerminal, closeEditors, confirmClose, cycleTab, terminalTitle, spawnedTerminalParams, toggleBottomTerminal, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
+import { addTerminal, closeEditors, confirmClose, cycleTab, terminalTitle, spawnedTerminalParams, toggleBottomTerminal, isPanelDirty, openEditorTabs, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi, DockviewGroupPanel } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -330,5 +330,22 @@ describe("addTerminal (terminal header buttons)", () => {
 
   it("ignores a non-terminal active pane's folder", () => {
     expect(run({ kind: "editor", path: "/p/a.ts" }).added.params).toEqual({ kind: "terminal" });
+  });
+});
+
+describe("openEditorTabs", () => {
+  const dock = (params: PaneParams[]) => ({ panels: params.map((p) => ({ params: p })) }) as unknown as DockviewApi;
+
+  it("lists each open editor once per workspace, skipping other tabs", () => {
+    registerWorkspaceApi("code", dock([
+      { kind: "editor", path: "/p/a.ts" },
+      { kind: "terminal" },
+      { kind: "editor", path: "/p/a.ts" },
+    ]));
+    registerWorkspaceApi("notes", dock([{ kind: "editor", path: "/n/n.md" }, { kind: "graph" }]));
+    expect(openEditorTabs()).toEqual([
+      { ws: "code", path: "/p/a.ts" },
+      { ws: "notes", path: "/n/n.md" },
+    ]);
   });
 });
