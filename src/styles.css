@@ -254,12 +254,14 @@ button.primary:active { background: color-mix(in srgb, var(--accent) 88%, #000);
 }
 .icon-btn {
   display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 6px;
   background: transparent;
   border-radius: var(--radius);
   color: var(--faint);
 }
-.statusbar .icon-btn { padding: 3px 4px; border-radius: var(--radius-xs); }
+.statusbar .icon-btn { padding: 3px; border-radius: var(--radius-xs); }
 .icon-btn:hover { background: var(--hover); color: var(--muted); }
 .icon-btn.active { background: var(--hover); color: var(--accent); }
 
@@ -1782,7 +1784,7 @@ body.resizing {
 /* Terminal group header buttons (TerminalActions): tiny, muted, grey hover like the tabs. */
 .term-actions { display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 6px; }
 .term-action {
-  display: grid; place-items: center; width: 22px; height: 22px;
+  display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
   border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer;
 }
 .term-action:hover { background: var(--hover); color: var(--text); }
