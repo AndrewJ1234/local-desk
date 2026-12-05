@@ -3,7 +3,7 @@ import type { IDockviewPanelProps } from "dockview-react";
 import * as api from "../lib/api";
 import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
 import { NoteEditor } from "../notes/NoteEditor";
-import { TabRoot } from "../shell/Shell";
+import { TabRoot } from "../shell/tabRoot";
 import { wordStats } from "../notes/wordCount";
 import { setNoteStats } from "../shell/noteStats";
 import { languageName, setEditorStatus, type EditorStatus } from "../code/editorStatus";

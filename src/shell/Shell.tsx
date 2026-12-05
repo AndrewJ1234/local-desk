@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { DockviewApi } from "dockview-react";
 import {
   DockviewDefaultTab,
@@ -91,8 +91,7 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
   if (ok) api.close();
 }
 
-/** The Code project folder, for file tab folder hints; undefined outside Code (no hints). */
-export const TabRoot = createContext<string | undefined>(undefined);
+import { TabRoot } from "./tabRoot";
 
 /** "ui/" for a Code file tab (nearest folder; more when two tabs would read the same). */
 function useFolderHint(props: IDockviewPanelHeaderProps): { hint: string; rel?: string } {
