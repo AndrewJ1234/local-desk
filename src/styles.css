@@ -1778,3 +1778,11 @@ body.resizing {
 .weather-add .card-input { flex: none; }
 .weather-match { padding: 5px 10px; border-radius: var(--radius-md); background: none; color: var(--text); text-align: left; }
 .weather-match:hover { background: var(--hover); }
+
+/* Terminal group header buttons (TerminalActions): tiny, muted, grey hover like the tabs. */
+.term-actions { display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 6px; }
+.term-action {
+  display: grid; place-items: center; width: 22px; height: 22px;
+  border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer;
+}
+.term-action:hover { background: var(--hover); color: var(--text); }

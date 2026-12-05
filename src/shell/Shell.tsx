@@ -60,6 +60,7 @@ type SearchProps = {
   onOpenSubject(subject: string): void;
 };
 import { GitSidebar } from "../sidebars/GitSidebar";
+import { TerminalActions } from "./TerminalActions";
 import { Icon } from "./Icon";
 import { IconBar } from "./IconBar";
 import { iconBarClick, iconsFor, panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
@@ -280,6 +281,7 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
         <DockviewReact
           components={COMPONENTS}
           defaultTabComponent={GuardedTab}
+          rightHeaderActionsComponent={TerminalActions}
           onReady={onReady}
           className="dockview-theme-dark"
         />
