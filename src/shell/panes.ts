@@ -1,4 +1,4 @@
-import type { DockviewApi } from "dockview-react";
+import type { DockviewApi, DockviewGroupPanel } from "dockview-react";
 import type { WorkspaceId } from "../workspaces";
 import type { SpaceColor } from "../browser/tabs";
 import { insertIndex } from "../code/tabOrder";
@@ -208,4 +208,26 @@ export function cycleTab(api: DockviewApi, step: 1 | -1): void {
   const tabs = group.panels;
   const i = tabs.indexOf(group.activePanel);
   tabs[(i + step + tabs.length) % tabs.length].api.setActive();
+}
+
+/** Terminal header buttons (+, sparkle, split): a new terminal in `group`, or to its right, in
+ *  the folder of the group's active terminal. `run` is typed into the new shell once. */
+export function addTerminal(
+  api: Pick<DockviewApi, "addPanel">,
+  group: DockviewGroupPanel,
+  opts: { run?: string; right?: boolean } = {},
+): void {
+  const cur = group.activePanel?.params as PaneParams | undefined;
+  const params: PaneParams = {
+    kind: "terminal",
+    ...(cur?.kind === "terminal" && cur.cwd && { cwd: cur.cwd }),
+    ...(opts.run && { run: opts.run }),
+  };
+  api.addPanel({
+    id: `terminal-${Date.now()}-${seq++}`,
+    component: "terminal",
+    title: paneTitle(params),
+    params,
+    position: { referenceGroup: group, ...(opts.right && { direction: "right" as const }) },
+  });
 }

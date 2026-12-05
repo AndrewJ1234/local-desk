@@ -60,6 +60,7 @@ type SearchProps = {
   onOpenSubject(subject: string): void;
 };
 import { GitSidebar } from "../sidebars/GitSidebar";
+import { TerminalActions } from "./TerminalActions";
 import { Icon } from "./Icon";
 import { IconBar } from "./IconBar";
 import { iconBarClick, iconsFor, panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
@@ -280,6 +281,7 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
         <DockviewReact
           components={COMPONENTS}
           defaultTabComponent={GuardedTab}
+          rightHeaderActionsComponent={TerminalActions}
           onReady={onReady}
           className="dockview-theme-dark"
         />
@@ -568,6 +570,10 @@ export function Shell() {
       else if (id === "search-notes") (activeRef.current === "code" ? searchCode : searchNotes)();
       else if (id === "go-to-file") setFileOpen(true);
       else if (id === "toggle-terminal") shell.toggleTerminal();
+      else if (id === "new-ai-terminal") {
+        switchTo("code");
+        void getSettings().then((s) => openPane("code", { kind: "terminal", run: s.ai_command }));
+      }
       else if (id === "next-tab" || id === "prev-tab") {
         const dock = workspaceApi(activeRef.current);
         if (dock) cycleTab(dock, id === "next-tab" ? 1 : -1);

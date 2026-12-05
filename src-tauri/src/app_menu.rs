@@ -16,7 +16,7 @@ fn event_for(id: &str) -> Option<(&'static str, &str)> {
         "close-tab" => Some(("menu://close-tab", "")),
         "ws-1" | "ws-2" | "ws-3" | "ws-4" | "ws-5" | "ws-6" | "palette" | "go-to-file"
         | "sidebar" | "search-notes" | "toggle-terminal" | "show-files" | "show-git"
-        | "next-tab" | "prev-tab" => Some(("menu://app", id)),
+        | "next-tab" | "prev-tab" | "new-ai-terminal" => Some(("menu://app", id)),
         // Cursor / VS Code's second keys for the same actions.
         "commands" => Some(("menu://app", "palette")),
         "toggle-panel" => Some(("menu://app", "toggle-terminal")),
@@ -95,6 +95,13 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     // Control + ` (not ⌘): the terminal under the file in Code, like VS Code.
     view.append(&item("toggle-terminal", "Toggle Terminal", true, "Ctrl+`")?)?;
     view.append(&item("toggle-panel", "Toggle Panel", true, "CmdOrCtrl+J")?)?;
+    // Zed's Spawn Task key; here it opens a terminal running the AI command from settings.
+    view.append(&item(
+        "new-ai-terminal",
+        "New AI Terminal",
+        true,
+        "CmdOrCtrl+Shift+R",
+    )?)?;
     view.append(&item("next-tab", "Next Tab", true, "CmdOrCtrl+Shift+]")?)?;
     view.append(&item(
         "prev-tab",
@@ -226,6 +233,10 @@ mod tests {
             Some(("menu://app", "toggle-terminal"))
         );
         assert_eq!(event_for("next-tab"), Some(("menu://app", "next-tab")));
+        assert_eq!(
+            event_for("new-ai-terminal"),
+            Some(("menu://app", "new-ai-terminal"))
+        );
         assert_eq!(event_for("prev-tab"), Some(("menu://app", "prev-tab")));
         assert_eq!(
             event_for("browser-space-9"),

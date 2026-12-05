@@ -9,6 +9,8 @@ export interface Settings {
   nudge_enabled: boolean;
   nudge_time: string;
   screen_time_paused: boolean;
+  /** Typed into a new terminal by the sparkle button. */
+  ai_command: string;
 }
 export interface Entry {
   name: string;
@@ -180,6 +182,7 @@ export const onModelProgress = (cb: (done: number, total: number) => void): Prom
 export const onModelDone = (cb: (ok: boolean, error: string | null) => void): Promise<UnlistenFn> =>
   listen<{ ok: boolean; error: string | null }>("model://done", (e) => cb(e.payload.ok, e.payload.error));
 export const setDictationShortcut = (accel: string) => invoke<void>("set_dictation_shortcut", { accel });
+export const setAiCommand = (command: string) => invoke<void>("set_ai_command", { command });
 export const setNudge = (enabled: boolean, time: string) => invoke<void>("set_nudge", { enabled, time });
 
 // Dictation sessions. Audio stays in Rust; only text arrives here.

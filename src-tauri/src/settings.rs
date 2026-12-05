@@ -21,6 +21,8 @@ pub struct Settings {
     pub weather_city: Option<crate::markets::weather::City>,
     /// Cities for the weather card and sheet, first = the glance city (coordinates 1 decimal).
     pub weather_cities: Vec<crate::markets::weather::City>,
+    /// Typed into a new terminal by the sparkle button, e.g. `claude` or `codex --model o3`.
+    pub ai_command: String,
 }
 
 impl Default for Settings {
@@ -35,6 +37,7 @@ impl Default for Settings {
             screen_time_paused: false,
             weather_city: None,
             weather_cities: Vec::new(),
+            ai_command: "claude".to_string(),
         }
     }
 }
@@ -66,6 +69,30 @@ pub fn parse_nudge_time(t: &str) -> Option<(u32, u32)> {
     (h < 24 && m < 60).then_some((h, m))
 }
 
+/// One line, not empty: it is typed into a shell followed by Enter, so a newline would run
+/// a second command.
+pub fn clean_ai_command(c: &str) -> Result<String, String> {
+    let c = c.trim();
+    if c.is_empty() {
+        return Err("command is empty".into());
+    }
+    if c.contains(['\n', '\r']) {
+        return Err("command must be one line".into());
+    }
+    Ok(c.to_string())
+}
+
+#[tauri::command]
+pub fn set_ai_command(
+    state: tauri::State<crate::state::AppState>,
+    command: String,
+) -> Result<(), String> {
+    let command = clean_ai_command(&command)?;
+    let mut s = state.settings.lock().map_err(|e| e.to_string())?;
+    s.ai_command = command;
+    save_settings(&state.settings_file, &s).map_err(|e| e.to_string())
+}
+
 pub fn save_settings(file: &Path, s: &Settings) -> io::Result<()> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
@@ -88,6 +115,16 @@ mod tests {
         assert!(s.nudge_enabled);
         assert_eq!(s.nudge_time, "21:00");
         assert!(!s.screen_time_paused);
+        assert_eq!(s.ai_command, "claude");
+    }
+
+    #[test]
+    fn ai_command_is_one_trimmed_line() {
+        assert_eq!(clean_ai_command("  codex --model o3 ").unwrap(), "codex --model o3");
+        assert!(clean_ai_command("   ").is_err());
+        assert!(clean_ai_command("claude\nrm -rf ~").is_err());
+        assert!(clean_ai_command("claude\r").is_ok()); // trailing whitespace is trimmed
+        assert!(clean_ai_command("a\rb").is_err());
     }
 
     #[test]
@@ -152,6 +189,7 @@ mod tests {
                 lat: 40.7,
                 lon: -73.9,
             }],
+            ai_command: "codex".into(),
         };
         save_settings(&f, &s).unwrap();
         assert_eq!(load_settings(&f), s);
