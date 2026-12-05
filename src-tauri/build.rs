@@ -36,6 +36,7 @@ const COMMANDS: &[&str] = &[
     "model_cancel",
     "model_delete",
     "set_dictation_shortcut",
+    "set_ai_command",
     "set_nudge",
     "dictation_start",
     "dictation_stop",
