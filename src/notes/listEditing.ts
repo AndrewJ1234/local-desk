@@ -50,7 +50,8 @@ const checkboxShortcut = Prec.high(
 /** Markdown language with the list keys, plus the "[]" to-do shortcut. */
 export function notesMarkdown(): Extension {
   return [
-    markdown({ addKeymap: false }),
+    // No underline (setext) headings: a "-" typed under a line would turn the lines above into a heading.
+    markdown({ addKeymap: false, extensions: { remove: ["SetextHeading"] } }),
     Prec.high(keymap.of([
       { key: "Enter", run: continueList },
       { key: "Backspace", run: deleteMarkupBackward },

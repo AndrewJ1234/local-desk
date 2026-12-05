@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
+import { ensureSyntaxTree } from "@codemirror/language";
 import { deleteMarkupBackward } from "@codemirror/lang-markdown";
 import { checkboxFrom, checkboxOnInput, continueList, notesMarkdown } from "./listEditing";
 
@@ -16,6 +17,18 @@ describe("notesMarkdown", () => {
     const bindings = EditorState.create({ extensions: notesMarkdown() }).facet(keymap).flat();
     expect(bindings.some((b) => b.key === "Enter" && b.run === continueList)).toBe(true);
     expect(bindings.some((b) => b.key === "Backspace" && b.run === deleteMarkupBackward)).toBe(true);
+  });
+
+  it("a dash under text never turns the text into a heading (Notion has no underline headings)", () => {
+    const nodes = (doc: string) => {
+      const state = EditorState.create({ doc, extensions: notesMarkdown() });
+      const names: string[] = [];
+      ensureSyntaxTree(state, doc.length, 5000)!.iterate({ enter: (n) => void names.push(n.name) });
+      return names;
+    };
+    expect(nodes("some words\n-").join()).not.toMatch(/Heading/);
+    expect(nodes("some words\n----")).toContain("HorizontalRule");
+    expect(nodes("some words\n- item")).toContain("BulletList");
   });
 });
 
