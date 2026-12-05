@@ -21,6 +21,8 @@ import { isMarkdownPath } from "./links";
 import { autosave } from "./autosave";
 import { claimFile, clientFor, fileUri, lspTarget, releaseFile } from "../code/lsp";
 import type { LSPClient } from "@codemirror/lsp-client";
+import { forEachDiagnostic, openLintPanel } from "@codemirror/lint";
+import type { EditorStatus } from "../code/editorStatus";
 
 /** Editor chrome from the theme tokens in styles.css (and theme/pink.css). */
 const editorTheme = EditorView.theme(
@@ -119,6 +121,19 @@ const syntaxColors = HighlightStyle.define([
   { tag: [t.processingInstruction, t.contentSeparator], color: "var(--faint)" },
 ]);
 
+/** Cursor position and error/warning counts, for the Code status bar. */
+function statusOf(view: EditorView): Omit<EditorStatus, "lang"> {
+  const head = view.state.selection.main.head;
+  const line = view.state.doc.lineAt(head);
+  let errors = 0;
+  let warnings = 0;
+  forEachDiagnostic(view.state, (d) => {
+    if (d.severity === "error") errors++;
+    else if (d.severity === "warning") warnings++;
+  });
+  return { line: line.number, col: head - line.from + 1, errors, warnings, openProblems: () => openLintPanel(view) };
+}
+
 function jumpToLine(view: EditorView, line: number): void {
   const l = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
   view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true });
@@ -161,6 +176,8 @@ export interface NoteEditorProps {
   onOpenNote(path: string): void;
   onOpenTag(tag: string): void;
   onReady?(h: NoteEditorHandle | null): void;
+  /** Code files only: cursor and problem counts, after every update. */
+  onStatus?(s: Omit<EditorStatus, "lang">): void;
 }
 
 export function NoteEditor(props: NoteEditorProps) {
@@ -258,6 +275,7 @@ export function NoteEditor(props: NoteEditorProps) {
                 },
               ]),
               EditorView.updateListener.of((u) => {
+                if (!isMarkdownPath(path)) cb.current.onStatus?.(statusOf(u.view));
                 if (u.docChanged) {
                   markDirty(true);
                   cb.current.onText?.(u.state.doc.toString());
@@ -270,6 +288,7 @@ export function NoteEditor(props: NoteEditorProps) {
         });
         viewRef.current = view;
         if (line !== undefined) jumpToLine(view, line);
+        if (!isMarkdownPath(path)) cb.current.onStatus?.(statusOf(view));
         cb.current.onReady?.({
           save,
           async flush() {

@@ -1174,6 +1174,7 @@ body.resizing {
   font-size: 12px;
 }
 .statusbar-text-btn:hover { background: var(--hover); color: var(--text); }
+.statusbar-right > span { padding: 3px 6px; }
 .dictation-bar {
   position: fixed;
   left: 50%;

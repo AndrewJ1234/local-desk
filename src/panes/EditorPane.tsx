@@ -6,6 +6,8 @@ import { NoteEditor } from "../notes/NoteEditor";
 import { TabRoot } from "../shell/Shell";
 import { wordStats } from "../notes/wordCount";
 import { setNoteStats } from "../shell/noteStats";
+import { languageName, setEditorStatus, type EditorStatus } from "../code/editorStatus";
+import { lspTarget } from "../code/lsp";
 import { Connections } from "../notes/Connections";
 import { adjacentDaily, isDailyPath } from "../notes/daily";
 
@@ -54,9 +56,11 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
 
   // Word count shows in the status bar only while this note is the active tab.
   const stats = useRef<ReturnType<typeof wordStats> | null>(null);
+  const codeStatus = useRef<EditorStatus | null>(null);
   const publish = () => {
     const on = props.containerApi.activePanel?.id === props.api.id && ws() === "notes";
     setNoteStats(props.api.id, on && stats.current?.words ? stats.current : null);
+    setEditorStatus(props.api.id, props.containerApi.activePanel?.id === props.api.id && ws() === "code" ? codeStatus.current : null);
   };
   const publishRef = useRef(publish);
   publishRef.current = publish;
@@ -65,6 +69,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
     return () => {
       sub.dispose();
       setNoteStats(props.api.id, null);
+      setEditorStatus(props.api.id, null);
     };
   }, [props.api, props.containerApi]);
 
@@ -78,6 +83,14 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
         onDirty={setDirty}
         onText={(text) => {
           stats.current = wordStats(text);
+          publish();
+        }}
+        onStatus={(s) => {
+          const target = root ? lspTarget(path) : null;
+          codeStatus.current = {
+            ...s,
+            lang: root && target ? { language: target.language, name: languageName(target.language, path), root } : null,
+          };
           publish();
         }}
         onOpenNote={(p) => openPane(ws(), { kind: "editor", path: p })}

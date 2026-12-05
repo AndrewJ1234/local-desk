@@ -38,6 +38,7 @@ import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
 import { formatNoteStats, useNoteStats } from "./noteStats";
 import { stopProject } from "../code/lsp";
+import { formatProblems, installHint, useEditorStatus, useLspHint } from "../code/editorStatus";
 import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
 import { NewTabPane } from "../notes/NewTabPane";
@@ -289,6 +290,25 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
         />
       </TabRoot.Provider>
     </div>
+  );
+}
+
+/** Code status bar: problem counts (click opens the list), cursor, language, or a language server hint. */
+function CodeStatus() {
+  const s = useEditorStatus();
+  const hint = useLspHint(s?.lang ?? null);
+  if (!s) return null;
+  return (
+    <>
+      {s.lang && (
+        <button className="statusbar-text-btn" title="Show problems (⌘⇧M)" onMouseDown={(e) => e.preventDefault()} onClick={s.openProblems}>
+          {formatProblems(s.errors, s.warnings)}
+        </button>
+      )}
+      <span>{`Ln ${s.line}, Col ${s.col}`}</span>
+      {s.lang && !hint && <span>{s.lang.name}</span>}
+      {s.lang && hint && <span title={installHint(s.lang.language)}>{hint}</span>}
+    </>
   );
 }
 
@@ -678,6 +698,7 @@ export function Shell() {
         )}
         <div className="statusbar-right">
           <GitHubStatus />
+          {active === "code" && <CodeStatus />}
           {active === "notes" && noteStats && <span>{formatNoteStats(noteStats)}</span>}
           {active === "code" && (
             <button
