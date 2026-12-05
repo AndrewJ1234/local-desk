@@ -301,6 +301,10 @@ const MAIN_PERMS: &[&str] = &[
     "allow-git-changes",
     // Reads the GitHub login name from gh's config; no token, no network.
     "allow-github-login",
+    // Starts local language servers for open code projects (never the data folder); no network from the webview.
+    "allow-lsp-start",
+    "allow-lsp-send",
+    "allow-lsp-stop",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
@@ -350,6 +354,18 @@ fn github_module_reads_login_only() {
     let src = read("src/github.rs");
     for banned in ["Command::", "ureq", "TcpStream", "oauth_token\")", "keyring"] {
         assert!(!src.contains(banned), "github.rs must not use {banned}");
+    }
+}
+
+/// Language servers: roots are validated, events go to the main webview only, no network client.
+#[test]
+fn lsp_spawns_only_known_servers_and_emits_to_main() {
+    let src = read("src/lsp.rs");
+    let code = &src[..src.find("#[cfg(test)]").expect("test module")];
+    assert!(code.contains("validate_project_dir"));
+    assert!(code.contains("emit_to("));
+    for banned in ["app.emit(", ".emit(\"lsp", "ureq", "TcpStream"] {
+        assert!(!code.contains(banned), "lsp.rs must not use {banned}");
     }
 }
 
