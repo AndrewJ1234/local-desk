@@ -570,6 +570,10 @@ export function Shell() {
       else if (id === "search-notes") (activeRef.current === "code" ? searchCode : searchNotes)();
       else if (id === "go-to-file") setFileOpen(true);
       else if (id === "toggle-terminal") shell.toggleTerminal();
+      else if (id === "new-ai-terminal") {
+        switchTo("code");
+        void getSettings().then((s) => openPane("code", { kind: "terminal", run: s.ai_command }));
+      }
       else if (id === "next-tab" || id === "prev-tab") {
         const dock = workspaceApi(activeRef.current);
         if (dock) cycleTab(dock, id === "next-tab" ? 1 : -1);
