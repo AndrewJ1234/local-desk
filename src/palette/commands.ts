@@ -41,6 +41,14 @@ async function openFolder(): Promise<void> {
   }
 }
 
+async function changeAiCommand(command: string): Promise<void> {
+  try {
+    await api.setAiCommand(command);
+  } catch (e) {
+    window.alert(api.errorText(e));
+  }
+}
+
 async function changeDictationShortcut(accel: string): Promise<void> {
   try {
     await api.setDictationShortcut(accel);
@@ -185,6 +193,15 @@ export const COMMANDS: Command[] = [
       placeholder: "Global capture shortcut, e.g. CmdOrCtrl+Shift+N",
       initial: async () => (await api.getSettings()).capture_shortcut,
       submit: changeCaptureShortcut,
+    },
+  },
+  {
+    id: "ai-command",
+    label: "Change AI terminal command…",
+    input: {
+      placeholder: "Typed into the sparkle terminal, e.g. claude or codex --model o3",
+      initial: async () => (await api.getSettings()).ai_command,
+      submit: changeAiCommand,
     },
   },
   { id: "start-dictation", label: "Start dictation", run: () => startDictation({ fromPalette: true }) },
