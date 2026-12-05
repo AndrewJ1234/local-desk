@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { GITHUB_SIGN_IN as s } from "./signIn";
+import { GITHUB_SIGN_IN as s, githubLabel } from "./signIn";
 
 it("runs under sh and stops early when gh is missing or login fails", () => {
   expect(s.startsWith("/bin/sh -c '")).toBe(true);
@@ -19,4 +19,9 @@ it("only fills an empty git name and email", () => {
 it("stops before git config if the GitHub user cannot be read", () => {
   expect(s).toContain("login=$(gh api user --jq .login) && id=$(gh api user --jq .id) || exit 1");
   expect(s).toContain('git config --global user.email "$id+$login@users.noreply.github.com"');
+});
+
+it("labels the status bar item", () => {
+  expect(githubLabel("octo")).toBe("GitHub: octo");
+  expect(githubLabel(null)).toBe("Sign in to GitHub");
 });

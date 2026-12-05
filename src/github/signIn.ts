@@ -1,3 +1,6 @@
+import { shell } from "../shell/actions";
+import { openPane } from "../shell/panes";
+
 /** Typed into a new terminal by "Sign in to GitHub" (spec 2026-12-03-github-sign-in). `gh` does the
  *  login and keeps the token in the Keychain; the app itself makes no network call. Runs under
  *  /bin/sh so it works in any login shell. An existing git name/email is never overwritten. */
@@ -12,3 +15,10 @@ const SCRIPT = [
 ].join("; ");
 
 export const GITHUB_SIGN_IN = `/bin/sh -c '${SCRIPT}'`;
+
+export const githubLabel = (login: string | null) => (login ? `GitHub: ${login}` : "Sign in to GitHub");
+
+export function signInToGitHub(): void {
+  shell.switchWorkspace("code");
+  openPane("code", { kind: "terminal", run: GITHUB_SIGN_IN });
+}
