@@ -443,3 +443,8 @@ export const gitChanges = () => invoke<GitChange[]>("git_changes");
 /** The signed-in GitHub login from gh's config; `null` when signed out. Never the token. */
 export const githubLogin = () => invoke<string | null>("github_login");
 export const notesWithText = (text: string) => invoke<string[]>("notes_with_text", { text });
+
+/** Starts (or reuses) a language server for a Code project. Rejects "missing: …", "forbidden: …" or "failed: …". */
+export const lspStart = (language: string, root: string) => invoke<number>("lsp_start", { language, root });
+export const lspSend = (id: number, body: string) => invoke<void>("lsp_send", { id, body });
+export const lspStop = (id: number) => invoke<void>("lsp_stop", { id });
