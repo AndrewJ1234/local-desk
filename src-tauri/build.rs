@@ -92,6 +92,9 @@ const COMMANDS: &[&str] = &[
     "git_ignored",
     "git_changes",
     "github_login",
+    "lsp_start",
+    "lsp_send",
+    "lsp_stop",
 ];
 
 fn main() {

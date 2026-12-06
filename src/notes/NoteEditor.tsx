@@ -19,6 +19,10 @@ import { notesMarkdown } from "./listEditing";
 import { attachments } from "./attachments";
 import { isMarkdownPath } from "./links";
 import { autosave } from "./autosave";
+import { claimFile, clientFor, fileUri, lspTarget, releaseFile } from "../code/lsp";
+import type { LSPClient } from "@codemirror/lsp-client";
+import { forEachDiagnostic, openLintPanel } from "@codemirror/lint";
+import type { EditorStatus } from "../code/editorStatus";
 
 /** Editor chrome from the theme tokens in styles.css (and theme/pink.css). */
 const editorTheme = EditorView.theme(
@@ -117,6 +121,19 @@ const syntaxColors = HighlightStyle.define([
   { tag: [t.processingInstruction, t.contentSeparator], color: "var(--faint)" },
 ]);
 
+/** Cursor position and error/warning counts, for the Code status bar. */
+function statusOf(view: EditorView): Omit<EditorStatus, "lang"> {
+  const head = view.state.selection.main.head;
+  const line = view.state.doc.lineAt(head);
+  let errors = 0;
+  let warnings = 0;
+  forEachDiagnostic(view.state, (d) => {
+    if (d.severity === "error") errors++;
+    else if (d.severity === "warning") warnings++;
+  });
+  return { line: line.number, col: head - line.from + 1, errors, warnings, openProblems: () => openLintPanel(view) };
+}
+
 function jumpToLine(view: EditorView, line: number): void {
   const l = view.state.doc.line(Math.min(Math.max(line, 1), view.state.doc.lines));
   view.dispatch({ selection: { anchor: l.from }, scrollIntoView: true });
@@ -150,6 +167,8 @@ export interface NoteEditorHandle {
 
 export interface NoteEditorProps {
   path: string;
+  /** The Code project this file belongs to; undefined in Notes and the browser (no language server). */
+  root?: string;
   line?: number;
   onDirty?(dirty: boolean): void;
   /** The full text, once loaded and after every change. */
@@ -157,13 +176,16 @@ export interface NoteEditorProps {
   onOpenNote(path: string): void;
   onOpenTag(tag: string): void;
   onReady?(h: NoteEditorHandle | null): void;
+  /** Code files only: cursor and problem counts, after every update. */
+  onStatus?(s: Omit<EditorStatus, "lang">): void;
 }
 
 export function NoteEditor(props: NoteEditorProps) {
-  const { path, line } = props;
+  const { path, line, root } = props;
   const host = useRef<HTMLDivElement | null>(null);
   const viewRef = useRef<EditorView | null>(null);
   const lastSaved = useRef("");
+  const lspClient = useRef<{ client: LSPClient; uri: string } | null>(null);
   const dirtyRef = useRef(false);
   const diskChangedRef = useRef(false);
   const [diskChanged, setDiskChanged] = useState(false);
@@ -188,6 +210,12 @@ export function NoteEditor(props: NoteEditorProps) {
     try {
       await api.writeText(path, content);
       lastSaved.current = content;
+      // Rust's full `cargo check` runs on save; the client does not send this by itself.
+      const lsp = lspClient.current;
+      if (lsp) {
+        lsp.client.sync();
+        lsp.client.notification("textDocument/didSave", { textDocument: { uri: lsp.uri } });
+      }
       // Text typed while the write ran is still unsaved.
       markDirty(viewRef.current?.state.doc.toString() !== content);
     } catch (e) {
@@ -201,6 +229,7 @@ export function NoteEditor(props: NoteEditorProps) {
     let view: EditorView | undefined;
     let off: (() => void) | undefined;
     let disposed = false;
+    let claimedUri: string | null = null;
     // Notes save themselves when typing pauses; code files wait for ⌘S. A reload from disk
     // clears `dirty`, so it does not save. The "Changed on disk" banner blocks every save.
     const auto = isMarkdownPath(path) ? autosave(() => dirtyRef.current && void save()) : null;
@@ -216,6 +245,7 @@ export function NoteEditor(props: NoteEditorProps) {
         lastSaved.current = text;
         cb.current.onText?.(text);
         const language = new Compartment();
+        const lsp = new Compartment();
         view = new EditorView({
           state: EditorState.create({
             doc: text,
@@ -224,6 +254,7 @@ export function NoteEditor(props: NoteEditorProps) {
               editorTheme,
               syntaxHighlighting(syntaxColors),
               language.of([]),
+              lsp.of([]),
               isMarkdownPath(path) ? [EditorView.lineWrapping, notesMarkdown(), slashExtension(), livePreview(), attachments(path)] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
@@ -244,6 +275,7 @@ export function NoteEditor(props: NoteEditorProps) {
                 },
               ]),
               EditorView.updateListener.of((u) => {
+                if (!isMarkdownPath(path)) cb.current.onStatus?.(statusOf(u.view));
                 if (u.docChanged) {
                   markDirty(true);
                   cb.current.onText?.(u.state.doc.toString());
@@ -256,6 +288,7 @@ export function NoteEditor(props: NoteEditorProps) {
         });
         viewRef.current = view;
         if (line !== undefined) jumpToLine(view, line);
+        if (!isMarkdownPath(path)) cb.current.onStatus?.(statusOf(view));
         cb.current.onReady?.({
           save,
           async flush() {
@@ -292,6 +325,18 @@ export function NoteEditor(props: NoteEditorProps) {
             .catch(() => {});
         }
 
+        // Underlines come from the project's language server, once it is up; notes and files outside a project never get one.
+        const target = root ? lspTarget(path) : null;
+        if (root && target) {
+          const uri = fileUri(path);
+          void clientFor(target.language, root).then((client) => {
+            if (!client || disposed || !viewRef.current || !claimFile(uri)) return;
+            claimedUri = uri;
+            lspClient.current = { client, uri };
+            viewRef.current.dispatch({ effects: lsp.reconfigure(client.plugin(uri, target.languageId)) });
+          });
+        }
+
         off = await listen<{ paths: string[] }>("fs://changed", async (ev) => {
           if (!ev.payload.paths.includes(path)) return;
           let disk: string;
@@ -319,6 +364,8 @@ export function NoteEditor(props: NoteEditorProps) {
 
     return () => {
       disposed = true;
+      if (claimedUri) releaseFile(claimedUri);
+      lspClient.current = null;
       auto?.cancel();
       off?.();
       cb.current.onReady?.(null);

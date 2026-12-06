@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { DockviewApi } from "dockview-react";
 import {
   DockviewDefaultTab,
@@ -37,6 +37,8 @@ import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
 import { formatNoteStats, useNoteStats } from "./noteStats";
+import { stopProject } from "../code/lsp";
+import { formatProblems, installHint, useEditorStatus, useLspHint } from "../code/editorStatus";
 import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
 import { NewTabPane } from "../notes/NewTabPane";
@@ -89,8 +91,7 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
   if (ok) api.close();
 }
 
-/** The Code project folder, for file tab folder hints; undefined outside Code (no hints). */
-const TabRoot = createContext<string | undefined>(undefined);
+import { TabRoot } from "./tabRoot";
 
 /** "ui/" for a Code file tab (nearest folder; more when two tabs would read the same). */
 function useFolderHint(props: IDockviewPanelHeaderProps): { hint: string; rel?: string } {
@@ -291,6 +292,25 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
   );
 }
 
+/** Code status bar: problem counts (click opens the list), cursor, language, or a language server hint. */
+function CodeStatus() {
+  const s = useEditorStatus();
+  const hint = useLspHint(s?.lang ?? null);
+  if (!s) return null;
+  return (
+    <>
+      {s.lang && (
+        <button className="statusbar-text-btn" title="Show problems (⌘⇧M)" onMouseDown={(e) => e.preventDefault()} onClick={s.openProblems}>
+          {formatProblems(s.errors, s.warnings)}
+        </button>
+      )}
+      <span>{`Ln ${s.line}, Col ${s.col}`}</span>
+      {s.lang && !hint && <span>{s.lang.name}</span>}
+      {s.lang && hint && <span title={installHint(s.lang.language)}>{hint}</span>}
+    </>
+  );
+}
+
 function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel; search: SearchProps }) {
   if (panel === "search") return <SearchPanel {...search} />;
   switch (ws) {
@@ -396,6 +416,7 @@ export function Shell() {
     });
     if (!ok) return;
     commitProjects(rest);
+    stopProject(path);
     codeApis.current.delete(path);
     unregisterExtraApi("code", path);
     if (activeProjectRef.current !== path) {
@@ -676,6 +697,7 @@ export function Shell() {
         )}
         <div className="statusbar-right">
           <GitHubStatus />
+          {active === "code" && <CodeStatus />}
           {active === "notes" && noteStats && <span>{formatNoteStats(noteStats)}</span>}
           {active === "code" && (
             <button

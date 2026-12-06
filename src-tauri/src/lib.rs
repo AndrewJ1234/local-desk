@@ -8,6 +8,7 @@ pub mod git;
 pub mod github;
 pub mod habits;
 pub mod index;
+pub mod lsp;
 pub mod markets;
 pub mod money;
 pub mod notes;
@@ -27,6 +28,7 @@ use tauri_plugin_global_shortcut::ShortcutState;
 pub fn run() {
     let app = tauri::Builder::default()
         .manage(terminal::Terminals::default())
+        .manage(lsp::LspServers::default())
         .manage(attachments::Tickets::default())
         .manage(watcher::Watchers::default())
         .manage(dictation::ModelState::default())
@@ -148,6 +150,9 @@ pub fn run() {
             terminal::term_write,
             terminal::term_resize,
             terminal::term_kill,
+            lsp::lsp_start,
+            lsp::lsp_send,
+            lsp::lsp_stop,
             capture_window::hide_capture,
             capture_window::set_capture_shortcut,
             capture_window::set_launch_at_login,
@@ -215,7 +220,10 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application");
     app.run(|handle, event| match event {
-        tauri::RunEvent::Exit => terminal::kill_all(handle),
+        tauri::RunEvent::Exit => {
+            terminal::kill_all(handle);
+            lsp::kill_all(handle);
+        }
         tauri::RunEvent::Reopen { .. } => tray::show_main(handle),
         _ => {}
     });

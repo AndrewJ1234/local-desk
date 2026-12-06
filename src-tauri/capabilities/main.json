@@ -98,6 +98,9 @@
     "allow-git-log",
     "allow-git-ignored",
     "allow-git-changes",
-    "allow-github-login"
+    "allow-github-login",
+    "allow-lsp-start",
+    "allow-lsp-send",
+    "allow-lsp-stop"
   ]
 }
