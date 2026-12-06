@@ -1614,6 +1614,9 @@ body.resizing {
 .card-pick { cursor: pointer; }
 .card-rows li:has(.card-input):hover { background: none; }
 .card-rows li.card-pick:hover { background: var(--hover); }
+/* News: hairline between headlines and a brighter source, so rows read apart. */
+.today-sec .card-rows li.news-row + li.news-row { box-shadow: inset 0 1px 0 var(--border); }
+.news-src { color: var(--muted); }
 
 /* Undo toast: a strip between the tab row and the page (the native page view draws above the DOM) */
 .browser-toast {
