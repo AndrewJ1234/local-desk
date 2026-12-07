@@ -100,7 +100,7 @@ export function SettingsPane() {
 
   const saveNudge = async () => {
     if (!settings) return;
-    const err = await saveNudgeTime(nudgeTime, settings, async (on, t) => { await api.setNudge(on, t); emit("settings-changed"); });
+    const err = await saveNudgeTime(nudgeTime, settings, async (enabled, t) => { await api.setNudge(enabled, t); emit("settings-changed"); });
     if (err === null) setSettings({ ...settings, nudge_time: nudgeTime });
     setNudgeErr(err);
   };
