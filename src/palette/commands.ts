@@ -10,6 +10,7 @@ import { browserStore } from "../browser/store";
 import { setTheme } from "../theme/theme";
 import { THEMES } from "../theme/themes";
 import { signInToGitHub } from "../github/signIn";
+import { openWelcome } from "../onboarding/welcome";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -122,6 +123,15 @@ export const COMMANDS: Command[] = [
       const ws = settingsWorkspace(shell.activeWorkspace());
       shell.switchWorkspace(ws);
       openPane(ws, { kind: "settings" });
+    },
+  },
+  {
+    id: "help-welcome",
+    label: "Help: Open Welcome",
+    run: async () => {
+      const path = await openWelcome();
+      shell.switchWorkspace("notes");
+      openPane("notes", { kind: "editor", path });
     },
   },
   {
