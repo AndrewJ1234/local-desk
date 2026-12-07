@@ -6,12 +6,19 @@ export function Tour() {
   const [i, setI] = useState<number | null>(null);
   const [pos, setPos] = useState({ top: 64, left: 0 });
   const ref = useRef<HTMLDivElement>(null);
+  const home = useRef(shell.activeWorkspace()); // where the user was when the tour started; restored on close
   const step = i === null ? null : TOUR_STEPS[i];
   const open = i !== null;
-  const close = () => setI(null);
+  const close = () => {
+    setI(null);
+    shell.switchWorkspace(home.current);
+  };
 
   useEffect(() => {
-    const start = () => setI(0);
+    const start = () => {
+      home.current = shell.activeWorkspace();
+      setI(0);
+    };
     window.addEventListener("tour:start", start);
     return () => window.removeEventListener("tour:start", start);
   }, []);
