@@ -224,6 +224,11 @@ fn updater_endpoint_is_pinned() {
     let u = &conf["plugins"]["updater"];
     assert_eq!(u["endpoints"], serde_json::json!([UPDATER_ENDPOINT]));
     assert!(u["pubkey"].as_str().is_some_and(|k| !k.is_empty()));
+    let mut keys: Vec<&str> = u.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort();
+    assert_eq!(keys, ["endpoints", "pubkey"], "updater config keys are pinned");
+    // Only the release script asks for updater artifacts (they need the private signing key).
+    assert!(conf["bundle"].get("createUpdaterArtifacts").is_none());
 }
 
 #[test]

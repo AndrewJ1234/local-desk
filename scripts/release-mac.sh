@@ -8,11 +8,15 @@ VERSION="${1:?usage: release-mac.sh <version> <notes-file>}"
 NOTES_FILE="${2:?usage: release-mac.sh <version> <notes-file>}"
 cd "$(dirname "$0")/.."
 
-PKG_VERSION="$(node -p "require('./package.json').version")"
-if [ "$PKG_VERSION" != "$VERSION" ]; then
-  echo "package.json version $PKG_VERSION != $VERSION" >&2
-  exit 1
-fi
+for pair in \
+  "package.json:$(node -p "require('./package.json').version")" \
+  "src-tauri/tauri.conf.json:$(node -p "require('./src-tauri/tauri.conf.json').version")" \
+  "src-tauri/Cargo.toml:$(sed -n 's/^version = "\(.*\)"$/\1/p' src-tauri/Cargo.toml | head -1)"; do
+  if [ "${pair#*:}" != "$VERSION" ]; then
+    echo "${pair%%:*} version ${pair#*:} != $VERSION" >&2
+    exit 1
+  fi
+done
 
 export RUSTFLAGS="--remap-path-prefix=$HOME=~ -C link-arg=$(xcrun clang --print-resource-dir)/lib/darwin/libclang_rt.osx.a"
 export CFLAGS="-ffile-prefix-map=$HOME=~" CXXFLAGS="-ffile-prefix-map=$HOME=~" OBJCFLAGS="-ffile-prefix-map=$HOME=~"
@@ -21,7 +25,7 @@ TAURI_SIGNING_PRIVATE_KEY="$(security find-generic-password -a local-desk -s loc
 export TAURI_SIGNING_PRIVATE_KEY
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD=""
 
-pnpm tauri build --bundles app
+pnpm tauri build --bundles app --config '{"bundle":{"createUpdaterArtifacts":true}}'
 
 BUNDLE="${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle/macos"
 APP="$BUNDLE/big-app.app"

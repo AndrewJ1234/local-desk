@@ -31,7 +31,7 @@ Today an update means downloading the `.dmg` and dragging the app over the old o
     - "Couldn't check for updates."
   - ⌘K: "Check for Updates" runs the same check and shows its result in a native dialog (the existing `dialog:allow-ask`/`allow-message`).
 - **Release step:**
-  - `bundle.createUpdaterArtifacts: true`.
+  - The release script passes `bundle.createUpdaterArtifacts: true` on the build line (`--config`), not tauri.conf.json, so a plain `pnpm tauri build` needs no signing key.
   - The release script also uploads `big-app.app.tar.gz`, `big-app.app.tar.gz.sig` and `latest.json` (version, notes, pub_date, `platforms.darwin-aarch64.{url, signature}`), next to the `.dmg`.
   - Updated in the `release-build` notes and the script.
 
