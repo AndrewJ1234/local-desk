@@ -1037,7 +1037,7 @@ body.resizing {
   color: var(--on-accent);
 }
 .palette [cmdk-item][data-selected="true"] .file-dir,
-.palette [cmdk-item][data-selected="true"] .file-root { color: rgba(255, 255, 255, 0.75); }
+.palette [cmdk-item][data-selected="true"] .file-root { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
 .palette [cmdk-empty] { padding: 16px 12px; }
 
 .palette.search-panel {
@@ -1100,11 +1100,11 @@ body.resizing {
 }
 .hit-excerpt mark { background: rgba(255, 214, 10, 0.25); color: inherit; border-radius: 2px; }
 .palette [cmdk-item][data-selected="true"] .hit-excerpt,
-.palette [cmdk-item][data-selected="true"] .hit-when { color: rgba(255, 255, 255, 0.8); }
+.palette [cmdk-item][data-selected="true"] .hit-when { color: color-mix(in srgb, var(--on-accent) 80%, transparent); }
 .file-name { margin-right: 8px; }
 .search-panel [cmdk-group-heading] { padding: 8px 10px 2px; color: var(--text); font-size: var(--fs-body); }
 .sidebar-header:has(.segmented) { flex-wrap: wrap; }
-.palette [cmdk-item][data-selected="true"] .code-line-no { color: rgba(255, 255, 255, 0.75); }
+.palette [cmdk-item][data-selected="true"] .code-line-no { color: color-mix(in srgb, var(--on-accent) 75%, transparent); }
 .code-line-no {
   display: inline-block;
   min-width: 3ch;
