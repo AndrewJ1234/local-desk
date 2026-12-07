@@ -84,6 +84,8 @@ footer { padding:20px 24px 40px; text-align:center; color:var(--f); font-size:12
   .feat { padding:8px 16px 24px; }
   .fr { flex-direction:column; gap:2px; }
   kbd { margin-left:0; }
+  .s1 { flex-direction:column; }
+  .s1 .pane { border-right:0; border-bottom:1px solid var(--b); }
 }
 
 @media (prefers-reduced-motion: reduce) {
