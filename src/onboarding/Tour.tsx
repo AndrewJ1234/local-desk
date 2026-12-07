@@ -1,12 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { shell } from "../shell/actions";
-import { TOUR_STEPS, placeFor } from "./tour";
+import { TOUR_STEPS, escSkips, placeFor } from "./tour";
 
 export function Tour() {
   const [i, setI] = useState<number | null>(null);
   const [pos, setPos] = useState({ top: 64, left: 0 });
   const ref = useRef<HTMLDivElement>(null);
   const step = i === null ? null : TOUR_STEPS[i];
+  const open = i !== null;
   const close = () => setI(null);
 
   useEffect(() => {
@@ -16,25 +17,37 @@ export function Tour() {
   }, []);
 
   useEffect(() => {
-    if (i === null) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target instanceof Element ? e.target : null;
+      if (e.key === "Escape" && escSkips(t, e.defaultPrevented)) close();
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [i === null]);
+  }, [open]);
 
   useLayoutEffect(() => {
     if (!step) return;
     if (step.workspace) shell.switchWorkspace(step.workspace);
-    const el = document.querySelector(step.anchor);
-    el?.classList.add("tour-target");
+    let el: Element | null = null;
     const place = () => {
       const pop = ref.current;
       if (!pop) return;
       setPos(placeFor(el?.getBoundingClientRect() ?? null, { w: pop.offsetWidth, h: pop.offsetHeight }, { w: window.innerWidth, h: window.innerHeight }));
     };
-    place();
+    // Two frames: React commits the switch, then dockview paints the new anchor.
+    let f2 = 0;
+    const f1 = requestAnimationFrame(() => {
+      f2 = requestAnimationFrame(() => {
+        el = document.querySelector(step.anchor);
+        el?.classList.add("tour-target");
+        place();
+      });
+    });
     window.addEventListener("resize", place);
     return () => {
+      cancelAnimationFrame(f1);
+      cancelAnimationFrame(f2);
       window.removeEventListener("resize", place);
       el?.classList.remove("tour-target");
     };

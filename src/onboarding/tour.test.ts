@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOUR_STEPS, placeFor } from "./tour";
+import { TOUR_STEPS, escSkips, placeFor } from "./tour";
 
 const view = { w: 1000, h: 800 }, pop = { w: 300, h: 120 };
 const rect = (x: number, y: number, w: number, h: number) => ({ x, y, left: x, top: y, width: w, height: h, right: x + w, bottom: y + h }) as DOMRect;
@@ -17,4 +17,11 @@ describe("tour", () => {
   it("clamps at the right edge", () => expect(placeFor(rect(900, 10, 40, 40), pop, view).left).toBe(688));
   it("flips above near the bottom", () => expect(placeFor(rect(100, 740, 200, 40), pop, view).top).toBe(612));
   it("centers when the target is missing", () => expect(placeFor(null, pop, view)).toEqual({ top: 64, left: 350 }));
+  it("Esc skips unless prevented or inside an input/menu/dialog", () => {
+    const inside = { closest: () => ({}) }, outside = { closest: () => null };
+    expect(escSkips(outside, false)).toBe(true);
+    expect(escSkips(null, false)).toBe(true);
+    expect(escSkips(outside, true)).toBe(false);
+    expect(escSkips(inside, false)).toBe(false);
+  });
 });

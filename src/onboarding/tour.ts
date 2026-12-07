@@ -57,3 +57,8 @@ export function placeFor(
 }
 
 export const startTour = () => window.dispatchEvent(new Event("tour:start"));
+
+const ESC_IGNORE = 'input, textarea, [contenteditable="true"], [role="menu"], [role="dialog"]:not(.tour-pop)';
+/** Esc skips the tour unless something else already owns that key press. */
+export const escSkips = (target: { closest(s: string): unknown } | null, defaultPrevented: boolean): boolean =>
+  !defaultPrevented && !target?.closest(ESC_IGNORE);
