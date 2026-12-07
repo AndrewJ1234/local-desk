@@ -21,7 +21,7 @@ Portfolio piece. Show what big-app is and how it works to people who will never 
 - Looking "vibe-coded": must match Raycast DESIGN.md (near-black, hairlines, white pill CTA) and Apple type.
 
 ## Approaches
-- **A — hand-built HTML/CSS + tiny script (picked).** No dependencies, one folder, easy to retime.
+- **A — hand-built HTML/CSS, no JS (picked).** No dependencies, one folder, easy to retime.
 - B — real React components with faked Rust calls: heavy, breaks when the app changes.
 - C — A plus GSAP: a dependency for what CSS keyframes already do.
 

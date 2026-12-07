@@ -68,7 +68,7 @@ test("reduced motion shows first scene only", () => {
   - Quick capture — "Catch a thought from any app" `⌘⇧N`
   - Voice dictation — "On-device Whisper, nothing uploaded" `⌥Space`
   - Linked notes — "Link notes to files, pages, purchases" `[[`
-  Then a one-line footer: "Built with Tauri 2, Rust and React. No accounts, no telemetry." Window height scales up from mockup (~420px body on desktop). `@media (max-width:640px)`: shrink type, stack feature row text under title, app window full width with `font-size` reduced. `@media (prefers-reduced-motion: reduce)`: `*{animation:none!important}`, `.s1{opacity:1}`, other scenes `opacity:0`, typed text full width.
+  Then a one-line footer: "Built with Tauri 2, Rust and React. No accounts, no telemetry." Window height scales up from mockup (~300px body on desktop). `@media (max-width:640px)`: shrink type, stack feature row text under title, app window full width with `font-size` reduced. `@media (prefers-reduced-motion: reduce)`: `*{animation:none!important}`, `.s1{opacity:1}`, other scenes `opacity:0`, typed text full width.
 
 - [ ] **Step 4: Run** `npx vitest run site/page.test.ts` — Expected: 4 passed. Then `npm test` — Expected: whole suite green.
 
