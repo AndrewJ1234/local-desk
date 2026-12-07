@@ -11,6 +11,7 @@ export interface Settings {
   screen_time_paused: boolean;
   /** Typed into a new terminal by the sparkle button. */
   ai_command: string;
+  weather_cities: City[];
 }
 export interface Entry {
   name: string;
