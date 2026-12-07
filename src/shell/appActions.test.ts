@@ -15,7 +15,7 @@ describe("keyLabel", () => {
 });
 
 describe("actions", () => {
-  it("lists 21 actions", () => expect(APP_ACTIONS.length).toBe(22));
+  it("lists 22 actions", () => expect(APP_ACTIONS.length).toBe(22));
   it("keyFor finds a label and throws for unknown ids", () => {
     expect(keyFor("toggle-terminal")).toBe("⌃`");
     expect(keyFor("new-ai-terminal")).toBe("⌘⇧R");

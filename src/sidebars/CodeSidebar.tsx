@@ -233,7 +233,7 @@ export function CodeSidebar() {
         ? scripts.map((s) => ({ label: commandFor(s), hint: s.dir || undefined, onSelect: () => runScript(root, s) }))
         : [{ label: "No scripts found", onSelect: () => {} }];
       setRunMenu({ at, items });
-    });
+    }).catch(() => setRunMenu({ at, items: [{ label: "Couldn't read scripts", onSelect: () => {} }] }));
   };
 
   return (
@@ -261,9 +261,7 @@ export function CodeSidebar() {
         )}
         {current && (
           <button className="icon-btn" aria-label="Run" title={`Run… (${keyFor("run-last")} repeats)`} onClick={onRunClick}>
-            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-              <path d="M5 3.5v9l7-4.5z" fill="currentColor" />
-            </svg>
+            <Icon name="play" />
           </button>
         )}
         {runMenu && (
