@@ -64,7 +64,7 @@
 **Interfaces:**
 - Consumes: `Script` and `runScripts` from Task 1; `api.termWrite(id, data)`. A terminal's pty id is known in `TerminalPane` (`info.id`, see line ~132).
 - Produces:
-  - `commandFor(s: Script): string`. Examples: `pnpm dev`, `yarn dev`, `npm run dev`, `cargo run`, `make build`, `./x.sh`. A non-empty `dir` adds the prefix `cd <dir> && `.
+  - `commandFor(s: Script): string`. Examples: `pnpm dev`, `yarn dev`, `npm run dev`, `cargo run`, `make build`, `./x.sh`. `dir` is not part of the text: the tab opens in `root/dir` and the bare command is typed, so a restart works.
   - `runScript(root: string, s: Script): void`
   - `runLast(): void`
 - Live run tabs: a module-level `Map<string, number>` keyed by `` `${root}\0${commandFor(s)}` ``, mapping to the pty id. `TerminalPane` registers its pty id when its params carry `runKey`, and unregisters on dispose or exit. Add `runKey?: string` to the terminal `PaneParams`.

@@ -40,7 +40,7 @@ The owner runs a project by opening a terminal and typing `pnpm tauri dev`, `car
 
 - Rust `src-tauri/src/run.rs`: `#[tauri::command] run_scripts(root) -> Vec<Script { kind, name, dir }>`. `kind` is `npm | pnpm | yarn | cargo | make | sh`, and `dir` is the folder to run in, relative to root. Has tests: each file type, a broken `package.json` (empty list, no error), and refusing the data folder.
 - Frontend `src/code/run.ts`:
-  - `commandFor(script)` returns the exact text: `pnpm dev`, `npm run dev`, `cargo run`, `make build`, `./x.sh`. With `dir` set, it is prefixed with `cd src-tauri && `.
+  - `commandFor(script)` returns the exact text: `pnpm dev`, `npm run dev`, `cargo run`, `make build`, `./x.sh`. `dir` is not in the text: the tab opens in `root/dir` and the bare command is typed, so restart works.
   - `runScript(script)` finds the open terminal tab with params `runName === name`. If there is one, it sends `\x03` then the command. Otherwise it opens one with the existing `openPane(..., { kind: "terminal", run, title })` path.
 - Button plus menu in the project header, using the existing `PopMenu`.
 
