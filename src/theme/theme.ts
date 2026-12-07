@@ -14,7 +14,7 @@ const FIELDS: (keyof Base8)[] = ["bg", "side", "raised", "text", "muted", "accen
 
 export function loadTheme(): ThemeId {
   const id = globalThis.localStorage?.getItem(KEY) ?? "";
-  return (findTheme(id)?.id ?? "dark") as ThemeId;
+  return findTheme(id)?.id ?? "dark";
 }
 
 /** Custom colors for the current theme, or null if absent, corrupt, or saved for another theme. */
