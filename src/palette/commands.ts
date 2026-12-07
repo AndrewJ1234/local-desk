@@ -169,6 +169,14 @@ export const COMMANDS: Command[] = [
   { id: "search-code", label: "Search code…", run: () => shell.searchCode() },
   { id: "open-thought-map", label: "Open thought map", run: () => openPane(paneWorkspace(), { kind: "graph" }) },
   {
+    id: "notes-table",
+    label: "Notes: Open Table",
+    run: () => {
+      shell.switchWorkspace("notes");
+      openPane("notes", { kind: "table" });
+    },
+  },
+  {
     id: "new-private-tab",
     label: "New private tab",
     run: () => {
