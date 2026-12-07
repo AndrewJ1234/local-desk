@@ -21,6 +21,13 @@ export function mix(a: string, b: string, t: number): string {
   return hex(x.map((v, i) => v + (y[i] - v) * t));
 }
 
+/** Mix c toward `toward` (then black/white, if text itself is too weak) in 5% steps until it reaches 4.5:1 on `on`. */
+function readable(c: string, toward: string, on: string): string {
+  const end = isLight(on) ? "#000000" : "#ffffff";
+  for (let i = 0; i < 80 && contrast(c, on) < 4.5; i++) c = mix(c, i < 30 ? toward : end, 0.05);
+  return c;
+}
+
 const trip = (h: string) => rgb(h).join(", ");
 const rgba = (h: string, a: number) => `rgba(${trip(h)}, ${a})`;
 
@@ -84,8 +91,8 @@ export function deriveTokens(b: Base8): Record<string, string> {
     "--border-strong": `rgba(var(--tint), ${L ? 0.18 : 0.16})`,
     "--titlebar-line": L ? mix(b.side, b.text, 0.12) : "#000000",
     "--text": b.text,
-    "--muted": b.muted,
-    "--faint": mix(b.muted, b.bg, 0.25),
+    "--muted": readable(b.muted, b.text, b.side),
+    "--faint": readable(mix(b.muted, b.bg, 0.25), b.text, b.side),
     "--accent": b.accent,
     "--accent-hover": mix(b.accent, L ? "#000000" : "#ffffff", 0.2),
     "--accent-soft": rgba(b.accent, 0.2),

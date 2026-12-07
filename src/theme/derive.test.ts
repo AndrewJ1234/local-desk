@@ -34,6 +34,13 @@ describe("themes", () => {
       IDS.filter((i) => LIGHT.includes(i)),
     );
   });
+  it("faint and muted are readable on the sidebar in every theme", () => {
+    for (const t of THEMES) {
+      const d = deriveTokens(t.base);
+      expect(contrast(d["--faint"], t.base.side), t.id + " faint").toBeGreaterThanOrEqual(4.5);
+      expect(contrast(d["--muted"], t.base.side), t.id + " muted").toBeGreaterThanOrEqual(4.5);
+    }
+  });
   it("findTheme returns undefined for unknown", () => {
     expect(findTheme("nope")).toBeUndefined();
   });
