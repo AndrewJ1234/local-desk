@@ -5,10 +5,11 @@ import { runLast } from "../code/run";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
 import { cycleTab, openPane, workspaceApi } from "./panes";
+import { tabAction } from "./tabKeys";
+
 export function settingsWorkspace(active: WorkspaceId): "code" | "notes" {
   return active === "code" ? "code" : "notes";
 }
-import { tabAction } from "./tabKeys";
 
 export interface ShellCtx {
   activeWorkspace(): WorkspaceId;
@@ -79,6 +80,6 @@ export function appActionHandlers(ctx: ShellCtx): Record<string, () => void> {
     ctx.switchTo(ws);
     openPane(ws, { kind: "settings" });
   };
-    WORKSPACES.forEach((w, i) => (h[`ws-${i + 1}`] = () => ctx.switchTo(w.id)));
+  WORKSPACES.forEach((w, i) => (h[`ws-${i + 1}`] = () => ctx.switchTo(w.id)));
   return h;
 }

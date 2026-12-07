@@ -4,8 +4,8 @@ import type { Settings } from "../lib/api";
 import { emit, on } from "../lib/events";
 import { openProjectFolder } from "../shell/actions";
 import { shell } from "../shell/actions";
-import { loadTheme, setTheme, type Theme } from "../theme/theme";
 import { saveField, saveNudgeTime, SECTIONS, type SectionId } from "./field";
+import { ThemeSection } from "./ThemeSection";
 
 export function SettingsPane() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -19,7 +19,8 @@ export function SettingsPane() {
   const [dictationErr, setDictationErr] = useState<string | null>(null);
   const [nudgeTime, setNudgeTime] = useState("21:00");
   const [nudgeErr, setNudgeErr] = useState<string | null>(null);
-  const [theme, setThemeState] = useState<Theme>(loadTheme());
+  const [launchErr, setLaunchErr] = useState<string | null>(null);
+  const [screenErr, setScreenErr] = useState<string | null>(null);
 
   const load = () => {
     void api
@@ -31,16 +32,21 @@ export function SettingsPane() {
         setDictation(s.dictation_shortcut);
         setNudgeTime(s.nudge_time);
         setError(null);
+        setAiErr(null);
+        setCaptureErr(null);
+        setDictationErr(null);
+        setNudgeErr(null);
+        setLaunchErr(null);
+        setScreenErr(null);
       })
       .catch((e) => setError(api.errorText(e)));
   };
 
   useEffect(() => {
     load();
-    return on("settings-changed", load);
+    const offs = (["settings-changed", "habits-changed", "project-changed"] as const).map((e) => on(e, load));
+    return () => offs.forEach((off) => off());
   }, []);
-
-  useEffect(() => on("theme-changed", () => setThemeState(loadTheme())), []);
 
   const save = async <K extends keyof Settings>(key: K, next: Settings[K], run: (v: Settings[K]) => Promise<unknown>) => {
     if (!settings) return null;
@@ -61,8 +67,7 @@ export function SettingsPane() {
   const toggleLaunch = async () => {
     if (!settings) return;
     const err = await save("launch_at_login", !settings.launch_at_login, (v) => api.setLaunchAtLogin(v));
-    if (err) setError(err);
-    else setError(null);
+    setLaunchErr(err);
   };
 
   const saveAi = async () => {
@@ -92,7 +97,7 @@ export function SettingsPane() {
 
   const saveNudge = async () => {
     if (!settings) return;
-    const err = await saveNudgeTime(nudgeTime, settings, async (on, t) => { await api.setNudge(on, t); emit("settings-changed"); });
+    const err = await saveNudgeTime(nudgeTime, settings, async (enabled, t) => { await api.setNudge(enabled, t); emit("settings-changed"); });
     if (err === null) setSettings({ ...settings, nudge_time: nudgeTime });
     setNudgeErr(err);
   };
@@ -101,8 +106,7 @@ export function SettingsPane() {
     if (!settings) return;
     const next = !settings.screen_time_paused;
     const err = await save("screen_time_paused", next, async (v) => { await api.screenPause(v); emit("habits-changed"); });
-    if (err) setError(err);
-    else setError(null);
+    setScreenErr(err);
   };
 
   const openWeather = () => {
@@ -137,8 +141,9 @@ export function SettingsPane() {
                 <button className="browser-pill" onClick={() => void chooseFolder()}>Choose…</button>
               </span>
             </Row>
-            <Row label="Launch at login">
+            <Row label="Launch at login" stack>
               <input type="checkbox" checked={settings.launch_at_login} onChange={() => void toggleLaunch()} aria-label="Launch at login" />
+              {launchErr && <div className="settings-error">{launchErr}</div>}
             </Row>
             <Row label="AI command" stack>
               <input className="note-filter settings-input" value={ai} aria-label="AI command" placeholder="claude"
@@ -176,8 +181,9 @@ export function SettingsPane() {
           </Group>
         ) : section === "screen" ? (
           <Group title="Screen time">
-            <Row label="Pause recording">
+            <Row label="Pause recording" stack>
               <input type="checkbox" checked={settings.screen_time_paused} onChange={() => void toggleScreen()} aria-label="Pause recording" />
+              {screenErr && <div className="settings-error">{screenErr}</div>}
             </Row>
           </Group>
         ) : section === "weather" ? (
@@ -192,14 +198,7 @@ export function SettingsPane() {
             </Row>
           </Group>
         ) : section === "theme" ? (
-          <Group title="Theme">
-            <Row label="Appearance">
-              <span className="settings-control-row">
-                <Choice label="Dark" active={theme === "dark"} onClick={() => setTheme("dark")} />
-                <Choice label="Pink" active={theme === "pink"} onClick={() => setTheme("pink")} />
-              </span>
-            </Row>
-          </Group>
+          <ThemeSection />
         ) : null}
       </div>
     </div>
@@ -212,17 +211,9 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function Row({ label, children, stack }: { label: string; children: React.ReactNode; stack?: boolean }) {
   return (
-    <label className={"settings-row" + (stack ? " settings-row-stack" : "")}>
+    <div className={"settings-row" + (stack ? " settings-row-stack" : "")}>
       <span className="settings-label">{label}</span>
       <span className="settings-control">{children}</span>
-    </label>
-  );
-}
-
-function Choice({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button className={"browser-pill" + (active ? " is-active" : "")} onClick={onClick} aria-pressed={active}>
-      {label}
-    </button>
+    </div>
   );
 }
