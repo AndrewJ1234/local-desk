@@ -34,7 +34,7 @@ export function activeBase(): Base8 {
 }
 
 export function loadScene(): boolean {
-  return globalThis.localStorage?.getItem(SCENE) === "1";
+  return globalThis.localStorage?.getItem(SCENE) === "on";
 }
 
 function apply(): void {
@@ -74,7 +74,8 @@ export function resetCustom(): void {
 }
 
 export function setScene(on: boolean): void {
-  globalThis.localStorage.setItem(SCENE, on ? "1" : "0");
+  if (on) globalThis.localStorage.setItem(SCENE, "on");
+  else globalThis.localStorage.removeItem(SCENE);
   changed();
 }
 

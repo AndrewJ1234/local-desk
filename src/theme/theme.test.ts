@@ -40,6 +40,8 @@ describe("themes, custom, scene", () => {
   it("uncustomized dark and pink apply no inline tokens", () => {
     setTheme("dark");
     expect(style.size).toBe(0);
+    setTheme("nord");
+    expect(style.size).toBeGreaterThan(0);
     setTheme("pink");
     expect(style.size).toBe(0);
   });
@@ -72,6 +74,11 @@ describe("themes, custom, scene", () => {
   it("scene flag round-trips", () => {
     expect(loadScene()).toBe(false);
     setScene(true);
+    expect(loadScene()).toBe(true);
+    setScene(false);
+    expect(localStorage.getItem("theme-scene")).toBeNull();
+    expect(loadScene()).toBe(false);
+    localStorage.setItem("theme-scene", "on");
     expect(loadScene()).toBe(true);
   });
 
