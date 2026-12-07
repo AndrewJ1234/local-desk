@@ -57,6 +57,9 @@ export function ThemeSection() {
       </div>
       {open && (
         <div className="theme-custom">
+          {(theme === "dark" || theme === "pink") && (
+            <span className="settings-hint">Customizing switches Dark and Pink to colors derived from these eight.</span>
+          )}
           {FIELDS.map(([f, label]) => (
             <label key={f} className="theme-color">
               <input type="color" value={colors[f]} onChange={(e) => setCustom({ ...colors, [f]: e.target.value })} />
