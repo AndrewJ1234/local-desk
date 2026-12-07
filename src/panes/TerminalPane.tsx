@@ -10,7 +10,7 @@ import { on } from "../lib/events";
 import { loadTheme } from "../theme/theme";
 import { tabColor, withTabColor } from "../code/tabColor";
 import { terminalKeyText } from "./terminalKeys";
-import { registerRunTab, unregisterRunTab } from "../code/run";
+import { clearPendingRun, registerRunTab, unregisterRunTab } from "../code/run";
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
@@ -143,6 +143,7 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
         if (params.run) void api.termWrite(info.id, params.run + "\r");
         term.focus();
       } catch (e) {
+        if (params.runKey) clearPendingRun(params.runKey);
         term.write(`\r\n[failed to start terminal: ${String(e)}]\r\n`);
       }
     })();
@@ -157,6 +158,7 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
 
     return () => {
       cancelled = true;
+      if (params.runKey) clearPendingRun(params.runKey);
       ro.disconnect();
       for (const off of offs) off();
       if (id !== undefined) {

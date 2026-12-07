@@ -6,10 +6,10 @@ vi.mock("../shell/panes", () => ({ openPane: vi.fn() }));
 import { termWrite } from "../lib/api";
 import type { Script } from "../lib/api";
 import { openPane } from "../shell/panes";
-import { commandFor, registerRunTab, runLast, runScript, unregisterRunTab } from "./run";
+import { clearPendingRun, commandFor, registerRunTab, runLast, runScript, unregisterRunTab } from "./run";
 
 const s = (kind: Script["kind"], name: string, dir = ""): Script => ({ kind, name, dir });
-const key = (root: string, cmd: string) => `${root}\0${cmd}`;
+const key = (root: string, cmd: string, dir = "") => `${root}\0${dir}\0${cmd}`;
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -22,8 +22,8 @@ describe("commandFor", () => {
     expect(commandFor(s("make", "build"))).toBe("make build");
     expect(commandFor(s("sh", "x.sh"))).toBe("./x.sh");
   });
-  it("prefixes cd when dir is set", () => {
-    expect(commandFor(s("cargo", "test", "src-tauri"))).toBe("cd src-tauri && cargo test");
+  it("ignores dir: the tab opens in that folder instead", () => {
+    expect(commandFor(s("cargo", "test", "src-tauri"))).toBe("cargo test");
   });
 });
 
@@ -72,9 +72,48 @@ describe("runScript", () => {
   });
 });
 
+describe("dir scripts and double clicks", () => {
+  it("opens in root/dir and restarts with the bare command", () => {
+    const sc = s("cargo", "run", "src-tauri");
+    runScript("/f", sc);
+    expect(vi.mocked(openPane).mock.calls[0][1]).toMatchObject({
+      cwd: "/f/src-tauri", run: "cargo run", runKey: key("/f", "cargo run", "src-tauri"),
+    });
+    registerRunTab(key("/f", "cargo run", "src-tauri"), 9);
+    runScript("/f", sc);
+    expect(vi.mocked(termWrite).mock.calls).toEqual([[9, "\x03"], [9, "cargo run\r"]]);
+    unregisterRunTab(key("/f", "cargo run", "src-tauri"), 9);
+  });
+  it("keeps cargo run at the root and in src-tauri apart", () => {
+    runScript("/g", s("cargo", "run"));
+    runScript("/g", s("cargo", "run", "src-tauri"));
+    expect(openPane).toHaveBeenCalledTimes(2);
+    clearPendingRun(key("/g", "cargo run"));
+    clearPendingRun(key("/g", "cargo run", "src-tauri"));
+  });
+  it("opens one tab for two quick clicks, and again after the pending key clears", () => {
+    runScript("/h", s("pnpm", "dev"));
+    runScript("/h", s("pnpm", "dev"));
+    expect(openPane).toHaveBeenCalledTimes(1);
+    clearPendingRun(key("/h", "pnpm dev"));
+    runScript("/h", s("pnpm", "dev"));
+    expect(openPane).toHaveBeenCalledTimes(2);
+    clearPendingRun(key("/h", "pnpm dev"));
+  });
+  it("registering a tab clears pending", () => {
+    runScript("/i", s("pnpm", "dev"));
+    registerRunTab(key("/i", "pnpm dev"), 2);
+    unregisterRunTab(key("/i", "pnpm dev"), 2);
+    runScript("/i", s("pnpm", "dev"));
+    expect(openPane).toHaveBeenCalledTimes(2);
+    clearPendingRun(key("/i", "pnpm dev"));
+  });
+});
+
 describe("runLast", () => {
   it("repeats the last run", () => {
     runScript("/e", s("npm", "t"));
+    clearPendingRun(key("/e", "npm run t"));
     vi.mocked(openPane).mockClear();
     runLast();
     expect(openPane).toHaveBeenCalledTimes(1);
