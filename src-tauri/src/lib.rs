@@ -1,3 +1,4 @@
+pub mod app_actions;
 pub mod app_menu;
 pub mod attachments;
 pub mod browser;

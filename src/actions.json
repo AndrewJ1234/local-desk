@@ -1,0 +1,23 @@
+[
+  { "id": "new-tab", "label": "New Tab", "key": "CmdOrCtrl+T", "menu": "file" },
+  { "id": "close-tab", "label": "Close Tab", "key": "CmdOrCtrl+W", "menu": "file" },
+  { "id": "ws-1", "label": "Browser", "key": "CmdOrCtrl+1", "menu": "view" },
+  { "id": "ws-2", "label": "Today", "key": "CmdOrCtrl+2", "menu": "view" },
+  { "id": "ws-3", "label": "Code", "key": "CmdOrCtrl+3", "menu": "view" },
+  { "id": "ws-4", "label": "Notes", "key": "CmdOrCtrl+4", "menu": "view" },
+  { "id": "ws-5", "label": "Habits", "key": "CmdOrCtrl+5", "menu": "view" },
+  { "id": "ws-6", "label": "Finance", "key": "CmdOrCtrl+6", "menu": "view" },
+  "separator",
+  { "id": "palette", "label": "Command Palette", "key": "CmdOrCtrl+K", "menu": "view" },
+  { "id": "commands", "label": "Show All Commands", "key": "CmdOrCtrl+Shift+P", "menu": "view", "same_as": "palette" },
+  { "id": "go-to-file", "label": "Go to File", "key": "CmdOrCtrl+P", "menu": "view" },
+  { "id": "sidebar", "label": "Toggle Sidebar", "key": "CmdOrCtrl+B", "menu": "view" },
+  { "id": "show-files", "label": "Files", "key": "CmdOrCtrl+Shift+E", "menu": "view" },
+  { "id": "show-git", "label": "Git", "key": "Ctrl+Shift+G", "menu": "view" },
+  { "id": "toggle-terminal", "label": "Toggle Terminal", "key": "Ctrl+`", "menu": "view" },
+  { "id": "toggle-panel", "label": "Toggle Panel", "key": "CmdOrCtrl+J", "menu": "view", "same_as": "toggle-terminal" },
+  { "id": "new-ai-terminal", "label": "New AI Terminal", "key": "CmdOrCtrl+Shift+R", "menu": "view" },
+  { "id": "next-tab", "label": "Next Tab", "key": "CmdOrCtrl+Shift+]", "menu": "view" },
+  { "id": "prev-tab", "label": "Previous Tab", "key": "CmdOrCtrl+Shift+[", "menu": "view" },
+  { "id": "search-notes", "label": "Search Text", "key": "CmdOrCtrl+Shift+F", "menu": "view" }
+]
