@@ -156,7 +156,6 @@ pub fn run() {
             lsp::lsp_stop,
             capture_window::hide_capture,
             capture_window::set_capture_shortcut,
-            capture_window::set_launch_at_login,
             dictation::model_status,
             dictation::model_download,
             dictation::model_cancel,

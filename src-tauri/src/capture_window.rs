@@ -1,9 +1,8 @@
-//! Quick-capture window, its global shortcut, and launch-at-login.
+//! Quick-capture window, its global and its global shortcut.
 use crate::settings::save_settings;
 use crate::state::AppState;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{AppHandle, Manager, State};
-use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::GlobalShortcutExt;
 
 pub const LABEL: &str = "capture";
@@ -81,22 +80,6 @@ pub fn set_capture_shortcut(
         .lock()
         .map_err(|_| "settings lock poisoned".to_string())?;
     s.capture_shortcut = accel;
-    save_settings(&state.settings_file, &s).map_err(|e| e.to_string())
-}
-
-#[tauri::command]
-pub fn set_launch_at_login(app: AppHandle, state: State<AppState>, on: bool) -> Result<(), String> {
-    if on {
-        app.autolaunch().enable()
-    } else {
-        app.autolaunch().disable()
-    }
-    .map_err(|e| e.to_string())?;
-    let mut s = state
-        .settings
-        .lock()
-        .map_err(|_| "settings lock poisoned".to_string())?;
-    s.launch_at_login = on;
     save_settings(&state.settings_file, &s).map_err(|e| e.to_string())
 }
 

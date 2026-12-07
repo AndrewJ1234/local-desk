@@ -34,7 +34,6 @@ const COMMANDS: &[&str] = &[
     "term_kill",
     "hide_capture",
     "set_capture_shortcut",
-    "set_launch_at_login",
     "model_status",
     "model_download",
     "model_cancel",
