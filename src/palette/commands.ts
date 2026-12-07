@@ -135,19 +135,6 @@ export const COMMANDS: Command[] = [
     label: "Open note to the right…",
     input: { placeholder: "Note name", submit: (name) => openNoteBeside(name) },
   },
-  ...(
-    [
-      ["today", "Today"],
-      ["code", "Code"],
-      ["notes", "Notes"],
-      ["habits", "Habits"],
-      ["finance", "Finance"],
-    ] as const
-  ).map(([id, label]) => ({
-    id: `switch-${id}`,
-    label: `Switch to ${label}`,
-    run: () => shell.switchWorkspace(id),
-  })),
   { id: "open-folder", label: "Open Project…", run: openFolder },
   {
     id: "new-note",
