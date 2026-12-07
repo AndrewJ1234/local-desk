@@ -1,5 +1,7 @@
 import * as api from "../lib/api";
 import { keyFor, keyLabel } from "../shell/appActions";
+import { shell } from "../shell/actions";
+import { openPane } from "../shell/panes";
 
 export function welcomeText(dictationKey: string): string {
   return `# Welcome
@@ -48,4 +50,10 @@ export async function openWelcome(): Promise<string> {
   }
   await api.writeText(path, text);
   return path;
+}
+
+export async function openWelcomePane(): Promise<void> {
+  const path = await openWelcome();
+  shell.switchWorkspace("notes");
+  openPane("notes", { kind: "editor", path });
 }

@@ -95,6 +95,13 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
 }
 
 import { TabRoot } from "./tabRoot";
+import { Tour } from "../onboarding/Tour.tsx";
+import { startTour } from "../onboarding/tour";
+import { openWelcomePane } from "../onboarding/welcome";
+import { firstLaunch } from "../onboarding/firstLaunch";
+import { setOnboarded } from "../lib/api";
+
+let firstLaunchRan = false; // StrictMode runs effects twice
 
 /** "ui/" for a Code file tab (nearest folder; more when two tabs would read the same). */
 function useFolderHint(props: IDockviewPanelHeaderProps): { hint: string; rel?: string } {
@@ -549,6 +556,17 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (firstLaunchRan) return;
+    firstLaunchRan = true;
+    void firstLaunch({
+      onboarded: async () => (await getSettings()).onboarded,
+      openWelcome: openWelcomePane,
+      markDone: setOnboarded,
+      startTour,
+    });
+  }, []);
+
   // File and View menu actions (src/actions.json), sent by the native menu so they work while a web page has focus.
   useEffect(() => {
     registerAppActions(
@@ -679,6 +697,7 @@ export function Shell() {
       </footer>
       <DictationBar />
       <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <Tour />
       <FilePalette open={fileOpen} onClose={() => setFileOpen(false)} />
     </div>
   );
