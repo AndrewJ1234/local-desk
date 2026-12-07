@@ -1,6 +1,7 @@
 // What each File/View menu action does. Shell supplies the state-bound parts through ShellCtx.
 import { getSettings } from "../lib/api";
 import { emit } from "../lib/events";
+import { runLast } from "../code/run";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
 import { cycleTab, openPane, workspaceApi } from "./panes";
@@ -65,6 +66,10 @@ export function appActionHandlers(ctx: ShellCtx): Record<string, () => void> {
     "new-ai-terminal": () => {
       ctx.switchTo("code");
       void getSettings().then((s) => openPane("code", { kind: "terminal", run: s.ai_command }));
+    },
+    "run-last": () => {
+      ctx.switchTo("code");
+      runLast();
     },
     "next-tab": cycle(1),
     "prev-tab": cycle(-1),

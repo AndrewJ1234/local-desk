@@ -222,6 +222,7 @@ mod tests {
                 "toggle-terminal",
                 "toggle-panel",
                 "new-ai-terminal",
+                "run-last",
                 "next-tab",
                 "prev-tab",
                 "search-notes"
