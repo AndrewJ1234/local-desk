@@ -10,7 +10,7 @@ use tauri::menu::{
 };
 use tauri::{AppHandle, Emitter, Runtime};
 
-use crate::app_actions::{self, Entry, Menu as ActionMenu};
+use crate::app_actions::{self, Action, Entry, Menu as ActionMenu};
 
 static ACTIONS: LazyLock<Vec<Entry>> =
     LazyLock::new(|| app_actions::parse(app_actions::SOURCE).expect("checked in build.rs"));
@@ -31,6 +31,26 @@ fn event_for(id: &str) -> Option<(&'static str, &str)> {
         }
         _ => None,
     }
+}
+
+/// The actions of one submenu in order; `None` is a separator. A separator belongs to the menu of
+/// the action just before it.
+fn menu_items(menu: ActionMenu) -> Vec<Option<&'static Action>> {
+    let mut out = Vec::new();
+    let mut current = None;
+    for e in ACTIONS.iter() {
+        match e {
+            Entry::Separator(_) if current == Some(&menu) => out.push(None),
+            Entry::Separator(_) => {}
+            Entry::Action(a) => {
+                current = Some(&a.menu);
+                if a.menu == menu {
+                    out.push(Some(a));
+                }
+            }
+        }
+    }
+    out
 }
 
 pub fn on_event<R: Runtime>(app: &AppHandle<R>, event: MenuEvent) {
@@ -68,13 +88,10 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
         MenuItem::with_id(app, id, label, on, Some(key))
     };
     let from_actions = |sub: &Submenu<R>, menu: ActionMenu| -> tauri::Result<()> {
-        for e in ACTIONS.iter() {
+        for e in menu_items(menu) {
             match e {
-                Entry::Separator(_) => sub.append(&sep()?)?,
-                Entry::Action(a) if a.menu == menu => {
-                    sub.append(&item(&a.id, &a.label, true, &a.key)?)?
-                }
-                Entry::Action(_) => {}
+                None => sub.append(&sep()?)?,
+                Some(a) => sub.append(&item(&a.id, &a.label, true, &a.key)?)?,
             }
         }
         Ok(())
@@ -174,6 +191,42 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn ids(menu: ActionMenu) -> Vec<&'static str> {
+        menu_items(menu)
+            .iter()
+            .map(|a| a.map_or("-", |a| a.id.as_str()))
+            .collect()
+    }
+
+    #[test]
+    fn menus_keep_their_item_order() {
+        assert_eq!(ids(ActionMenu::File), ["new-tab", "close-tab"]);
+        assert_eq!(
+            ids(ActionMenu::View),
+            [
+                "ws-1",
+                "ws-2",
+                "ws-3",
+                "ws-4",
+                "ws-5",
+                "ws-6",
+                "-",
+                "palette",
+                "commands",
+                "go-to-file",
+                "sidebar",
+                "show-files",
+                "show-git",
+                "toggle-terminal",
+                "toggle-panel",
+                "new-ai-terminal",
+                "next-tab",
+                "prev-tab",
+                "search-notes"
+            ]
+        );
+    }
 
     #[test]
     fn items_route_to_their_events() {
