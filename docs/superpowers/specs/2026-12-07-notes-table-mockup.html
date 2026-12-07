@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Notes table — A / B / C</title>
+<style>
+:root{--tint:255,255,255;--bg:#0d0d0d;--sidebar:#101111;--chrome:#141516;--raised:#1b1c1d;--border:rgba(var(--tint),.08);--border-strong:rgba(var(--tint),.16);--text:#f5f5f7;--muted:#a1a1a6;--faint:#7c7c82;--sel:rgba(var(--tint),.07);--ui:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;--mono:ui-monospace,Menlo,monospace}
+*{box-sizing:border-box}body{margin:0;background:#050505;color:var(--text);font:13px/1.4 var(--ui);padding:20px}
+h1{font-size:15px;font-weight:600;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 18px}
+.opt{margin-bottom:26px;cursor:pointer}.opt h2{font-size:13px;font-weight:600;margin:0 0 6px}.opt h2 span{color:var(--muted);font-weight:400}
+.opt.selected .win{outline:2px solid var(--muted)}
+.win{display:flex;height:330px;border:1px solid var(--border-strong);border-radius:10px;overflow:hidden;background:var(--bg)}
+.side{width:190px;background:var(--sidebar);border-right:1px solid var(--border);padding:10px 8px;font-size:12px}
+.side .hd{display:flex;justify-content:space-between;align-items:center;color:var(--faint);font-size:11px;margin:0 4px 8px}
+.ico{display:inline-flex;gap:8px;color:var(--muted)}.ico b{font-weight:400;padding:1px 3px;border-radius:4px}.ico b.on{background:var(--sel);color:var(--text)}
+.side .r{padding:3px 6px;border-radius:5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.main{flex:1;display:flex;flex-direction:column;min-width:0}
+.tabs{height:32px;background:var(--chrome);border-bottom:1px solid var(--border);display:flex;align-items:flex-end;padding:0 8px;gap:2px}
+.tab{padding:6px 12px;font-size:12px;color:var(--faint)}.tab.on{background:var(--bg);color:var(--text);border-radius:6px 6px 0 0}
+.bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--border);font-size:12px;color:var(--muted)}
+.pill{border:1px solid var(--border-strong);border-radius:6px;padding:2px 8px;color:var(--muted)}.pill.on{color:var(--text);background:var(--raised)}
+.cnt{margin-left:auto;color:var(--faint)}
+kbd{font:11px var(--ui);color:var(--faint);border:1px solid var(--border-strong);border-radius:4px;padding:0 4px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;font-weight:500;color:var(--faint);padding:5px 12px;border-bottom:1px solid var(--border);white-space:nowrap}
+th.s{color:var(--text)}
+td{padding:4px 12px;color:var(--muted);white-space:nowrap;border-bottom:1px solid rgba(255,255,255,.03)}
+td.n{color:var(--text)}td.d{color:var(--faint);font-variant-numeric:tabular-nums}td.f{color:var(--faint)}
+tr.sel td{background:var(--sel)}
+.tag{color:var(--muted)}.tag+.tag:before{content:", ";color:var(--faint)}
+.grp td{color:var(--faint);font-size:11px;padding-top:10px;border:0}
+.dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:1px;background:var(--faint)}
+.dot.g{background:#30d158}.dot.y{background:#ffd60a}
+.chip{display:inline-block;border:1px solid var(--border);border-radius:4px;padding:0 5px;color:var(--muted);font-size:11px}
+.note{color:var(--faint);font-size:12px;margin-top:6px}
+</style></head><body>
+<h1>Notes table: pick a look</h1>
+<p class="sub">Same data in all three: every note is a row, and the columns come from the YAML at the top of each note. Click a header to sort. Click a row to open the note. Click an option to select it.</p>
+
+<div class="opt" data-choice="A" onclick="toggleSelect(this)">
+<h2>A · Plain list <span>(recommended: the Finder list view / Obsidian Bases look. Folder is a dropdown above the table.)</span></h2>
+<div class="win"><div class="side"><div class="hd">NOTES <span class="ico"><b>+</b><b class="on">▦</b></span></div><div class="r">Recent · 12</div><div class="r">Pinned · 2</div><div class="r">All files · 48</div></div>
+<div class="main"><div class="tabs"><div class="tab">ideas.md</div><div class="tab on">Table</div></div>
+<div class="bar"><span class="pill on">Folder: projects ▾</span><span class="pill">status ▾</span><span class="pill">Filter…</span><span class="cnt">9 notes</span></div>
+<table><tr><th>Name</th><th>status</th><th>date</th><th>tags</th><th class="s">Edited ↓</th></tr>
+<tr><td class="n">big-app roadmap</td><td>active</td><td class="d">2026-12-01</td><td><span class="tag">app</span><span class="tag">plan</span></td><td class="d">2h ago</td></tr>
+<tr class="sel"><td class="n">Landing page copy</td><td>done</td><td class="d">2026-12-06</td><td><span class="tag">site</span></td><td class="d">Yesterday</td></tr>
+<tr><td class="n">Habit tracker ideas</td><td>idea</td><td class="d">—</td><td><span class="tag">habits</span></td><td class="d">Dec 3</td></tr>
+<tr><td class="n">Finance by voice</td><td>active</td><td class="d">2026-11-28</td><td><span class="tag">money</span><span class="tag">voice</span></td><td class="d">Nov 30</td></tr>
+<tr><td class="n">Reading list</td><td>—</td><td class="d">—</td><td>—</td><td class="d">Nov 22</td></tr>
+<tr><td class="n">Pixel scenes</td><td>idea</td><td class="d">—</td><td><span class="tag">art</span></td><td class="d">Nov 19</td></tr>
+</table></div></div>
+<p class="note">Empty cells show “—”. Values show as plain text. Columns appear in the order they first show up in your notes.</p></div>
+
+<div class="opt" data-choice="B" onclick="toggleSelect(this)">
+<h2>B · Grouped by folder <span>(every folder is a small heading; no folder dropdown, you scroll or filter instead)</span></h2>
+<div class="win"><div class="side"><div class="hd">NOTES <span class="ico"><b>+</b><b class="on">▦</b></span></div><div class="r">Recent · 12</div><div class="r">Pinned · 2</div><div class="r">All files · 48</div></div>
+<div class="main"><div class="tabs"><div class="tab on">Table</div></div>
+<div class="bar"><span class="pill">Filter…</span><span class="pill">status ▾</span><span class="cnt">48 notes · 5 folders</span></div>
+<table><tr><th>Name</th><th>status</th><th>date</th><th>tags</th><th class="s">Edited ↓</th></tr>
+<tr class="grp"><td colspan="5">▾ projects · 9</td></tr>
+<tr><td class="n">big-app roadmap</td><td>active</td><td class="d">2026-12-01</td><td><span class="tag">app</span><span class="tag">plan</span></td><td class="d">2h ago</td></tr>
+<tr class="sel"><td class="n">Landing page copy</td><td>done</td><td class="d">2026-12-06</td><td><span class="tag">site</span></td><td class="d">Yesterday</td></tr>
+<tr class="grp"><td colspan="5">▾ daily · 31</td></tr>
+<tr><td class="n">2026-12-07</td><td>—</td><td class="d">—</td><td>—</td><td class="d">10m ago</td></tr>
+<tr class="grp"><td colspan="5">▸ reading · 4</td></tr>
+<tr class="grp"><td colspan="5">▸ (top level) · 4</td></tr>
+</table></div></div></div>
+
+<div class="opt" data-choice="C" onclick="toggleSelect(this)">
+<h2>C · Status as a colored dot, tags as chips <span>(denser and more visual; colors only for a field named <code>status</code>)</span></h2>
+<div class="win"><div class="side"><div class="hd">NOTES <span class="ico"><b>+</b><b class="on">▦</b></span></div><div class="r">Recent · 12</div><div class="r">Pinned · 2</div><div class="r">All files · 48</div></div>
+<div class="main"><div class="tabs"><div class="tab">ideas.md</div><div class="tab on">Table</div></div>
+<div class="bar"><span class="pill on">Folder: projects ▾</span><span class="pill">status ▾</span><span class="pill">Filter…</span><span class="cnt">9 notes</span></div>
+<table><tr><th>Name</th><th>status</th><th>date</th><th>tags</th><th class="s">Edited ↓</th></tr>
+<tr><td class="n">big-app roadmap</td><td><span class="dot y"></span>active</td><td class="d">Dec 1</td><td><span class="chip">app</span> <span class="chip">plan</span></td><td class="d">2h ago</td></tr>
+<tr class="sel"><td class="n">Landing page copy</td><td><span class="dot g"></span>done</td><td class="d">Dec 6</td><td><span class="chip">site</span></td><td class="d">Yesterday</td></tr>
+<tr><td class="n">Habit tracker ideas</td><td><span class="dot"></span>idea</td><td class="d"></td><td><span class="chip">habits</span></td><td class="d">Dec 3</td></tr>
+<tr><td class="n">Finance by voice</td><td><span class="dot y"></span>active</td><td class="d">Nov 28</td><td><span class="chip">money</span> <span class="chip">voice</span></td><td class="d">Nov 30</td></tr>
+<tr><td class="n">Reading list</td><td></td><td class="d"></td><td></td><td class="d">Nov 22</td></tr>
+</table></div></div></div>
+</body></html>
