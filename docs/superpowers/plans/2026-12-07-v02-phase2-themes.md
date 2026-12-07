@@ -15,10 +15,10 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-06-v02-settings-themes-onboarding-design.md`. Read §Goals 2, §Anti-goals, §Approaches/Themes, §Decided/Theme section, §Privacy and §Attribution. Mockup: `docs/superpowers/specs/2026-12-06-v02-themes-mockup.html`, variant **B: Card grid** (lines 78-85 and the `gridB` / `custB` render code).
 
-## Owner decision needed (my ruling until you say otherwise)
+## Pink colors (owner chose A, 2026-12-07)
 
 **Pink in the spec table is a dark theme (`#1a1016` bg), but today's Pink (`pink.css`) is light:** white panes, pink chrome. The spec also says "Pink must look exactly as today". **Ruling:** today's look wins. Pink's 8 base colors come from `pink.css`, and only its card preview and Customize prefill use them: `#ffffff, #fecad9, #fbeaf0, #3b3b3b, #6b4f59, #fd4674, #a31515, #0000ff`. Options:
-- **A:** use these colors. Recommended.
+- **A (chosen):** use these colors.
 - **B:** add the spec's dark pink as an extra 19th theme, "Pink Night".
 
 ## Global Constraints
