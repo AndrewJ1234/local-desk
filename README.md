@@ -36,6 +36,14 @@ The full vision, goals, and build order are in [`docs/superpowers/specs/2026-11-
 
 See [`CLAUDE.md`](CLAUDE.md) for the full list. Tests in `src-tauri/tests/privacy_config.rs` fail if a rule is broken.
 
+## Download
+
+[Download for Mac (Apple Silicon)](https://github.com/AndrewJ1234/local-desk/releases/latest/download/local-desk-mac-arm64.dmg) — or build it yourself, see [Run it](#run-it).
+
+The app is not notarized by Apple yet, so macOS warns on first launch. Open the `.dmg`, drag the app to Applications, then right-click the app and choose **Open** (or allow it in System Settings → Privacy & Security).
+
+Found a bug? [Open an issue](https://github.com/AndrewJ1234/local-desk/issues/new/choose). Please leave out personal data.
+
 ## Run it
 
 ### What you need
