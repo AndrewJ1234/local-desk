@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { contrast, deriveTokens, isLight, mix } from "./derive";
-import { THEMES, findTheme } from "./themes";
+import { THEMES, findTheme, themeLabel } from "./themes";
 
 const IDS = [
   "dark", "light", "pink", "neon-night", "harbor-lights", "sunny-room", "ember", "deep-sea", "paper",
@@ -57,5 +57,12 @@ describe("deriveTokens", () => {
   });
   it("mix", () => {
     expect(mix("#000000", "#ffffff", 0.5)).toBe("#808080");
+  });
+});
+
+describe("themeLabel", () => {
+  it("marks a customized theme", () => {
+    expect(themeLabel("nord", true)).toBe("Nord (custom)");
+    expect(themeLabel("nord", false)).toBe("Nord");
   });
 });

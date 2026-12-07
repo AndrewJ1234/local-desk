@@ -39,3 +39,6 @@ export type Theme = { id: ThemeId; name: string; base: Base8 };
 export const PIXEL_THEMES: ThemeId[] = ["neon-night", "harbor-lights", "sunny-room"];
 
 export const findTheme = (id: string): Theme | undefined => THEMES.find((x) => x.id === id);
+
+export const themeLabel = (id: ThemeId, customized: boolean): string =>
+  findTheme(id)!.name + (customized ? " (custom)" : "");
