@@ -44,6 +44,7 @@
     "allow-model-delete",
     "allow-set-dictation-shortcut",
     "allow-set-ai-command",
+    "allow-set-launch-at-login",
     "allow-set-nudge",
     "allow-dictation-start",
     "allow-dictation-stop",
