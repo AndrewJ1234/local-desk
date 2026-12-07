@@ -1,32 +1,88 @@
 import { emit } from "../lib/events";
+import { deriveTokens, isLight } from "./derive";
+import { findTheme, type Base8, type ThemeId } from "./themes";
 
 // The app theme: a UI preference, kept in localStorage like the other layout choices.
-// `<html data-theme="…">` selects the token set; theme/pink.css holds the Pink values.
-
-export type Theme = "dark" | "pink";
+// `<html data-theme="…">` names the theme; derived tokens go inline on <html>.
+// Uncustomized Dark and Pink keep their hand-tuned CSS, so they set no inline tokens.
 
 const KEY = "theme";
+const CUSTOM = "theme-custom";
+const SCENE = "theme-scene";
+const HEX = /^#[0-9a-f]{6}$/i;
+const FIELDS: (keyof Base8)[] = ["bg", "side", "raised", "text", "muted", "accent", "string", "keyword"];
 
-export function loadTheme(): Theme {
-  return globalThis.localStorage?.getItem(KEY) === "pink" ? "pink" : "dark";
+export function loadTheme(): ThemeId {
+  const id = globalThis.localStorage?.getItem(KEY) ?? "";
+  return (findTheme(id)?.id ?? "dark") as ThemeId;
 }
 
-function apply(theme: Theme): void {
-  document.documentElement.dataset.theme = theme;
+/** Custom colors for the current theme, or null if absent, corrupt, or saved for another theme. */
+export function loadCustom(): Base8 | null {
+  try {
+    const raw = JSON.parse(globalThis.localStorage?.getItem(CUSTOM) ?? "null");
+    if (!raw || raw.base !== loadTheme() || !raw.colors) return null;
+    if (!FIELDS.every((f) => typeof raw.colors[f] === "string" && HEX.test(raw.colors[f]))) return null;
+    return Object.fromEntries(FIELDS.map((f) => [f, raw.colors[f]])) as Base8;
+  } catch {
+    return null;
+  }
 }
 
-export function setTheme(theme: Theme): void {
-  globalThis.localStorage.setItem(KEY, theme);
-  apply(theme);
+export function activeBase(): Base8 {
+  return loadCustom() ?? findTheme(loadTheme())!.base;
+}
+
+export function loadScene(): boolean {
+  return globalThis.localStorage?.getItem(SCENE) === "1";
+}
+
+function apply(): void {
+  const root = document.documentElement;
+  const id = loadTheme();
+  root.dataset.theme = id;
+  const base = activeBase();
+  const tokens = deriveTokens(base);
+  if ((id === "dark" || id === "pink") && !loadCustom()) {
+    for (const k of Object.keys(tokens)) root.style.removeProperty(k);
+    root.style.removeProperty("color-scheme");
+    return;
+  }
+  for (const [k, v] of Object.entries(tokens)) root.style.setProperty(k, v);
+  root.style.colorScheme = isLight(base.bg) ? "light" : "dark";
+}
+
+function changed(): void {
+  apply();
   emit("theme-changed");
+}
+
+export function setTheme(id: ThemeId): void {
+  globalThis.localStorage.setItem(KEY, id);
+  globalThis.localStorage.removeItem(CUSTOM);
+  changed();
+}
+
+export function setCustom(colors: Base8): void {
+  globalThis.localStorage.setItem(CUSTOM, JSON.stringify({ base: loadTheme(), colors }));
+  changed();
+}
+
+export function resetCustom(): void {
+  globalThis.localStorage.removeItem(CUSTOM);
+  changed();
+}
+
+export function setScene(on: boolean): void {
+  globalThis.localStorage.setItem(SCENE, on ? "1" : "0");
+  changed();
 }
 
 /** Run once per window before the first render. Other windows follow a change through the storage event. */
 export function initTheme(): void {
-  apply(loadTheme());
+  apply();
   window.addEventListener("storage", (e) => {
-    if (e.key !== KEY) return;
-    apply(loadTheme());
-    emit("theme-changed");
+    if (e.key !== KEY && e.key !== CUSTOM && e.key !== SCENE) return;
+    changed();
   });
 }

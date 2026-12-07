@@ -4,7 +4,8 @@ import type { Settings } from "../lib/api";
 import { emit, on } from "../lib/events";
 import { openProjectFolder } from "../shell/actions";
 import { shell } from "../shell/actions";
-import { loadTheme, setTheme, type Theme } from "../theme/theme";
+import { loadTheme, setTheme } from "../theme/theme";
+import type { ThemeId } from "../theme/themes";
 import { saveField, saveNudgeTime, SECTIONS, type SectionId } from "./field";
 
 export function SettingsPane() {
@@ -21,7 +22,7 @@ export function SettingsPane() {
   const [nudgeErr, setNudgeErr] = useState<string | null>(null);
   const [launchErr, setLaunchErr] = useState<string | null>(null);
   const [screenErr, setScreenErr] = useState<string | null>(null);
-  const [theme, setThemeState] = useState<Theme>(loadTheme());
+  const [theme, setThemeState] = useState<ThemeId>(loadTheme());
 
   const load = () => {
     void api
