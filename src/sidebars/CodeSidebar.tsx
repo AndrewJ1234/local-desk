@@ -4,12 +4,14 @@ import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
 import { openProjectFolder, shell } from "../shell/actions";
 import { projectItems, type ProjectAct } from "../code/projectMenu";
-import { PopMenu } from "../shell/PopMenu";
+import { PopMenu, type PopItem } from "../shell/PopMenu";
+import { commandFor, runScript } from "../code/run";
 import { projectName } from "../code/projects";
 import { SPACE_COLORS } from "../browser/tabs";
 import { isIgnored, loadIgnored, refreshTree, type IgnoredMap } from "./codeTree";
 import { on } from "../lib/events";
 import { Icon } from "../shell/Icon";
+import { keyFor } from "../shell/appActions";
 import { fileBadge } from "./fileBadge";
 import { NO_MARKS, gitMarks, markClass, type GitMarks } from "./gitMarks";
 
@@ -211,6 +213,7 @@ export function CodeSidebar() {
   const { list, active } = shell.projects();
   const current = list.find((p) => p.path === active);
   const [menuAt, setMenuAt] = useState<DOMRect | null>(null);
+  const [runMenu, setRunMenu] = useState<{ at: DOMRect; items: PopItem[] } | null>(null);
   const onProjectAct = (a: ProjectAct) => {
     if (!current) return;
     if (a.kind === "switch") void shell.switchProject(a.path);
@@ -219,6 +222,18 @@ export function CodeSidebar() {
       shell.setProjectColor(current.path, a.color);
       bump((n) => n + 1);
     } else void shell.closeProject(current.path);
+  };
+
+  const onRunClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+    if (!current) return;
+    const at = e.currentTarget.getBoundingClientRect();
+    const root = current.path;
+    void api.runScripts(root).then((scripts) => {
+      const items: PopItem[] = scripts.length
+        ? scripts.map((s) => ({ label: commandFor(s), hint: s.dir || undefined, onSelect: () => runScript(root, s) }))
+        : [{ label: "No scripts found", onSelect: () => {} }];
+      setRunMenu({ at, items });
+    });
   };
 
   return (
@@ -243,6 +258,16 @@ export function CodeSidebar() {
         )}
         {menuAt && current && (
           <PopMenu at={menuAt} items={projectItems(list, current.path, onProjectAct)} onClose={() => setMenuAt(null)} />
+        )}
+        {current && (
+          <button className="icon-btn" aria-label="Run" title={`Run… (${keyFor("run-last")} repeats)`} onClick={onRunClick}>
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+              <path d="M5 3.5v9l7-4.5z" fill="currentColor" />
+            </svg>
+          </button>
+        )}
+        {runMenu && (
+          <PopMenu at={runMenu.at} items={runMenu.items} onClose={() => setRunMenu(null)} />
         )}
         <button className="icon-btn" aria-label="Open folder" title="Open folder…" onClick={() => void pickFolder()}>
           <Icon name="folder" />
