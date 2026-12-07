@@ -67,9 +67,9 @@ export function NewsCard() {
     <Card title={switcher} meta={updated ? `updated ${updated.getHours()}:${String(updated.getMinutes()).padStart(2, "0")}` : undefined}>
       {rows?.length ? (
         rows.map((h, i) => (
-          <li key={`${h.link}-${i}`} className="card-pick" title={h.title} onClick={() => openInBrowser(h.link)}>
+          <li key={`${h.link}-${i}`} className="card-pick news-row" title={h.title} onClick={() => openInBrowser(h.link)}>
             <span className="card-grow card-ellipsis">{h.title}</span>
-            <span className="card-src">{[h.source, age(h.published, now)].filter(Boolean).join(" · ")}</span>
+            <span className="card-src news-src">{[h.source, age(h.published, now)].filter(Boolean).join(" · ")}</span>
           </li>
         ))
       ) : (
