@@ -26,7 +26,7 @@ pnpm tauri build --bundles app
 BUNDLE="${CARGO_TARGET_DIR:-src-tauri/target}/release/bundle/macos"
 APP="$BUNDLE/big-app.app"
 
-if strings "$APP"/Contents/MacOS/* | grep -qi -- "$USER"; then
+if [ "$(strings "$APP"/Contents/MacOS/* | grep -ci -- "$USER")" -gt 0 ]; then
   echo "leak check failed: binary contains \$USER" >&2
   exit 1
 fi
