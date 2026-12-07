@@ -69,9 +69,14 @@ fn capabilities_grant_no_network() {
 /// The one network call in the app is the owner-started model download (vision §6 exception).
 /// Only `ureq` may be in the build, and only these files may use it, each with its own hosts:
 /// the owner-started Whisper download, stock prices by ticker, weather by city, and news feeds (vision §6.2).
+/// The one other exception is the updater plugin (`tauri-plugin-updater`), which brings `reqwest` in
+/// below itself only: no other part of the build may reach an HTTP crate except `ureq`, and no source
+/// file may name `reqwest`. Its endpoint is pinned by `updater_endpoint_is_pinned`.
 /// `Some(prefixes)`: every `https://` in the file must start with one of them. The model download follows
 /// CDN redirects, so its hosts are checked by `host_allowed` and that module's own tests.
 const ALLOWED_HTTP: &[&str] = &["ureq"];
+const UPDATER_ENDPOINT: &str =
+    "https://github.com/AndrewJ1234/local-desk/releases/latest/download/latest.json";
 const HTTP_MODULES: &[(&str, Option<&[&str]>)] = &[
     ("src/dictation/model.rs", None),
     (
@@ -131,23 +136,31 @@ fn macos_build_http_only_in_allowed_modules() {
             String::from_utf8_lossy(&out.stderr)
         );
         let meta: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+        let packages = meta["packages"].as_array().unwrap();
         let name_of = |id: &str| {
-            meta["packages"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .find(|p| p["id"] == id)
-                .unwrap()["name"]
+            packages.iter().find(|p| p["id"] == id).unwrap()["name"]
                 .as_str()
                 .unwrap()
                 .to_string()
         };
-        for node in meta["resolve"]["nodes"].as_array().unwrap() {
-            let name = name_of(node["id"].as_str().unwrap());
+        let nodes = meta["resolve"]["nodes"].as_array().unwrap();
+        // Walk from the app root, never entering tauri-plugin-updater: its subtree may hold reqwest.
+        let mut seen = std::collections::HashSet::new();
+        let mut queue = vec![meta["resolve"]["root"].as_str().unwrap().to_string()];
+        assert_eq!(name_of(&queue[0]), "big-app");
+        while let Some(id) = queue.pop() {
+            let name = name_of(&id);
+            if name == "tauri-plugin-updater" || !seen.insert(id.clone()) {
+                continue;
+            }
             assert!(
                 !HTTP_CRATES.contains(&name.as_str()) || ALLOWED_HTTP.contains(&name.as_str()),
                 "{target}: build depends on {name}"
             );
+            let node = nodes.iter().find(|n| n["id"] == id.as_str()).unwrap();
+            for dep in node["dependencies"].as_array().unwrap() {
+                queue.push(dep.as_str().unwrap().to_string());
+            }
         }
     }
     let mut stack = vec![Path::new(ROOT).join("src")];
@@ -163,6 +176,23 @@ fn macos_build_http_only_in_allowed_modules() {
                     .to_string_lossy()
                     .replace('\\', "/");
                 let src = fs::read_to_string(&path).unwrap();
+                assert!(!src.contains("reqwest"), "{rel} names reqwest");
+                // Only the plain `app.updater()` path (pinned config) is allowed: no runtime
+                // endpoint, header, proxy, client or key override. `.header(` etc. are also used by
+                // ureq elsewhere, so they are banned only in files that mention the updater.
+                assert!(!src.contains("updater_builder"), "{rel} uses updater_builder");
+                if src.contains("updater") {
+                    for banned in [
+                        ".endpoints(",
+                        ".header(",
+                        ".headers(",
+                        ".proxy(",
+                        ".configure_client(",
+                        ".pubkey(",
+                    ] {
+                        assert!(!src.contains(banned), "{rel} uses {banned} with the updater");
+                    }
+                }
                 match HTTP_MODULES.iter().find(|(m, _)| *m == rel) {
                     None => assert!(!src.contains("ureq"), "{rel} uses the HTTP client"),
                     Some((_, None)) => {}
@@ -185,6 +215,26 @@ fn macos_build_http_only_in_allowed_modules() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn updater_endpoint_is_pinned() {
+    let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();
+    let u = &conf["plugins"]["updater"];
+    assert_eq!(u["endpoints"], serde_json::json!([UPDATER_ENDPOINT]));
+    assert!(u["pubkey"].as_str().is_some_and(|k| !k.is_empty()));
+    let mut keys: Vec<&str> = u.as_object().unwrap().keys().map(String::as_str).collect();
+    keys.sort();
+    assert_eq!(keys, ["endpoints", "pubkey"], "updater config keys are pinned");
+    // Only the release script asks for updater artifacts (they need the private signing key).
+    assert!(conf["bundle"].get("createUpdaterArtifacts").is_none());
+}
+
+#[test]
+fn main_capability_has_no_updater_grant() {
+    for p in permissions(&capability("main.json")) {
+        assert!(!p.starts_with("updater:"), "main grants {p}");
     }
 }
 

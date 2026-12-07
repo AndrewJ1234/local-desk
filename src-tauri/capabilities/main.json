@@ -45,6 +45,8 @@
     "allow-set-dictation-shortcut",
     "allow-set-ai-command",
     "allow-set-onboarded",
+    "allow-update-check",
+    "allow-update-install",
     "allow-set-launch-at-login",
     "allow-set-nudge",
     "allow-dictation-start",
