@@ -95,7 +95,7 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
 }
 
 import { TabRoot } from "./tabRoot";
-import { Tour } from "../onboarding/Tour.tsx";
+import { Tour } from "../onboarding/TourPopover";
 import { startTour } from "../onboarding/tour";
 import { openWelcomePane } from "../onboarding/welcome";
 import { firstLaunch } from "../onboarding/firstLaunch";
