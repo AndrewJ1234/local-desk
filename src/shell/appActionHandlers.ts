@@ -4,6 +4,9 @@ import { emit } from "../lib/events";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
 import { cycleTab, openPane, workspaceApi } from "./panes";
+export function settingsWorkspace(active: WorkspaceId): "code" | "notes" {
+  return active === "code" ? "code" : "notes";
+}
 import { tabAction } from "./tabKeys";
 
 export interface ShellCtx {
@@ -66,6 +69,11 @@ export function appActionHandlers(ctx: ShellCtx): Record<string, () => void> {
     "prev-tab": cycle(-1),
     "search-notes": () => (ctx.activeWorkspace() === "code" ? ctx.searchCode : ctx.searchNotes)(),
   };
-  WORKSPACES.forEach((w, i) => (h[`ws-${i + 1}`] = () => ctx.switchTo(w.id)));
+  h["settings"] = () => {
+    const ws = settingsWorkspace(ctx.activeWorkspace());
+    ctx.switchTo(ws);
+    openPane(ws, { kind: "settings" });
+  };
+    WORKSPACES.forEach((w, i) => (h[`ws-${i + 1}`] = () => ctx.switchTo(w.id)));
   return h;
 }

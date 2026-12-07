@@ -9,6 +9,7 @@
   { "id": "ws-6", "label": "Finance", "key": "CmdOrCtrl+6", "menu": "view" },
   "separator",
   { "id": "palette", "label": "Command Palette", "key": "CmdOrCtrl+K", "menu": "view" },
+  { "id": "settings", "label": "Settings", "key": "CmdOrCtrl+,", "menu": "view" },
   { "id": "commands", "label": "Show All Commands", "key": "CmdOrCtrl+Shift+P", "menu": "view", "same_as": "palette" },
   { "id": "go-to-file", "label": "Go to File", "key": "CmdOrCtrl+P", "menu": "view" },
   { "id": "sidebar", "label": "Toggle Sidebar", "key": "CmdOrCtrl+B", "menu": "view" },
