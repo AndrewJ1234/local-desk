@@ -12,6 +12,7 @@
   --chrome: #141516;   /* title bar with workspace tabs, status bar */
   --raised: #1b1c1d;   /* cards, buttons, inputs on the sidebar */
   --popover: #1b1c1d;  /* palettes, tooltips */
+  --second: #211c29;
   --tint: 255, 255, 255; /* overlays: hover, press, scrollbars (rgb triple) */
   --glass: 27, 28, 29;   /* translucent panels: palette, menus (rgb triple) */
   --hover: rgba(var(--tint), 0.06);
