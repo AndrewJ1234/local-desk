@@ -139,10 +139,12 @@ pub fn run() {
             attachments::open_attachment,
             search::list_files,
             search::search_code,
+            // Read-only note index queries (search, backlinks/similar, map, timeline).
             index::commands::search_thoughts,
             index::commands::note_connections,
             index::commands::thought_graph,
             index::commands::subject_timeline,
+            // Notes index, read only: which notes contain the page address (main window only).
             index::commands::notes_with_text,
             daily::capture,
             daily::today_captures,
@@ -151,19 +153,23 @@ pub fn run() {
             terminal::term_write,
             terminal::term_resize,
             terminal::term_kill,
+            // Starts local language servers for open code projects (never the data folder); no network from the webview.
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
             capture_window::hide_capture,
             capture_window::set_capture_shortcut,
+            // Dictation model: status, owner-started download/cancel, delete; dictation + nudge settings.
             dictation::model_status,
             dictation::model_download,
             dictation::model_cancel,
             dictation::model_delete,
             dictation::set_dictation_shortcut,
             dictation::set_nudge,
+            // Microphone on/off for dictation; only text comes back to the window.
             dictation::dictation_start,
             dictation::dictation_stop,
+            // Habits: habit CRUD/marks, screen-time totals, pause, delete a day, block list, front workspace.
             habits::habits_list,
             habits::habit_save,
             habits::habit_archive,
@@ -175,21 +181,28 @@ pub fn run() {
             habits::blocklist_get,
             habits::blocklist_set,
             habits::screen_workspace,
+            // Finance: purchases, account names, budget. Local SQLite only.
             money::money_data,
             money::money_add,
             money::money_delete,
             money::money_accounts_set,
             money::money_budget_set,
+            // Investing: trades in money.sqlite; refresh fetches prices in Rust by ticker only.
             money::invest_data,
             money::invest_add,
             money::invest_delete,
             money::invest_refresh,
+            // Weather: city search and forecast fetched in Rust (city name / rounded coordinates only).
             markets::weather::weather_find_city,
             markets::weather::weather_set_cities,
             markets::weather::today_weather,
+            // News: public RSS/Atom feeds fetched in Rust from fixed addresses (no personal data in a request).
             markets::news::today_news,
+            // Headlines per held stock: Yahoo's per-ticker feed; the only variable sent is a checked ticker symbol.
             markets::news::ticker_news,
+            // One-line summary per held stock: the local Ollama model on loopback; public inputs only.
             markets::summary::ticker_summary,
+            // Browser: open/place/navigate the child webview; pages themselves get no grants.
             browser::browser_open,
             browser::browser_place,
             browser::browser_go,
@@ -211,10 +224,12 @@ pub fn run() {
             browser::tabs::browser_folder_rename,
             browser::tabs::browser_folder_delete,
             app_menu::menu_browser_keys,
+            // Git panel: read-only git in the project folder (allow-list enforced by a test).
             git::git_status,
             git::git_log,
             git::git_ignored,
             git::git_changes,
+            // Reads the GitHub login name from gh's config; no token, no network.
             github::github_login,
         ])
         .build(tauri::generate_context!())

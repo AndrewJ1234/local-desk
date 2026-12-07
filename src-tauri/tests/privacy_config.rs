@@ -250,13 +250,7 @@ fn main_window_capability_is_exact() {
 #[test]
 fn github_module_reads_login_only() {
     let src = read("src/github.rs");
-    for banned in [
-        "Command::",
-        "ureq",
-        "TcpStream",
-        "oauth_token\")",
-        "keyring",
-    ] {
+    for banned in ["Command::", "ureq", "TcpStream", "oauth_token\")", "keyring"] {
         assert!(!src.contains(banned), "github.rs must not use {banned}");
     }
 }
@@ -323,9 +317,11 @@ fn browser_module_scripts_and_events_are_fixed() {
     let mut files = vec![];
     rust_sources(&Path::new(ROOT).join("src/browser"), &mut files);
     for name in ["mod.rs", "tabs.rs", "adblock/mod.rs", "adblock/webkit.rs"] {
-        assert!(files
-            .iter()
-            .any(|(f, _)| f.ends_with(&format!("src/browser/{name}"))));
+        assert!(
+            files
+                .iter()
+                .any(|(f, _)| f.ends_with(&format!("src/browser/{name}")))
+        );
     }
     for (f, src) in &files {
         for (i, _) in src.match_indices(".eval(") {
@@ -425,11 +421,18 @@ fn registered_commands_equal_granted_commands() {
     let build = read("build.rs");
     assert!(build.contains("AppManifest::new().commands("));
     let lib = read("src/lib.rs");
-    let handler = lib
+    // The per-group privacy rationale lives as `//` comments inside `generate_handler!` in
+    // src/lib.rs; drop them so commas or brackets in the prose cannot break the parse.
+    let tail = lib
         .split("generate_handler![")
         .nth(1)
-        .and_then(|s| s.split(']').next())
         .expect("generate_handler! not found");
+    let tail: String = tail
+        .lines()
+        .map(|l| l.split("//").next().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let handler = tail.split(']').next().unwrap();
     let mut registered: Vec<String> = handler
         .split(',')
         .map(str::trim)
