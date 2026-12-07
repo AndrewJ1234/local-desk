@@ -3,7 +3,7 @@ import * as api from "../lib/api";
 import { Card, useRefresh } from "./Card";
 import { deg, glyph, loadUnit, saveUnit, type Unit } from "./weather";
 import { WeatherSheet } from "./WeatherSheet";
-import { on } from "../lib/events";
+import { emit, on } from "../lib/events";
 
 /** Other cities shown as rows under the first one; the rest are "+N more". */
 const MORE_ROWS = 3;
@@ -109,7 +109,7 @@ export function WeatherCard() {
           list={list ?? []}
           unit={unit}
           onUnit={changeUnit}
-          onSaved={load}
+          onSaved={async () => { await load(); emit("settings-changed"); }}
           onClose={() => setOpen(false)}
         />
       )}
