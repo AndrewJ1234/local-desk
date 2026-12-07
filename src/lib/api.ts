@@ -438,3 +438,6 @@ export const notesWithText = (text: string) => invoke<string[]>("notes_with_text
 export const lspStart = (language: string, root: string) => invoke<number>("lsp_start", { language, root });
 export const lspSend = (id: number, body: string) => invoke<void>("lsp_send", { id, body });
 export const lspStop = (id: number) => invoke<void>("lsp_stop", { id });
+
+export type Script = { kind: "npm" | "pnpm" | "yarn" | "cargo" | "make" | "sh"; name: string; dir: string };
+export const runScripts = (root: string) => invoke<Script[]>("run_scripts", { root });

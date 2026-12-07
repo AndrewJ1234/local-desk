@@ -102,6 +102,7 @@
     "allow-github-login",
     "allow-lsp-start",
     "allow-lsp-send",
-    "allow-lsp-stop"
+    "allow-lsp-stop",
+    "allow-run-scripts"
   ]
 }
