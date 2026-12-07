@@ -36,3 +36,9 @@ describe("pink theme Today and Habits pages", () => {
     expect(block(':root[data-theme="pink"]')).toContain("--accent: #fd4674;");
   });
 });
+
+describe("pink theme panes", () => {
+  it("gives every page a teal accent", () => {
+    expect(block(':root[data-theme="pink"] .workspace')).toContain("--accent: #1f9e8f;");
+  });
+});
