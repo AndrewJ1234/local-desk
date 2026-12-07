@@ -19,6 +19,8 @@ export function SettingsPane() {
   const [dictationErr, setDictationErr] = useState<string | null>(null);
   const [nudgeTime, setNudgeTime] = useState("21:00");
   const [nudgeErr, setNudgeErr] = useState<string | null>(null);
+  const [launchErr, setLaunchErr] = useState<string | null>(null);
+  const [screenErr, setScreenErr] = useState<string | null>(null);
   const [theme, setThemeState] = useState<Theme>(loadTheme());
 
   const load = () => {
@@ -61,8 +63,7 @@ export function SettingsPane() {
   const toggleLaunch = async () => {
     if (!settings) return;
     const err = await save("launch_at_login", !settings.launch_at_login, (v) => api.setLaunchAtLogin(v));
-    if (err) setError(err);
-    else setError(null);
+    setLaunchErr(err);
   };
 
   const saveAi = async () => {
@@ -101,8 +102,7 @@ export function SettingsPane() {
     if (!settings) return;
     const next = !settings.screen_time_paused;
     const err = await save("screen_time_paused", next, async (v) => { await api.screenPause(v); emit("habits-changed"); });
-    if (err) setError(err);
-    else setError(null);
+    setScreenErr(err);
   };
 
   const openWeather = () => {
@@ -137,8 +137,9 @@ export function SettingsPane() {
                 <button className="browser-pill" onClick={() => void chooseFolder()}>Choose…</button>
               </span>
             </Row>
-            <Row label="Launch at login">
+            <Row label="Launch at login" stack>
               <input type="checkbox" checked={settings.launch_at_login} onChange={() => void toggleLaunch()} aria-label="Launch at login" />
+              {launchErr && <div className="settings-error">{launchErr}</div>}
             </Row>
             <Row label="AI command" stack>
               <input className="note-filter settings-input" value={ai} aria-label="AI command" placeholder="claude"
@@ -176,8 +177,9 @@ export function SettingsPane() {
           </Group>
         ) : section === "screen" ? (
           <Group title="Screen time">
-            <Row label="Pause recording">
+            <Row label="Pause recording" stack>
               <input type="checkbox" checked={settings.screen_time_paused} onChange={() => void toggleScreen()} aria-label="Pause recording" />
+              {screenErr && <div className="settings-error">{screenErr}</div>}
             </Row>
           </Group>
         ) : section === "weather" ? (
