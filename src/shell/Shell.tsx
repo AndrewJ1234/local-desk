@@ -564,7 +564,7 @@ export function Shell() {
       openWelcome: openWelcomePane,
       markDone: setOnboarded,
       startTour,
-    });
+    }).catch(console.error);
   }, []);
 
   // File and View menu actions (src/actions.json), sent by the native menu so they work while a web page has focus.

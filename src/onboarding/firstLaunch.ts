@@ -12,6 +12,10 @@ export async function firstLaunch(d: FirstLaunchDeps): Promise<void> {
   } catch (err) {
     console.error("welcome note failed", err);
   }
-  await d.markDone();
+  try {
+    await d.markDone();
+  } catch (err) {
+    console.error("saving onboarding failed", err);
+  }
   d.startTour();
 }
