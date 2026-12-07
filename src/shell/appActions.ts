@@ -22,6 +22,8 @@ const GLYPHS: [string[], string][] = [
 export function keyLabel(accel: string): string {
   const parts = accel.split("+");
   const key = parts.pop() ?? "";
+  const known = GLYPHS.flatMap(([names]) => names);
+  if (parts.some((p) => !known.includes(p))) throw new Error(`unknown modifier in ${accel}`);
   return GLYPHS.filter(([names]) => names.some((n) => parts.includes(n))).map(([, g]) => g).join("") + key;
 }
 

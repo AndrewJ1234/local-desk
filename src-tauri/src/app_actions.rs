@@ -31,7 +31,7 @@ pub enum Menu {
     View,
 }
 
-// Ids the browser menu or app shell own; an action here would collide with them.
+// The tray menu's ids; they must never reach the webview, so no action may use them.
 const RESERVED: [&str; 4] = ["open", "capture", "launch", "quit"];
 
 pub fn parse(src: &str) -> Result<Vec<Entry>, String> {

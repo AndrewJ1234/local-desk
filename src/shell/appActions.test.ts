@@ -9,6 +9,8 @@ describe("keyLabel", () => {
     expect(keyLabel("CmdOrCtrl+Shift+]")).toBe("⌘⇧]");
     expect(keyLabel("CmdOrCtrl+1")).toBe("⌘1");
   });
+  it("throws on an unknown modifier", () => expect(() => keyLabel("Super+K")).toThrow("unknown modifier in Super+K"));
+  it("labels every action key", () => APP_ACTIONS.forEach((a) => expect(() => keyLabel(a.key)).not.toThrow()));
 });
 
 describe("actions", () => {

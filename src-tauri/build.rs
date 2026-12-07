@@ -103,6 +103,7 @@ const COMMANDS: &[&str] = &[
 
 fn main() {
     println!("cargo:rerun-if-changed=../src/actions.json");
+    println!("cargo:rerun-if-changed=src/app_actions.rs");
     if let Err(e) = app_actions::parse(app_actions::SOURCE) {
         panic!("{e}");
     }
