@@ -1,4 +1,4 @@
-//! Quick-capture window, its global and its global shortcut.
+//! Quick-capture window and its global shortcut.
 use crate::settings::save_settings;
 use crate::state::AppState;
 use std::sync::atomic::{AtomicBool, Ordering};
