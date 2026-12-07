@@ -199,18 +199,7 @@ export interface DictationStopped {
 export const onDictationStopped = (cb: (s: DictationStopped) => void): Promise<UnlistenFn> =>
   listen<DictationStopped>("dictation://stopped", (e) => cb(e.payload));
 export const onNudgeOpen = (cb: () => void): Promise<UnlistenFn> => listen("nudge://open", () => cb());
-/** The File menu's New Tab (⌘T) and Close Tab (⌘W) items. */
-export type MenuItemId = "new-tab" | "close-tab";
-/** Calls `cb` with the item id when New Tab or Close Tab is chosen. */
-export const onMenuTab = async (cb: (item: MenuItemId) => void): Promise<UnlistenFn> => {
-  const offs = await Promise.all([
-    listen("menu://new-tab", () => cb("new-tab")),
-    listen("menu://close-tab", () => cb("close-tab")),
-  ]);
-  return () => offs.forEach((off) => off());
-};
-
-/** App-wide View items (ws-1..ws-6, palette, go-to-file, sidebar, search-notes, toggle-terminal, show-files, show-git, next-tab, prev-tab). */
+/** Every File/View menu action: the ids in src/actions.json. */
 export const onMenuApp = (cb: (id: string) => void): Promise<UnlistenFn> =>
   listen<string>("menu://app", (e) => cb(e.payload));
 /** Browser menu items (location, reload, back, forward, space-1..space-9). */

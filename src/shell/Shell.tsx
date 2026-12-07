@@ -25,8 +25,9 @@ import {
   sidebarLiveWidth,
 } from "./layoutStore";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
-import { basename, confirmClose, cycleTab, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
-import { tabAction } from "./tabKeys";
+import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
+import { appActionHandlers } from "./appActionHandlers";
+import { registerAppActions, runAppAction } from "./appActions";
 import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
 import { SPACE_COLORS, type SpaceColor } from "../browser/tabs";
@@ -51,7 +52,7 @@ import { DictationBar, DictationButton, useDictationBarShown } from "../dictatio
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
-import { getSettings, menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace, setProjectDir } from "../lib/api";
+import { getSettings, menuBrowserKeys, onMenuApp, screenWorkspace, setProjectDir } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -66,7 +67,7 @@ import { GitHubStatus } from "../github/GitHubStatus";
 import { TerminalActions } from "./TerminalActions";
 import { Icon } from "./Icon";
 import { IconBar } from "./IconBar";
-import { iconBarClick, iconsFor, panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
+import { iconBarClick, iconsFor, type SidebarPanel } from "./iconBarClick";
 
 const COMPONENTS = {
   terminal: TerminalPane,
@@ -547,66 +548,28 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // File → New Tab (⌘T) and Close Tab (⌘W), sent by the native menu (app_menu.rs).
+  // File and View menu actions (src/actions.json), sent by the native menu so they work while a web page has focus.
   useEffect(() => {
-    let off: (() => void) | undefined;
-    let disposed = false;
-    void onMenuTab((item) => {
-      const ws = activeRef.current;
-      switch (tabAction(ws, item)) {
-        case "new-terminal":
-          openPane("code", { kind: "terminal" });
-          break;
-        case "new-blank-tab":
-          openPane("notes", { kind: "newtab" });
-          break;
-        case "browser-new-tab":
-          emit("browser-new-tab");
-          break;
-        case "browser-close-tab":
-          emit("browser-close-tab");
-          break;
-        case "close-active": {
-          const p = workspaceApi(ws)?.activePanel;
+    registerAppActions(
+      appActionHandlers({
+        activeWorkspace: () => activeRef.current,
+        switchTo,
+        toggleSidebar,
+        openPalette: () => setPaletteOpen(true),
+        openFilePalette: () => setFileOpen(true),
+        searchNotes,
+        searchCode,
+        toggleTerminal: shell.toggleTerminal,
+        showPanel,
+        closeActive: () => {
+          const p = workspaceApi(activeRef.current)?.activePanel;
           if (p) void closeAsking(p.api, p.params);
-          break;
-        }
-      }
-    }).then((u) => (disposed ? u() : (off = u)));
-    return () => {
-      disposed = true;
-      off?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // View items (⌘1–6, ⌘K, ⌘P, ⌘B, ⌘⇧F), sent by the native menu so they work while a web page has focus.
-  useEffect(() => {
+        },
+      }),
+    );
     let off: (() => void) | undefined;
     let disposed = false;
-    void onMenuApp((id) => {
-      const n = Number(id.replace("ws-", ""));
-      if (id.startsWith("ws-") && n >= 1 && n <= WORKSPACES.length) switchTo(WORKSPACES[n - 1].id);
-      else if (id === "sidebar") toggleSidebar();
-      else if (id === "palette") setPaletteOpen(true);
-      else if (id === "search-notes") (activeRef.current === "code" ? searchCode : searchNotes)();
-      else if (id === "go-to-file") setFileOpen(true);
-      else if (id === "toggle-terminal") shell.toggleTerminal();
-      else if (id === "new-ai-terminal") {
-        switchTo("code");
-        void getSettings().then((s) => openPane("code", { kind: "terminal", run: s.ai_command }));
-      }
-      else if (id === "next-tab" || id === "prev-tab") {
-        const dock = workspaceApi(activeRef.current);
-        if (dock) cycleTab(dock, id === "next-tab" ? 1 : -1);
-      }
-      else if (id === "show-files" || id === "show-git") {
-        const panel = id === "show-files" ? "files" : "git";
-        const ws = panelKeyWorkspace(activeRef.current, panel);
-        switchTo(ws);
-        showPanel(ws, panel);
-      }
-    }).then((u) => (disposed ? u() : (off = u)));
+    void onMenuApp(runAppAction).then((u) => (disposed ? u() : (off = u)));
     return () => {
       disposed = true;
       off?.();

@@ -1,32 +1,35 @@
 //! The menu bar. Tauri's default menu, except File holds New Tab (⌘T) and Close Tab (⌘W) in place
-//! of Close Window, so ⌘W closes a pane and not the whole window (`menu://tab`). View also holds
-//! the app-wide items (`menu://app`). A Browser submenu holds the page keys (`menu://browser`); its
+//! of Close Window, so ⌘W closes a pane and not the whole window. File and View are built from
+//! `src/actions.json` and send `menu://app`. A Browser submenu holds the page keys (`menu://browser`); its
 //! items are built disabled and `menu_browser_keys` enables them only in the Browser workspace, so
 //! the keys reach other panes. A menu accelerator takes the key before any webview sees it. Each
 //! item sends one event to the main webview. Accelerators use CmdOrCtrl (⌘ on macOS, Ctrl elsewhere).
+use std::sync::LazyLock;
 use tauri::menu::{
     AboutMetadata, Menu, MenuEvent, MenuItem, MenuItemKind, PredefinedMenuItem, Submenu,
 };
 use tauri::{AppHandle, Emitter, Runtime};
 
+use crate::app_actions::{self, Entry, Menu as ActionMenu};
+
+static ACTIONS: LazyLock<Vec<Entry>> =
+    LazyLock::new(|| app_actions::parse(app_actions::SOURCE).expect("checked in build.rs"));
+
 /// The event a menu item sends to the main webview, and its payload, by item id.
 fn event_for(id: &str) -> Option<(&'static str, &str)> {
-    match id {
-        "new-tab" => Some(("menu://new-tab", "")),
-        "close-tab" => Some(("menu://close-tab", "")),
-        "ws-1" | "ws-2" | "ws-3" | "ws-4" | "ws-5" | "ws-6" | "palette" | "go-to-file"
-        | "sidebar" | "search-notes" | "toggle-terminal" | "show-files" | "show-git"
-        | "next-tab" | "prev-tab" | "new-ai-terminal" => Some(("menu://app", id)),
-        // Cursor / VS Code's second keys for the same actions.
-        "commands" => Some(("menu://app", "palette")),
-        "toggle-panel" => Some(("menu://app", "toggle-terminal")),
-        _ => match id.strip_prefix("browser-")? {
-            "location" | "reload" | "back" | "forward" | "space-1" | "space-2" | "space-3"
-            | "space-4" | "space-5" | "space-6" | "space-7" | "space-8" | "space-9" | "save" => {
-                Some(("menu://browser", &id["browser-".len()..]))
-            }
-            _ => None,
-        },
+    let action = ACTIONS.iter().find_map(|e| match e {
+        Entry::Action(a) if a.id == id => Some(a),
+        _ => None,
+    });
+    if let Some(a) = action {
+        return Some(("menu://app", a.same_as.as_deref().unwrap_or(id)));
+    }
+    match id.strip_prefix("browser-")? {
+        "location" | "reload" | "back" | "forward" | "space-1" | "space-2" | "space-3"
+        | "space-4" | "space-5" | "space-6" | "space-7" | "space-8" | "space-9" | "save" => {
+            Some(("menu://browser", &id["browser-".len()..]))
+        }
+        _ => None,
     }
 }
 
@@ -64,57 +67,24 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
     let item = |id: &str, label: &str, on: bool, key: &str| {
         MenuItem::with_id(app, id, label, on, Some(key))
     };
-    let workspaces = ["Browser", "Today", "Code", "Notes", "Habits", "Finance"];
-    let ws = (1..=6)
-        .map(|n| {
-            item(
-                &format!("ws-{n}"),
-                workspaces[n - 1],
-                true,
-                &format!("CmdOrCtrl+{n}"),
-            )
-        })
-        .collect::<tauri::Result<Vec<_>>>()?;
+    let from_actions = |sub: &Submenu<R>, menu: ActionMenu| -> tauri::Result<()> {
+        for e in ACTIONS.iter() {
+            match e {
+                Entry::Separator(_) => sub.append(&sep()?)?,
+                Entry::Action(a) if a.menu == menu => {
+                    sub.append(&item(&a.id, &a.label, true, &a.key)?)?
+                }
+                Entry::Action(_) => {}
+            }
+        }
+        Ok(())
+    };
+    let file = Submenu::new(app, "File", true)?;
+    from_actions(&file, ActionMenu::File)?;
+    #[cfg(not(target_os = "macos"))]
+    file.append(&PredefinedMenuItem::quit(app, None)?)?;
     let view = Submenu::new(app, "View", true)?;
-    for i in &ws {
-        view.append(i)?;
-    }
-    view.append(&sep()?)?;
-    view.append(&item("palette", "Command Palette", true, "CmdOrCtrl+K")?)?;
-    view.append(&item(
-        "commands",
-        "Show All Commands",
-        true,
-        "CmdOrCtrl+Shift+P",
-    )?)?;
-    view.append(&item("go-to-file", "Go to File", true, "CmdOrCtrl+P")?)?;
-    view.append(&item("sidebar", "Toggle Sidebar", true, "CmdOrCtrl+B")?)?;
-    // VS Code's keys for these panels.
-    view.append(&item("show-files", "Files", true, "CmdOrCtrl+Shift+E")?)?;
-    view.append(&item("show-git", "Git", true, "Ctrl+Shift+G")?)?;
-    // Control + ` (not ⌘): the terminal under the file in Code, like VS Code.
-    view.append(&item("toggle-terminal", "Toggle Terminal", true, "Ctrl+`")?)?;
-    view.append(&item("toggle-panel", "Toggle Panel", true, "CmdOrCtrl+J")?)?;
-    // Zed's Spawn Task key; here it opens a terminal running the AI command from settings.
-    view.append(&item(
-        "new-ai-terminal",
-        "New AI Terminal",
-        true,
-        "CmdOrCtrl+Shift+R",
-    )?)?;
-    view.append(&item("next-tab", "Next Tab", true, "CmdOrCtrl+Shift+]")?)?;
-    view.append(&item(
-        "prev-tab",
-        "Previous Tab",
-        true,
-        "CmdOrCtrl+Shift+[",
-    )?)?;
-    view.append(&item(
-        "search-notes",
-        "Search Text",
-        true,
-        "CmdOrCtrl+Shift+F",
-    )?)?;
+    from_actions(&view, ActionMenu::View)?;
     #[cfg(target_os = "macos")]
     view.append(&PredefinedMenuItem::fullscreen(app, None)?)?;
     // Built disabled; Shell enables it while the Browser is showing (menu_browser_keys).
@@ -163,17 +133,7 @@ pub fn build<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
                     &PredefinedMenuItem::quit(app, None)?,
                 ],
             )?,
-            &Submenu::with_items(
-                app,
-                "File",
-                true,
-                &[
-                    &MenuItem::with_id(app, "new-tab", "New Tab", true, Some("CmdOrCtrl+T"))?,
-                    &MenuItem::with_id(app, "close-tab", "Close Tab", true, Some("CmdOrCtrl+W"))?,
-                    #[cfg(not(target_os = "macos"))]
-                    &PredefinedMenuItem::quit(app, None)?,
-                ],
-            )?,
+            &file,
             // Without these items copy and paste stop working in the webviews.
             &Submenu::with_items(
                 app,
@@ -217,8 +177,8 @@ mod tests {
 
     #[test]
     fn items_route_to_their_events() {
-        assert_eq!(event_for("new-tab"), Some(("menu://new-tab", "")));
-        assert_eq!(event_for("close-tab"), Some(("menu://close-tab", "")));
+        assert_eq!(event_for("new-tab"), Some(("menu://app", "new-tab")));
+        assert_eq!(event_for("close-tab"), Some(("menu://app", "close-tab")));
         assert_eq!(event_for("ws-3"), Some(("menu://app", "ws-3")));
         assert_eq!(event_for("palette"), Some(("menu://app", "palette")));
         assert_eq!(
