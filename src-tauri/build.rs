@@ -1,3 +1,7 @@
+#[allow(dead_code)] // build only checks the file; the app reads every field
+#[path = "src/app_actions.rs"]
+mod app_actions;
+
 // Listing the app commands makes Tauri require an explicit `allow-<command>` grant per
 // window (capabilities/*.json). Without this list every window could call every command.
 const COMMANDS: &[&str] = &[
@@ -98,6 +102,10 @@ const COMMANDS: &[&str] = &[
 ];
 
 fn main() {
+    println!("cargo:rerun-if-changed=../src/actions.json");
+    if let Err(e) = app_actions::parse(app_actions::SOURCE) {
+        panic!("{e}");
+    }
     tauri_build::try_build(
         tauri_build::Attributes::new()
             .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
