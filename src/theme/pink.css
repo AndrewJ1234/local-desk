@@ -71,15 +71,6 @@
   --border: transparent;
 }
 
-/* Pane tabs: pale strip, pink tabs, as in VS Code's tab bar. */
-:root[data-theme="pink"] .workspace .dockview-theme-dark {
-  --dv-tabs-and-actions-container-background-color: var(--second);
-  --dv-activegroup-visiblepanel-tab-background-color: var(--chrome);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--chrome);
-  --dv-activegroup-hiddenpanel-tab-background-color: var(--raised);
-  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--raised);
-}
-
 /* Inside every page the accent is teal, so Pink panes have three colors:
    white, pale pink, teal. The status bar and sidebar keep the hot pink. */
 :root[data-theme="pink"] .workspace {

@@ -379,6 +379,10 @@ body.resizing {
 .workspace .dv-tab {
   border-right: 1px solid var(--border);
 }
+/* The open tab of the focused pane gets a thin accent line on top, as in VS Code. */
+.workspace .dv-active-group .dv-tab.dv-active-tab {
+  box-shadow: inset 0 1.5px 0 var(--accent);
+}
 .workspace .dv-tab:focus-visible::after,
 .workspace .dv-tab:has(:focus-visible)::after {
   outline: 2px solid var(--accent) !important;
@@ -911,7 +915,7 @@ html.capture-root, html.capture-root body { background: transparent; }
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  background: var(--sidebar);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-weight: 600;

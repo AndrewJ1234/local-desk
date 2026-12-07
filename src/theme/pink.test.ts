@@ -41,10 +41,4 @@ describe("pink theme panes", () => {
   it("gives every page a teal accent", () => {
     expect(block(':root[data-theme="pink"] .workspace')).toContain("--accent: #1f9e8f;");
   });
-
-  it("puts the pane tab strip on the second color", () => {
-    expect(block(':root[data-theme="pink"] .workspace .dockview-theme-dark')).toContain(
-      "--dv-tabs-and-actions-container-background-color: var(--second);",
-    );
-  });
 });
