@@ -42,7 +42,7 @@ function apply(): void {
   const id = loadTheme();
   root.dataset.theme = id;
   const base = activeBase();
-  const tokens = deriveTokens(base);
+  const tokens = deriveTokens(base, findTheme(id)!.second);
   if ((id === "dark" || id === "pink") && !loadCustom()) {
     for (const k of Object.keys(tokens)) root.style.removeProperty(k);
     root.style.removeProperty("color-scheme");

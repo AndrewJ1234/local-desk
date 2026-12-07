@@ -36,9 +36,15 @@ describe("themes", () => {
   });
   it("faint and muted are readable on the sidebar in every theme", () => {
     for (const t of THEMES) {
-      const d = deriveTokens(t.base);
+      const d = deriveTokens(t.base, t.second);
       expect(contrast(d["--faint"], t.base.side), t.id + " faint").toBeGreaterThanOrEqual(4.5);
       expect(contrast(d["--muted"], t.base.side), t.id + " muted").toBeGreaterThanOrEqual(4.5);
+    }
+  });
+  it("every theme has a hex second distinct from raised", () => {
+    for (const t of THEMES) {
+      expect(t.second).toMatch(/^#[0-9a-f]{6}$/);
+      expect(t.second).not.toBe(t.base.raised);
     }
   });
   it("findTheme returns undefined for unknown", () => {
@@ -48,17 +54,18 @@ describe("themes", () => {
 
 describe("deriveTokens", () => {
   it("covers every :root token in order", () => {
-    expect(Object.keys(deriveTokens(get("dark")))).toEqual(rootTokens());
-    expect(Object.keys(deriveTokens(get("pink")))).toEqual(rootTokens());
+    expect(Object.keys(deriveTokens(get("dark"), "#211c29"))).toEqual(rootTokens());
+    expect(Object.keys(deriveTokens(get("pink"), "#fdeef3"))).toEqual(rootTokens());
   });
   it("nord", () => {
-    const t = deriveTokens(get("nord"));
+    const t = deriveTokens(get("nord"), "#36433d");
+    expect(t["--second"]).toBe("#36433d");
     expect(t["--bg"]).toBe("#2e3440");
     expect(t["--syn-keyword"]).toBe("#81a1c1");
     expect(t["--tint"]).toBe("255, 255, 255");
   });
   it("light", () => {
-    const t = deriveTokens(get("light"));
+    const t = deriveTokens(get("light"), "#f5f0e6");
     expect(t["--tint"]).toBe("0, 0, 0");
     expect(contrast(t["--on-accent"], t["--accent"])).toBeGreaterThanOrEqual(3);
   });

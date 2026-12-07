@@ -74,7 +74,7 @@ const FIXED_L: typeof FIXED_D = {
 };
 
 /** Key order mirrors the styles.css :root block (a test enforces it). */
-export function deriveTokens(b: Base8): Record<string, string> {
+export function deriveTokens(b: Base8, second: string): Record<string, string> {
   const L = isLight(b.bg);
   const f = L ? FIXED_L : FIXED_D;
   return {
@@ -83,6 +83,7 @@ export function deriveTokens(b: Base8): Record<string, string> {
     "--chrome": mix(b.side, b.raised, 0.35),
     "--raised": b.raised,
     "--popover": b.raised,
+    "--second": second,
     "--tint": L ? "0, 0, 0" : "255, 255, 255",
     "--glass": trip(b.raised),
     "--hover": "rgba(var(--tint), 0.06)",
