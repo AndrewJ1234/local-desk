@@ -11,11 +11,14 @@ vi.mock("../lib/api", () => ({
   setProjectDir: vi.fn(),
 }));
 
+vi.mock("../theme/theme", () => ({ setTheme: vi.fn() }));
+
 vi.mock("../lib/events", () => ({ emit: vi.fn() }));
 
 const { COMMANDS } = await import("./commands");
 const api = await import("../lib/api");
 const events = await import("../lib/events");
+const theme = await import("../theme/theme");
 const byId = (id: string) => COMMANDS.find((c) => c.id === id)!;
 
 describe("palette text-input commands", () => {
@@ -35,4 +38,17 @@ describe("palette text-input commands", () => {
     expect(events.emit).toHaveBeenCalledWith("settings-changed");
   });
 
+});
+
+describe("theme commands", () => {
+  it("has one per theme", () => {
+    expect(COMMANDS.filter((c) => c.id.startsWith("theme-"))).toHaveLength(18);
+  });
+
+  it("labels and runs a theme", () => {
+    const c = byId("theme-tokyo-night");
+    expect(c.label).toBe("Theme: Tokyo Night");
+    c.run!();
+    expect(theme.setTheme).toHaveBeenCalledWith("tokyo-night");
+  });
 });

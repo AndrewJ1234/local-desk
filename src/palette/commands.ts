@@ -8,6 +8,7 @@ import { downloadModel, startDictation } from "../dictation/Dictation";
 import { emit } from "../lib/events";
 import { browserStore } from "../browser/store";
 import { setTheme } from "../theme/theme";
+import { THEMES } from "../theme/themes";
 import { signInToGitHub } from "../github/signIn";
 
 async function newNote(name: string): Promise<void> {
@@ -216,8 +217,7 @@ export const COMMANDS: Command[] = [
   },
   { id: "nudge-off", label: "Turn journal nudge off", run: () => setNudge(false) },
   { id: "nudge-on", label: "Turn journal nudge on", run: () => setNudge(true) },
-  { id: "theme-pink", label: "Theme: Pink", run: () => setTheme("pink") },
-  { id: "theme-dark", label: "Theme: Dark", run: () => setTheme("dark") },
+  ...THEMES.map((t) => ({ id: `theme-${t.id}`, label: `Theme: ${t.name}`, run: () => setTheme(t.id) })),
   {
     id: "new-habit",
     label: "New habit…",
