@@ -9,6 +9,10 @@ function track() {
 }
 
 describe("updates", () => {
+  it("shows Installing… while installing", () => {
+    expect(updateText({ kind: "installing" })).toBe("Installing…");
+  });
+
   it("check shows available", async () => {
     const { seen, set } = track();
     await runCheck({ kind: "idle" }, set, { check: async () => info });

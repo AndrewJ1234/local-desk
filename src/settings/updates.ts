@@ -15,6 +15,7 @@ const INSTALL_FAILED = "Couldn't install the update.";
 export function updateText(s: UpdateState): string {
   switch (s.kind) {
     case "checking": return "Checking…";
+    case "installing": return "Installing…";
     case "current": return "You're up to date.";
     case "available": return `Version ${s.info.version} is available.`;
     case "error": return s.message;
