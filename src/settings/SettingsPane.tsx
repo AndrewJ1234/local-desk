@@ -4,9 +4,8 @@ import type { Settings } from "../lib/api";
 import { emit, on } from "../lib/events";
 import { openProjectFolder } from "../shell/actions";
 import { shell } from "../shell/actions";
-import { loadTheme, setTheme } from "../theme/theme";
-import type { ThemeId } from "../theme/themes";
 import { saveField, saveNudgeTime, SECTIONS, type SectionId } from "./field";
+import { ThemeSection } from "./ThemeSection";
 
 export function SettingsPane() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -22,7 +21,6 @@ export function SettingsPane() {
   const [nudgeErr, setNudgeErr] = useState<string | null>(null);
   const [launchErr, setLaunchErr] = useState<string | null>(null);
   const [screenErr, setScreenErr] = useState<string | null>(null);
-  const [theme, setThemeState] = useState<ThemeId>(loadTheme());
 
   const load = () => {
     void api
@@ -49,8 +47,6 @@ export function SettingsPane() {
     const offs = (["settings-changed", "habits-changed", "project-changed"] as const).map((e) => on(e, load));
     return () => offs.forEach((off) => off());
   }, []);
-
-  useEffect(() => on("theme-changed", () => setThemeState(loadTheme())), []);
 
   const save = async <K extends keyof Settings>(key: K, next: Settings[K], run: (v: Settings[K]) => Promise<unknown>) => {
     if (!settings) return null;
@@ -202,14 +198,7 @@ export function SettingsPane() {
             </Row>
           </Group>
         ) : section === "theme" ? (
-          <Group title="Theme">
-            <Row label="Appearance">
-              <span className="settings-control-row">
-                <Choice label="Dark" active={theme === "dark"} onClick={() => setTheme("dark")} />
-                <Choice label="Pink" active={theme === "pink"} onClick={() => setTheme("pink")} />
-              </span>
-            </Row>
-          </Group>
+          <ThemeSection />
         ) : null}
       </div>
     </div>
@@ -226,13 +215,5 @@ function Row({ label, children, stack }: { label: string; children: React.ReactN
       <span className="settings-label">{label}</span>
       <span className="settings-control">{children}</span>
     </div>
-  );
-}
-
-function Choice({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button className={"settings-choice" + (active ? " is-active" : "")} onClick={onClick} aria-pressed={active}>
-      {label}
-    </button>
   );
 }
