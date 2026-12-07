@@ -8,6 +8,7 @@ import { emit } from "../lib/events";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { APP_ACTIONS } from "./appActions";
 import { appActionHandlers, type ShellCtx } from "./appActionHandlers";
+import { openPane } from "./panes";
 
 function setup(active: WorkspaceId) {
   const ctx = {
@@ -71,5 +72,20 @@ describe("appActionHandlers", () => {
     const { ctx, h } = setup("code");
     h.palette();
     expect(ctx.openPalette).toHaveBeenCalled();
+  });
+  it("settings opens in Code when Code is active", () => {
+    const { ctx, h } = setup("code");
+    h["settings"]();
+    expect(ctx.switchTo).toHaveBeenCalledWith("code");
+    expect(openPane).toHaveBeenCalledWith("code", { kind: "settings" });
+  });
+  it("settings opens in Notes from Today or Browser", () => {
+    for (const ws of ["today", "browser"] as const) {
+      vi.clearAllMocks();
+      const { ctx, h } = setup(ws);
+      h["settings"]();
+      expect(ctx.switchTo).toHaveBeenCalledWith("notes");
+      expect(openPane).toHaveBeenCalledWith("notes", { kind: "settings" });
+    }
   });
 });

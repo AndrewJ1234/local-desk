@@ -2,6 +2,7 @@ import * as api from "../lib/api";
 import { shell } from "../shell/actions";
 import { openProjectFolder } from "../shell/actions";
 import { openPane } from "../shell/panes";
+import { settingsWorkspace } from "../shell/appActionHandlers";
 import { resolveLink } from "../notes/links";
 import { downloadModel, startDictation } from "../dictation/Dictation";
 import { emit } from "../lib/events";
@@ -44,6 +45,7 @@ async function openFolder(): Promise<void> {
 async function changeAiCommand(command: string): Promise<void> {
   try {
     await api.setAiCommand(command);
+    emit("settings-changed");
   } catch (e) {
     window.alert(api.errorText(e));
   }
@@ -62,6 +64,7 @@ async function setNudge(enabled: boolean, time?: string): Promise<void> {
   try {
     const s = await api.getSettings();
     await api.setNudge(enabled, time ?? s.nudge_time);
+    emit("settings-changed");
     window.alert(enabled ? `Journal nudge on, daily at ${time ?? s.nudge_time}.` : "Journal nudge off.");
   } catch (e) {
     window.alert(api.errorText(e));
@@ -90,6 +93,7 @@ async function deleteModel(): Promise<void> {
 async function changeCaptureShortcut(accel: string): Promise<void> {
   try {
     await api.setCaptureShortcut(accel);
+    emit("settings-changed");
   } catch (e) {
     window.alert(api.errorText(e));
   }
@@ -110,6 +114,15 @@ export type Command = { id: string; label: string } & (
 );
 
 export const COMMANDS: Command[] = [
+  {
+    id: "settings-open",
+    label: "Settings: Open",
+    run: () => {
+      const ws = settingsWorkspace(shell.activeWorkspace());
+      shell.switchWorkspace(ws);
+      openPane(ws, { kind: "settings" });
+    },
+  },
   {
     id: "new-terminal",
     label: "New terminal",
