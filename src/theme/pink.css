@@ -135,3 +135,9 @@
 :root[data-theme="pink"] .today .today-tabs button[aria-pressed="true"] {
   border-bottom-color: var(--accent);
 }
+
+/* Notes sidebar inputs (new note name, filter): teal focus ring like the pages, not the sidebar's hot pink. */
+:root[data-theme="pink"] .note-filter {
+  --accent-line: rgba(31, 158, 143, 0.6);
+  --accent-soft: rgba(31, 158, 143, 0.14);
+}
