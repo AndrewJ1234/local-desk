@@ -18,6 +18,7 @@
   { "id": "toggle-terminal", "label": "Toggle Terminal", "key": "Ctrl+`", "menu": "view" },
   { "id": "toggle-panel", "label": "Toggle Panel", "key": "CmdOrCtrl+J", "menu": "view", "same_as": "toggle-terminal" },
   { "id": "new-ai-terminal", "label": "New AI Terminal", "key": "CmdOrCtrl+Shift+R", "menu": "view" },
+  { "id": "run-last", "label": "Run Last Command", "key": "Ctrl+F5", "menu": "view" },
   { "id": "next-tab", "label": "Next Tab", "key": "CmdOrCtrl+Shift+]", "menu": "view" },
   { "id": "prev-tab", "label": "Previous Tab", "key": "CmdOrCtrl+Shift+[", "menu": "view" },
   { "id": "search-notes", "label": "Search Text", "key": "CmdOrCtrl+Shift+F", "menu": "view" }

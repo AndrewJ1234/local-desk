@@ -8,13 +8,14 @@ describe("keyLabel", () => {
     expect(keyLabel("Ctrl+Shift+G")).toBe("⌃⇧G");
     expect(keyLabel("CmdOrCtrl+Shift+]")).toBe("⌘⇧]");
     expect(keyLabel("CmdOrCtrl+1")).toBe("⌘1");
+    expect(keyLabel("Ctrl+F5")).toBe("⌃F5");
   });
   it("throws on an unknown modifier", () => expect(() => keyLabel("Super+K")).toThrow("unknown modifier in Super+K"));
   it("labels every action key", () => APP_ACTIONS.forEach((a) => expect(() => keyLabel(a.key)).not.toThrow()));
 });
 
 describe("actions", () => {
-  it("lists 21 actions", () => expect(APP_ACTIONS.length).toBe(21));
+  it("lists 21 actions", () => expect(APP_ACTIONS.length).toBe(22));
   it("keyFor finds a label and throws for unknown ids", () => {
     expect(keyFor("toggle-terminal")).toBe("⌃`");
     expect(keyFor("new-ai-terminal")).toBe("⌘⇧R");
