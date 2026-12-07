@@ -350,7 +350,7 @@ body.resizing {
    ========================================================================== */
 .workspace .dockview-theme-dark {
   --dv-group-view-background-color: var(--bg);
-  --dv-tabs-and-actions-container-background-color: var(--sidebar);
+  --dv-tabs-and-actions-container-background-color: var(--second);
   --dv-tabs-and-actions-container-height: 32px;
   --dv-tabs-and-actions-container-font-size: 12px;
   --dv-activegroup-visiblepanel-tab-background-color: var(--bg);
@@ -378,6 +378,10 @@ body.resizing {
 }
 .workspace .dv-tab {
   border-right: 1px solid var(--border);
+}
+/* The open tab of the focused pane gets a thin accent line on top, as in VS Code. */
+.workspace .dv-active-group .dv-tab.dv-active-tab {
+  box-shadow: inset 0 1.5px 0 var(--accent);
 }
 .workspace .dv-tab:focus-visible::after,
 .workspace .dv-tab:has(:focus-visible)::after {
@@ -911,7 +915,7 @@ html.capture-root, html.capture-root body { background: transparent; }
   align-items: center;
   gap: 6px;
   padding: 5px 10px;
-  background: var(--sidebar);
+  background: var(--bg);
   border-bottom: 1px solid var(--border);
   color: var(--muted);
   font-weight: 600;
@@ -1256,7 +1260,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 .habits-label { display: flex; justify-content: space-between; margin: 0 4px 8px; color: var(--faint); font-size: 12px; font-weight: 600; }
 .habits-add, .habits-link { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 400; }
 .habits-add { font-size: 18px; line-height: 1; }
-.habits-card { margin: 0 0 24px; padding: 4px 20px; list-style: none; background: var(--raised); border: 1px solid var(--border); border-radius: var(--radius-xl); }
+.habits-card { margin: 0 0 24px; padding: 4px 20px; list-style: none; background: var(--second); border: 1px solid var(--border); border-radius: var(--radius-xl); }
 .habits-card li { display: flex; align-items: center; gap: 16px; min-height: 56px; }
 .habits-card li + li { border-top: 1px solid var(--border); }
 .habits-name { flex: 1; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; text-align: left; }
@@ -1280,7 +1284,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 .line-graph svg { cursor: crosshair; overflow: visible; }
 .line-graph-avg { stroke: var(--border-strong); stroke-dasharray: 3 3; }
 .line-graph-guide { stroke: var(--border-strong); }
-.line-graph-dot { stroke: var(--raised); stroke-width: 2; }
+.line-graph-dot { stroke: var(--second); stroke-width: 2; }
 .line-graph-avg-label { width: 52px; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 .line-graph-tip {
   position: absolute;
@@ -1374,7 +1378,7 @@ html.capture-root, html.capture-root body { background: transparent; }
   align-items: center;
   gap: 12px;
   padding: 0 12px;
-  background: var(--chrome);
+  background: var(--second);
   box-shadow: inset 0 -1px 0 var(--border);
 }
 .browser-nav { flex: none; display: flex; align-items: center; gap: 4px; }
