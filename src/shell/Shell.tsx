@@ -526,7 +526,6 @@ export function Shell() {
       projects: () => ({ list: projectsRef.current, active: activeProjectRef.current }),
       switchWorkspace: switchTo,
       activeWorkspace: () => activeRef.current,
-      toggleSidebar,
       openFilePalette: () => setFileOpen(true),
       searchNotes,
       searchCode,
