@@ -741,15 +741,19 @@ body.resizing {
 }
 .capture-error { color: var(--danger-text); margin-top: 6px; }
 
+/* The capture window is transparent; this panel draws its rounded shape (macOS adds the shadow). */
+html.capture-root, html.capture-root body { background: transparent; }
 .capture-window {
   display: flex;
   flex-direction: column;
   height: 100vh;
-  padding: 10px;
-  background: var(--sidebar);
+  padding: 12px 14px 8px;
+  background: var(--popover);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xl);
 }
 .capture-window .capture-input { flex: 1; min-height: 0; margin: 0; display: flex; flex-direction: column; }
-.capture-window .capture-field { flex: 1; min-height: 0; }
+.capture-window .capture-field { flex: 1; min-height: 0; padding: 0; background: transparent; border: 0; }
 .capture-window .capture-field textarea { field-sizing: fixed; height: 100%; max-height: none; }
 .capture-window-hint {
   padding-top: 6px;

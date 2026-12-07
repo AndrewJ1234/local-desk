@@ -9,6 +9,8 @@ import { initTheme } from "./theme/theme";
 initTheme();
 
 const label = "__TAURI_INTERNALS__" in globalThis ? getCurrentWindow().label : "main";
+// The capture window is transparent (tauri.conf.json): its page background must be too.
+if (label === "capture") document.documentElement.classList.add("capture-root");
 
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   label === "capture" ? <CaptureWindow /> : <App />,
