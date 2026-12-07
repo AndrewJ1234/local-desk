@@ -37,8 +37,7 @@ export function runScript(root: string, s: Script): void {
     void termWrite(id, cmd + "\r");
     return;
   }
-  pending.add(runKey);
-  openPane("code", { kind: "terminal", cwd: s.dir ? `${root}/${s.dir}` : root, run: cmd, title: s.kind === "cargo" ? "cargo " + s.name : s.name, runKey });
+  if (openPane("code", { kind: "terminal", cwd: s.dir ? `${root}/${s.dir}` : root, run: cmd, title: s.kind === "cargo" ? "cargo " + s.name : s.name, runKey })) pending.add(runKey);
 }
 
 export function runLast(): void {

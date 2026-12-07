@@ -132,14 +132,15 @@ export function openEditorTabs(): Array<{ ws: "code" | "notes"; path: string }> 
 }
 
 /** Opens a pane in `ws`; with `position`, beside the active pane (split screen). */
-export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): void {
+/** Returns true if it added a panel. */
+export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): boolean {
   const api = apis.get(ws);
-  if (!api) return;
+  if (!api) return false;
   if (params.kind === "settings") {
     const open = api.panels.find((p) => (p.params as PaneParams | undefined)?.kind === "settings");
     if (open) {
       open.api.setActive();
-      return;
+      return false;
     }
   }
   // A note opened while an empty New tab is active goes in its place (like Obsidian).
@@ -157,7 +158,7 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
       existing.api.setActive();
       if (params.line !== undefined) existing.api.updateParameters(params);
       blank?.api.close();
-      return;
+      return false;
     }
   }
   // From the ⌃` terminal, a file opens in the file group above, not among the terminals.
@@ -188,6 +189,7 @@ export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right"
     );
     if (panel.group.panels.indexOf(panel) !== index) panel.api.moveTo({ group: panel.group, index });
   }
+  return true;
 }
 
 const isBelowTerminal = (params: unknown): boolean => {

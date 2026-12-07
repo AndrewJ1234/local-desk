@@ -66,7 +66,10 @@ export function appActionHandlers(ctx: ShellCtx): Record<string, () => void> {
       ctx.switchTo("code");
       void getSettings().then((s) => openPane("code", { kind: "terminal", run: s.ai_command }));
     },
-    "run-last": runLast,
+    "run-last": () => {
+      ctx.switchTo("code");
+      runLast();
+    },
     "next-tab": cycle(1),
     "prev-tab": cycle(-1),
     "search-notes": () => (ctx.activeWorkspace() === "code" ? ctx.searchCode : ctx.searchNotes)(),

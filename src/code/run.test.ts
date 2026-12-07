@@ -11,7 +11,10 @@ import { clearPendingRun, commandFor, registerRunTab, runLast, runScript, unregi
 const s = (kind: Script["kind"], name: string, dir = ""): Script => ({ kind, name, dir });
 const key = (root: string, cmd: string, dir = "") => `${root}\0${dir}\0${cmd}`;
 
-beforeEach(() => vi.clearAllMocks());
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(openPane).mockReturnValue(true);
+});
 
 describe("commandFor", () => {
   it("builds one fixed template per kind", () => {
@@ -107,6 +110,16 @@ describe("dir scripts and double clicks", () => {
     runScript("/i", s("pnpm", "dev"));
     expect(openPane).toHaveBeenCalledTimes(2);
     clearPendingRun(key("/i", "pnpm dev"));
+  });
+});
+
+describe("no Code dock", () => {
+  it("does not leave the key pending when nothing opened", () => {
+    vi.mocked(openPane).mockReturnValueOnce(false);
+    runScript("/j", s("pnpm", "dev"));
+    runScript("/j", s("pnpm", "dev"));
+    expect(openPane).toHaveBeenCalledTimes(2);
+    clearPendingRun(key("/j", "pnpm dev"));
   });
 });
 

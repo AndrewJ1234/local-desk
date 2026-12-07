@@ -35,8 +35,10 @@ describe("appActionHandlers", () => {
     const ids = APP_ACTIONS.filter((a) => !a.same_as).map((a) => a.id).sort();
     expect(Object.keys(setup("code").h).sort()).toEqual(ids);
   });
-  it("run-last repeats the last script", () => {
-    setup("code").h["run-last"]();
+  it("run-last shows Code, then repeats the last script", () => {
+    const { ctx, h } = setup("notes");
+    h["run-last"]();
+    expect(ctx.switchTo).toHaveBeenCalledWith("code");
     expect(runLast).toHaveBeenCalled();
   });
   it("ws-3 switches to the third workspace", () => {
