@@ -11,10 +11,10 @@ function block(selector: string): string {
   return css.slice(start, css.indexOf("}", start));
 }
 
-describe("pink theme Today page", () => {
-  const today = block(':root[data-theme="pink"] .today');
+describe("pink theme Today and Habits pages", () => {
+  const today = block(':root[data-theme="pink"] :is(.today, .habits)');
 
-  it("gives Today a teal accent", () => {
+  it("gives Today and Habits a teal accent", () => {
     expect(today).toContain("--accent: #1f9e8f;");
     expect(today).toContain("--ok: #1f9e8f;");
   });
