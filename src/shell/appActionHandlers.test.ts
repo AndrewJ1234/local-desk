@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../lib/api", () => ({ getSettings: vi.fn(async () => ({ ai_command: "claude" })) }));
+vi.mock("../code/run", () => ({ runLast: vi.fn() }));
 vi.mock("./panes", () => ({ openPane: vi.fn(), workspaceApi: vi.fn(), cycleTab: vi.fn() }));
 vi.mock("../lib/events", () => ({ emit: vi.fn() }));
 
@@ -9,6 +10,7 @@ import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { APP_ACTIONS } from "./appActions";
 import { appActionHandlers, type ShellCtx } from "./appActionHandlers";
 import { openPane } from "./panes";
+import { runLast } from "../code/run";
 
 function setup(active: WorkspaceId) {
   const ctx = {
@@ -32,6 +34,10 @@ describe("appActionHandlers", () => {
   it("has a handler for every action without same_as", () => {
     const ids = APP_ACTIONS.filter((a) => !a.same_as).map((a) => a.id).sort();
     expect(Object.keys(setup("code").h).sort()).toEqual(ids);
+  });
+  it("run-last repeats the last script", () => {
+    setup("code").h["run-last"]();
+    expect(runLast).toHaveBeenCalled();
   });
   it("ws-3 switches to the third workspace", () => {
     const { ctx, h } = setup("today");
