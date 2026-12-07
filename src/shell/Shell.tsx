@@ -27,7 +27,7 @@ import {
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
 import { appActionHandlers } from "./appActionHandlers";
-import { registerAppActions, runAppAction } from "./appActions";
+import { keyFor, registerAppActions, runAppAction } from "./appActions";
 import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
 import { SPACE_COLORS, type SpaceColor } from "../browser/tabs";
@@ -666,7 +666,7 @@ export function Shell() {
             <button
               className="icon-btn"
               aria-label="Toggle terminal"
-              title="Terminal (⌃`)"
+              title={`Terminal (${keyFor("toggle-terminal")})`}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => shell.toggleTerminal()}
             >

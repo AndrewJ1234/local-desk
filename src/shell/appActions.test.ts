@@ -15,6 +15,7 @@ describe("actions", () => {
   it("lists 20 actions", () => expect(APP_ACTIONS.length).toBe(20));
   it("keyFor finds a label and throws for unknown ids", () => {
     expect(keyFor("toggle-terminal")).toBe("⌃`");
+    expect(keyFor("new-ai-terminal")).toBe("⌘⇧R");
     expect(() => keyFor("nope")).toThrow();
   });
   it("runAppAction with nothing registered does not throw", () => {
