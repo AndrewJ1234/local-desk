@@ -87,6 +87,24 @@ describe("openPane settings", () => {
   });
 });
 
+describe("openPane table", () => {
+  it("opens table titled Table", () => {
+    const added: Array<{ title: string; component: string }> = [];
+    registerWorkspaceApi("notes", { panels: [], addPanel: (o: { title: string; component: string }) => void added.push(o) } as unknown as DockviewApi);
+    openPane("notes", { kind: "table" });
+    expect(added).toEqual([expect.objectContaining({ component: "table", title: "Table" })]);
+  });
+
+  it("focuses the open table tab instead of adding another", () => {
+    const setActive = vi.fn();
+    const addPanel = vi.fn();
+    registerWorkspaceApi("notes", { panels: [{ params: { kind: "table" }, api: { setActive } }], addPanel } as unknown as DockviewApi);
+    openPane("notes", { kind: "table" });
+    expect(setActive).toHaveBeenCalledOnce();
+    expect(addPanel).not.toHaveBeenCalled();
+  });
+});
+
 describe("openPane from an empty New tab", () => {
   type Added = { id: string; component: string; position?: unknown };
   const fake = (active: { id: string; params: PaneParams } | undefined, others: { params: PaneParams }[] = []) => {
