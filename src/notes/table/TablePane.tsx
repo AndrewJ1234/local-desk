@@ -12,18 +12,24 @@ export function TablePane() {
   const [rows, setRows] = useState<api.TableRow[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [view, setView] = useState<View>(DEFAULT_VIEW);
-  const [sel, setSel] = useState(-1);
+  const [selPath, setSelPath] = useState<string | null>(null);
   const body = useRef<HTMLTableSectionElement>(null);
 
   useEffect(() => {
+    let disposed = false;
     const reload = () =>
       api.notesTable().then(
-        (r) => (setRows(r), setError(null)),
-        (e) => setError(api.errorText(e)),
+        (r) => {
+          if (disposed) return;
+          setRows(r);
+          setError(null);
+        },
+        (e) => {
+          if (!disposed) setError(api.errorText(e));
+        },
       );
     void reload();
     const offs: Array<() => void> = [];
-    let disposed = false;
     void listen("fs://changed", () => void reload()).then((u) => (disposed ? u() : offs.push(u)));
     return () => {
       disposed = true;
@@ -34,11 +40,12 @@ export function TablePane() {
   const cols = useMemo(() => columns(rows), [rows]);
   const shown = useMemo(() => applyView(rows, cols, view), [rows, cols, view]);
   const statuses = useMemo(() => statusValues(rows), [rows]);
-  const set = (p: Partial<View>) => (setView((v) => ({ ...v, ...p })), setSel(-1));
+  const sel = shown.findIndex((r) => r.path === selPath); // -1 when nothing, or the note is filtered out
+  const set = (p: Partial<View>) => setView((v) => ({ ...v, ...p }));
   const open = (r: api.TableRow) => openPane("notes", { kind: "editor", path: r.path });
   const move = (i: number) => {
     const n = clampIndex(i, shown.length);
-    setSel(n);
+    setSelPath(shown[n]?.path ?? null);
     (body.current?.children[n] as HTMLElement | undefined)?.scrollIntoView({ block: "nearest" });
   };
 
@@ -100,7 +107,7 @@ export function TablePane() {
             </thead>
             <tbody ref={body}>
               {shown.map((r, i) => (
-                <tr key={r.path} className={i === sel ? "sel" : undefined} onClick={() => (setSel(i), open(r))}>
+                <tr key={r.path} className={i === sel ? "sel" : undefined} onClick={() => (setSelPath(r.path), open(r))}>
                   <td className="name">{noteName(r)}</td>
                   {cols.map((c) => (
                     <td key={c.key}>{cell(r, c.key) || "—"}</td>
