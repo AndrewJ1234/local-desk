@@ -31,7 +31,7 @@ fn unquote(s: &str) -> &str {
 }
 
 pub fn parse_frontmatter(text: &str) -> Vec<(String, String)> {
-    let mut lines = text.lines();
+    let mut lines = text.strip_prefix('\u{feff}').unwrap_or(text).lines(); // editors may save a BOM
     if lines.next().map(str::trim_end) != Some("---") {
         return vec![];
     }
@@ -52,7 +52,8 @@ pub fn parse_frontmatter(text: &str) -> Vec<(String, String)> {
     while i < body.len() {
         let line = body[i];
         i += 1;
-        if line.starts_with(char::is_whitespace) || line.starts_with("- ") {
+        if line.starts_with(char::is_whitespace) || line.starts_with("- ") || line.starts_with('#')
+        {
             continue;
         }
         let Some((k, v)) = line.split_once(':') else {
@@ -156,6 +157,14 @@ mod tests {
     fn no_frontmatter_unless_line_one_and_closed() {
         assert!(parse_frontmatter("hi\n---\na: 1\n---").is_empty());
         assert!(parse_frontmatter("---\na: 1\nnever closed").is_empty());
+    }
+
+    #[test]
+    fn skips_bom_and_comment_lines() {
+        assert_eq!(
+            parse_frontmatter("\u{feff}---\n# todo: x\na: 1\n---"),
+            vec![("a".into(), "1".into())]
+        );
     }
 
     #[test]
