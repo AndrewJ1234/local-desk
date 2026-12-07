@@ -41,4 +41,8 @@ describe("pink theme panes", () => {
   it("gives every page a teal accent", () => {
     expect(block(':root[data-theme="pink"] .workspace')).toContain("--accent: #1f9e8f;");
   });
+
+  it("gives the notes sidebar inputs a teal focus ring", () => {
+    expect(block(':root[data-theme="pink"] .note-filter')).toContain("--accent-line: rgba(31, 158, 143, 0.6);");
+  });
 });

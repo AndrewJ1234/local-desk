@@ -10,6 +10,8 @@ import { browserStore } from "../browser/store";
 import { setTheme } from "../theme/theme";
 import { THEMES } from "../theme/themes";
 import { signInToGitHub } from "../github/signIn";
+import { openWelcomePane } from "../onboarding/welcome";
+import { startTour } from "../onboarding/tour";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -124,6 +126,12 @@ export const COMMANDS: Command[] = [
       openPane(ws, { kind: "settings" });
     },
   },
+  {
+    id: "help-welcome",
+    label: "Help: Open Welcome",
+    run: openWelcomePane,
+  },
+  { id: "help-tour", label: "Help: Start Tour", run: startTour },
   {
     id: "new-terminal",
     label: "New terminal",

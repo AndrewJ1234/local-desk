@@ -11,6 +11,7 @@ export interface Settings {
   screen_time_paused: boolean;
   /** Typed into a new terminal by the sparkle button. */
   ai_command: string;
+  onboarded: boolean;
   weather_cities: City[];
 }
 export interface Entry {
@@ -183,6 +184,7 @@ export const onModelDone = (cb: (ok: boolean, error: string | null) => void): Pr
   listen<{ ok: boolean; error: string | null }>("model://done", (e) => cb(e.payload.ok, e.payload.error));
 export const setDictationShortcut = (accel: string) => invoke<void>("set_dictation_shortcut", { accel });
 export const setAiCommand = (command: string) => invoke<void>("set_ai_command", { command });
+export const setOnboarded = () => invoke<void>("set_onboarded");
 export const setLaunchAtLogin = (enabled: boolean) => invoke<void>("set_launch_at_login", { enabled });
 export const setNudge = (enabled: boolean, time: string) => invoke<void>("set_nudge", { enabled, time });
 
