@@ -85,8 +85,8 @@
   background: var(--bg);
 }
 
-/* Today page: three colors. White + pale pink surfaces, teal accent, neutral text. */
-:root[data-theme="pink"] .today {
+/* Today and Habits pages: three colors. White + pale pink surfaces, teal accent, neutral text. */
+:root[data-theme="pink"] :is(.today, .habits) {
   --raised: #fdeef3;
   --border: #f6d3df;
   --border-strong: #efbfd0;
