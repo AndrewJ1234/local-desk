@@ -83,3 +83,49 @@
 :root[data-theme="pink"] :is(.habits, .today) {
   background: var(--bg);
 }
+
+/* Today page: three colors. White + pale pink surfaces, teal accent, neutral text. */
+:root[data-theme="pink"] .today {
+  --raised: #fdeef3;
+  --border: #f6d3df;
+  --border-strong: #efbfd0;
+  --text: #1d1d1f;
+  --muted: #6e6e73;
+  --faint: #8e8e93;
+  --tint: 0, 0, 0;
+  --accent: #1f9e8f;
+  --ok: #1f9e8f;
+  --accent-soft: rgba(31, 158, 143, 0.14);
+  --accent-line: rgba(31, 158, 143, 0.6);
+  --selection: rgba(31, 158, 143, 0.22);
+}
+
+:root[data-theme="pink"] .today .glance {
+  background: var(--raised);
+}
+
+:root[data-theme="pink"] .today .capture-field {
+  background: var(--bg);
+  border-color: var(--border-strong);
+}
+
+:root[data-theme="pink"] .today .capture-field:focus-within {
+  border-color: var(--accent);
+}
+
+:root[data-theme="pink"] .today .habit-chip {
+  background: var(--raised);
+}
+
+:root[data-theme="pink"] .today .habit-chip.on {
+  background: var(--accent-soft);
+  border-color: transparent;
+}
+
+:root[data-theme="pink"] .today .day-kind:not(.note) {
+  background: var(--accent);
+}
+
+:root[data-theme="pink"] .today .today-tabs button[aria-pressed="true"] {
+  border-bottom-color: var(--accent);
+}
