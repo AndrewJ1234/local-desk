@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-notes-table"
+description = "Enables the notes_table command without any pre-configured scope."
+commands.allow = ["notes_table"]
+
+[[permission]]
+identifier = "deny-notes-table"
+description = "Denies the notes_table command without any pre-configured scope."
+commands.deny = ["notes_table"]
