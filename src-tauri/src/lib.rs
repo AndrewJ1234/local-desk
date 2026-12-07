@@ -21,6 +21,7 @@ pub mod settings;
 pub mod state;
 pub mod terminal;
 pub mod tray;
+pub mod updater;
 pub mod watcher;
 
 use tauri::Manager;
@@ -44,6 +45,7 @@ pub fn run() {
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
             None,
         ))
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -127,6 +129,8 @@ pub fn run() {
             notes::get_settings,
             settings::set_ai_command,
             settings::set_onboarded,
+            updater::update_check, // network: GitHub release only, pinned in tauri.conf.json
+            updater::update_install, // network: GitHub release only; verifies signature, restarts
             tray::set_launch_at_login,
             notes::set_project_dir,
             notes::list_dir,

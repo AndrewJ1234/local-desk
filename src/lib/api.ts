@@ -443,3 +443,9 @@ export const lspStop = (id: number) => invoke<void>("lsp_stop", { id });
 
 export type Script = { kind: "npm" | "pnpm" | "yarn" | "cargo" | "make" | "sh"; name: string; dir: string };
 export const runScripts = (root: string) => invoke<Script[]>("run_scripts", { root });
+
+export type UpdateInfo = { version: string; notes: string | null };
+/** The newer release, or `null` when this app is up to date. */
+export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
+/** Downloads and installs the update; the app restarts on success. */
+export const updateInstall = () => invoke<void>("update_install");
