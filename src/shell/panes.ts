@@ -4,8 +4,8 @@ import type { SpaceColor } from "../browser/tabs";
 import { insertIndex } from "../code/tabOrder";
 
 export type PaneParams =
-  // below: made by ⌃`. run: typed into the shell once after it starts; never saved (see spawnedTerminalParams).
-  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor; below?: boolean; run?: string }
+  // below: made by ⌃`. run: typed into the shell once after it starts; never saved (see spawnedTerminalParams). runKey: the Run button's live-tab key, never saved.
+  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor; below?: boolean; run?: string; runKey?: string }
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
   | { kind: "timeline"; subject: string }
@@ -56,10 +56,10 @@ export function basename(path: string): string {
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
-/** A started terminal's params: its real cwd, and `run` removed (dockview deletes keys set to
- *  `undefined`) so a restored layout never runs it again. */
+/** A started terminal's params: its real cwd, and `run` and `runKey` removed (dockview deletes
+ *  keys set to `undefined`) so a restored layout never runs it again or claims a live run. */
 export function spawnedTerminalParams(params: TerminalParams, cwd: string): TerminalParams {
-  return { ...params, cwd, run: undefined };
+  return { ...params, cwd, run: undefined, runKey: undefined };
 }
 
 /** A terminal tab's title: the owner's custom name wins; empty or missing means the folder name. */

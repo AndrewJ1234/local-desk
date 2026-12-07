@@ -10,6 +10,7 @@ import { on } from "../lib/events";
 import { loadTheme } from "../theme/theme";
 import { tabColor, withTabColor } from "../code/tabColor";
 import { terminalKeyText } from "./terminalKeys";
+import { registerRunTab, unregisterRunTab } from "../code/run";
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
@@ -133,7 +134,11 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
         props.api.setTitle(terminalTitle(params.title, info.cwd));
         props.api.updateParameters(spawnedTerminalParams(params, info.cwd));
         output.open(info.id, (data) => term.write(data));
-        exit.open(info.id, () => term.write("\r\n[process exited]\r\n"));
+        if (params.runKey) registerRunTab(params.runKey, info.id);
+        exit.open(info.id, () => {
+          if (params.runKey) unregisterRunTab(params.runKey, info.id);
+          term.write("\r\n[process exited]\r\n");
+        });
         term.onData((data) => void api.termWrite(info.id, data));
         if (params.run) void api.termWrite(info.id, params.run + "\r");
         term.focus();
@@ -154,7 +159,10 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
       cancelled = true;
       ro.disconnect();
       for (const off of offs) off();
-      if (id !== undefined) void api.termKill(id);
+      if (id !== undefined) {
+        if (params.runKey) unregisterRunTab(params.runKey, id);
+        void api.termKill(id);
+      }
       term.dispose();
     };
     // Spawn once per panel; cwd is persisted back into params on spawn.
