@@ -23,6 +23,8 @@ pub struct Settings {
     pub weather_cities: Vec<crate::markets::weather::City>,
     /// Typed into a new terminal by the sparkle button, e.g. `claude` or `codex --model o3`.
     pub ai_command: String,
+    /// False only on the very first launch (no settings file yet): shows the Welcome note.
+    pub onboarded: bool,
 }
 
 impl Default for Settings {
@@ -38,16 +40,21 @@ impl Default for Settings {
             weather_city: None,
             weather_cities: Vec::new(),
             ai_command: "claude".to_string(),
+            onboarded: true,
         }
     }
 }
 
-/// Missing or corrupt file gives defaults; a `project_dir` that no longer exists is dropped.
+/// Missing or corrupt file gives defaults (a missing file also means first launch); a `project_dir` that no longer exists is dropped.
 pub fn load_settings(file: &Path) -> Settings {
+    let first_launch = !file.exists();
     let mut s: Settings = std::fs::read(file)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default();
+    if first_launch {
+        s.onboarded = false;
+    }
     if s.project_dir.as_ref().is_some_and(|p| !p.is_dir()) {
         s.project_dir = None;
     }
@@ -93,6 +100,13 @@ pub fn set_ai_command(
     save_settings(&state.settings_file, &s).map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+pub fn set_onboarded(state: tauri::State<crate::state::AppState>) -> Result<(), String> {
+    let mut s = state.settings.lock().map_err(|e| e.to_string())?;
+    s.onboarded = true;
+    save_settings(&state.settings_file, &s).map_err(|e| e.to_string())
+}
+
 pub fn save_settings(file: &Path, s: &Settings) -> io::Result<()> {
     if let Some(dir) = file.parent() {
         std::fs::create_dir_all(dir)?;
@@ -109,13 +123,43 @@ mod tests {
     fn load_missing_returns_default() {
         let t = tempfile::tempdir().unwrap();
         let s = load_settings(&t.path().join("settings.json"));
-        assert_eq!(s, Settings::default());
+        assert_eq!(s, Settings { onboarded: false, ..Settings::default() });
         assert_eq!(s.capture_shortcut, "CmdOrCtrl+Shift+N");
         assert_eq!(s.dictation_shortcut, "Alt+Space");
         assert!(s.nudge_enabled);
         assert_eq!(s.nudge_time, "21:00");
         assert!(!s.screen_time_paused);
         assert_eq!(s.ai_command, "claude");
+    }
+
+    #[test]
+    fn missing_file_is_first_launch() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(!load_settings(&t.path().join("settings.json")).onboarded);
+    }
+
+    #[test]
+    fn existing_file_without_key_is_onboarded() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("settings.json");
+        std::fs::write(&f, r#"{"ai_command":"claude"}"#).unwrap();
+        assert!(load_settings(&f).onboarded);
+    }
+
+    #[test]
+    fn corrupt_file_is_onboarded() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("settings.json");
+        std::fs::write(&f, b"not json").unwrap();
+        assert!(load_settings(&f).onboarded);
+    }
+
+    #[test]
+    fn onboarded_round_trips() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("settings.json");
+        save_settings(&f, &Settings { onboarded: true, ..Settings::default() }).unwrap();
+        assert!(load_settings(&f).onboarded);
     }
 
     #[test]
@@ -190,6 +234,7 @@ mod tests {
                 lon: -73.9,
             }],
             ai_command: "codex".into(),
+            onboarded: true,
         };
         save_settings(&f, &s).unwrap();
         assert_eq!(load_settings(&f), s);
