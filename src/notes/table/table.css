@@ -1,0 +1,15 @@
+.ntable { height: 100%; display: flex; flex-direction: column; background: var(--bg); color: var(--muted); font: 12px var(--font-ui); outline: none; }
+.ntable-bar { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.ntable-bar select, .ntable-bar input { padding: 2px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--raised); color: var(--muted); font: 12px var(--font-ui); }
+.ntable-bar input { width: 160px; color: var(--text); }
+.ntable-count { margin-left: auto; color: var(--faint); }
+.ntable-scroll { flex: 1; overflow: auto; }
+.ntable table { width: 100%; border-collapse: collapse; }
+.ntable th { position: sticky; top: 0; background: var(--bg); text-align: left; font-weight: 500; color: var(--faint); padding: 5px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; cursor: pointer; }
+.ntable th.sorted { color: var(--text); }
+.ntable td { padding: 4px 12px; white-space: nowrap; max-width: 280px; overflow: hidden; text-overflow: ellipsis; border-bottom: 1px solid var(--border); cursor: default; }
+.ntable td.name { color: var(--text); }
+.ntable td.edited { color: var(--faint); font-variant-numeric: tabular-nums; }
+.ntable tbody tr:hover { background: var(--hover); }
+.ntable tbody tr.sel { background: var(--pressed); }
+.ntable-error { padding: 16px 12px; color: var(--danger-text); }
