@@ -12,6 +12,7 @@ import { THEMES } from "../theme/themes";
 import { signInToGitHub } from "../github/signIn";
 import { openWelcomePane } from "../onboarding/welcome";
 import { startTour } from "../onboarding/tour";
+import { checkFromPalette } from "../settings/updates";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -132,6 +133,7 @@ export const COMMANDS: Command[] = [
     run: openWelcomePane,
   },
   { id: "help-tour", label: "Help: Start Tour", run: startTour },
+  { id: "check-updates", label: "Check for Updates", run: () => checkFromPalette() },
   {
     id: "new-terminal",
     label: "New terminal",

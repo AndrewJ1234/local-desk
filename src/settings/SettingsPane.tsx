@@ -6,6 +6,8 @@ import { openProjectFolder } from "../shell/actions";
 import { shell } from "../shell/actions";
 import { saveField, saveNudgeTime, SECTIONS, type SectionId } from "./field";
 import { ThemeSection } from "./ThemeSection";
+import { runCheck, runInstall, updateText, type UpdateState } from "./updates";
+import { getVersion } from "@tauri-apps/api/app";
 
 export function SettingsPane() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -21,6 +23,8 @@ export function SettingsPane() {
   const [nudgeErr, setNudgeErr] = useState<string | null>(null);
   const [launchErr, setLaunchErr] = useState<string | null>(null);
   const [screenErr, setScreenErr] = useState<string | null>(null);
+  const [update, setUpdate] = useState<UpdateState>({ kind: "idle" });
+  const [version, setVersion] = useState("");
 
   const load = () => {
     void api
@@ -44,6 +48,7 @@ export function SettingsPane() {
 
   useEffect(() => {
     load();
+    void getVersion().then(setVersion).catch(() => {});
     const offs = (["settings-changed", "habits-changed", "project-changed"] as const).map((e) => on(e, load));
     return () => offs.forEach((off) => off());
   }, []);
@@ -135,6 +140,20 @@ export function SettingsPane() {
           <div className="settings-empty">Loading…</div>
         ) : section === "general" ? (
           <Group title="General">
+            <Row label={`Version ${version}`} stack>
+              <button className="browser-pill" disabled={update.kind === "checking" || update.kind === "installing"}
+                onClick={() => void runCheck(update, setUpdate)}>Check for updates</button>
+              {updateText(update) && <div className="settings-path">{updateText(update)}</div>}
+              {update.kind === "available" && (
+                <>
+                  {update.info.notes && <div className="settings-path" style={{ whiteSpace: "pre-wrap" }}>{update.info.notes}</div>}
+                  <span className="settings-control-row">
+                    <button className="browser-pill" onClick={() => void runInstall(setUpdate)}>Install and restart</button>
+                    <button className="browser-pill" onClick={() => setUpdate({ kind: "idle" })}>Not now</button>
+                  </span>
+                </>
+              )}
+            </Row>
             <Row label="Project folder">
               <span className="settings-control-row">
                 <span className="settings-path" title={settings.project_dir ?? ""}>{settings.project_dir ?? "None"}</span>
