@@ -449,3 +449,6 @@ export type UpdateInfo = { version: string; notes: string | null };
 export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
 /** Downloads and installs the update; the app restarts on success. */
 export const updateInstall = () => invoke<void>("update_install");
+
+export interface TableRow { path: string; rel: string; folder: string; modified_ms: number; props: [string, string][] }
+export const notesTable = () => invoke<TableRow[]>("notes_table");
