@@ -7,8 +7,8 @@ const css: string = readFileSync(new URL("./style.css", import.meta.url), "utf8"
 
 test("no external resources", () => {
   expect(html).not.toMatch(/<script\b[^>]*\bsrc=/i);
-  expect(html + css).not.toMatch(/(src|href)=["']?https?:\/\/(?!github\.com\/AndrewJ1234\/big-app)/i);
-  expect(css).not.toMatch(/@import|url\(\s*["']?https?:/i);
+  expect(html + css).not.toMatch(/(src|srcset|href|action)=["']?(https?:)?\/\/(?!github\.com\/AndrewJ1234\/big-app["'\/>\s])/i);
+  expect(css).not.toMatch(/@import|url\(\s*["']?(https?:)?\/\//i);
 });
 test("feature rows use the app's real shortcuts", () => {
   for (const k of ["⌘K", "⌘P", "⌃`", "⌘⇧N", "⌥Space"]) expect(html).toContain(k);
