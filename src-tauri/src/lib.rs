@@ -15,6 +15,7 @@ pub mod money;
 pub mod notes;
 pub mod nudge;
 pub mod paths;
+pub mod run;
 pub mod search;
 pub mod settings;
 pub mod state;
@@ -125,6 +126,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             notes::get_settings,
             settings::set_ai_command,
+            tray::set_launch_at_login,
             notes::set_project_dir,
             notes::list_dir,
             notes::list_notes,
@@ -157,6 +159,8 @@ pub fn run() {
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
+            // Run button: script names from package.json/Cargo.toml/Makefile/*.sh in the project; names only, no network.
+            run::run_scripts,
             capture_window::hide_capture,
             capture_window::set_capture_shortcut,
             // Dictation model: status, owner-started download/cancel, delete; dictation + nudge settings.

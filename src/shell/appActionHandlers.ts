@@ -1,10 +1,15 @@
 // What each File/View menu action does. Shell supplies the state-bound parts through ShellCtx.
 import { getSettings } from "../lib/api";
 import { emit } from "../lib/events";
+import { runLast } from "../code/run";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
 import { cycleTab, openPane, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
+
+export function settingsWorkspace(active: WorkspaceId): "code" | "notes" {
+  return active === "code" ? "code" : "notes";
+}
 
 export interface ShellCtx {
   activeWorkspace(): WorkspaceId;
@@ -62,9 +67,18 @@ export function appActionHandlers(ctx: ShellCtx): Record<string, () => void> {
       ctx.switchTo("code");
       void getSettings().then((s) => openPane("code", { kind: "terminal", run: s.ai_command }));
     },
+    "run-last": () => {
+      ctx.switchTo("code");
+      runLast();
+    },
     "next-tab": cycle(1),
     "prev-tab": cycle(-1),
     "search-notes": () => (ctx.activeWorkspace() === "code" ? ctx.searchCode : ctx.searchNotes)(),
+  };
+  h["settings"] = () => {
+    const ws = settingsWorkspace(ctx.activeWorkspace());
+    ctx.switchTo(ws);
+    openPane(ws, { kind: "settings" });
   };
   WORKSPACES.forEach((w, i) => (h[`ws-${i + 1}`] = () => ctx.switchTo(w.id)));
   return h;

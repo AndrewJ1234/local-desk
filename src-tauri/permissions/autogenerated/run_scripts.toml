@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-run-scripts"
+description = "Enables the run_scripts command without any pre-configured scope."
+commands.allow = ["run_scripts"]
+
+[[permission]]
+identifier = "deny-run-scripts"
+description = "Denies the run_scripts command without any pre-configured scope."
+commands.deny = ["run_scripts"]

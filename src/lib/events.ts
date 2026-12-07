@@ -6,6 +6,7 @@ export type AppEvent =
   | "settings-changed" // settings were saved
   | "theme-changed" // the app theme changed (theme/theme.ts)
   | "habits-changed" // habits or screen-time data changed outside the Habits view
+  | "weather-edit" // open the weather sheet on Today
   | "habit-new" // open the new-habit sheet
   | "money-log" // open Finance → Spending with the field focused
   | "browser-open" // a pending URL waits in browser/open.ts
@@ -14,7 +15,9 @@ export type AppEvent =
 
 const name = (e: AppEvent) => `big-app://${e}`;
 
-export const emit = (e: AppEvent) => window.dispatchEvent(new Event(name(e)));
+export const emit = (e: AppEvent) => {
+  window.dispatchEvent(new Event(name(e)));
+};
 
 /** Returns the function that stops listening (fits a `useEffect` cleanup). */
 export function on(e: AppEvent, fn: () => void): () => void {

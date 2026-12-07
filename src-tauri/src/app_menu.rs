@@ -213,6 +213,7 @@ mod tests {
                 "ws-6",
                 "-",
                 "palette",
+                "settings",
                 "commands",
                 "go-to-file",
                 "sidebar",
@@ -221,6 +222,7 @@ mod tests {
                 "toggle-terminal",
                 "toggle-panel",
                 "new-ai-terminal",
+                "run-last",
                 "next-tab",
                 "prev-tab",
                 "search-notes"

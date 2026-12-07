@@ -43,6 +43,7 @@ import { formatProblems, installHint, useEditorStatus, useLspHint } from "../cod
 import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
 import { NewTabPane } from "../notes/NewTabPane";
+import { SettingsPane } from "../settings/SettingsPane";
 import { CodeSidebar } from "../sidebars/CodeSidebar";
 import { NotesSidebar } from "../sidebars/NotesSidebar";
 import { Today } from "../today/Today";
@@ -75,6 +76,7 @@ const COMPONENTS = {
   graph: GraphPane,
   timeline: TimelinePane,
   newtab: NewTabPane,
+  settings: SettingsPane,
 };
 
 /** Closes a pane; an editor with unsaved changes asks first. Used by the tab's × and by ⌘W. */

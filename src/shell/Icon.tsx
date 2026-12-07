@@ -1,5 +1,6 @@
 // Line icons in the SF Symbols style, drawn on a 24px grid.
 const PATHS = {
+  play: "M8 5v14l11-7z",
   mic: "M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3",
   budget: "M4 20h16M7 16v-4M12 16V8M17 16v-7",
   time: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2",

@@ -11,6 +11,7 @@ export interface Settings {
   screen_time_paused: boolean;
   /** Typed into a new terminal by the sparkle button. */
   ai_command: string;
+  weather_cities: City[];
 }
 export interface Entry {
   name: string;
@@ -182,6 +183,7 @@ export const onModelDone = (cb: (ok: boolean, error: string | null) => void): Pr
   listen<{ ok: boolean; error: string | null }>("model://done", (e) => cb(e.payload.ok, e.payload.error));
 export const setDictationShortcut = (accel: string) => invoke<void>("set_dictation_shortcut", { accel });
 export const setAiCommand = (command: string) => invoke<void>("set_ai_command", { command });
+export const setLaunchAtLogin = (enabled: boolean) => invoke<void>("set_launch_at_login", { enabled });
 export const setNudge = (enabled: boolean, time: string) => invoke<void>("set_nudge", { enabled, time });
 
 // Dictation sessions. Audio stays in Rust; only text arrives here.
@@ -436,3 +438,6 @@ export const notesWithText = (text: string) => invoke<string[]>("notes_with_text
 export const lspStart = (language: string, root: string) => invoke<number>("lsp_start", { language, root });
 export const lspSend = (id: number, body: string) => invoke<void>("lsp_send", { id, body });
 export const lspStop = (id: number) => invoke<void>("lsp_stop", { id });
+
+export type Script = { kind: "npm" | "pnpm" | "yarn" | "cargo" | "make" | "sh"; name: string; dir: string };
+export const runScripts = (root: string) => invoke<Script[]>("run_scripts", { root });
