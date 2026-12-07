@@ -69,6 +69,24 @@ describe("openPane", () => {
   });
 });
 
+describe("openPane settings", () => {
+  it("opens settings titled Settings", () => {
+    const added: Array<{ title: string; component: string }> = [];
+    registerWorkspaceApi("notes", { panels: [], addPanel: (o: { title: string; component: string }) => void added.push(o) } as unknown as DockviewApi);
+    openPane("notes", { kind: "settings" });
+    expect(added).toEqual([expect.objectContaining({ component: "settings", title: "Settings" })]);
+  });
+
+  it("focuses the open settings tab instead of adding another", () => {
+    const setActive = vi.fn();
+    const addPanel = vi.fn();
+    registerWorkspaceApi("code", { panels: [{ params: { kind: "settings" }, api: { setActive } }], addPanel } as unknown as DockviewApi);
+    openPane("code", { kind: "settings" });
+    expect(setActive).toHaveBeenCalledOnce();
+    expect(addPanel).not.toHaveBeenCalled();
+  });
+});
+
 describe("openPane from an empty New tab", () => {
   type Added = { id: string; component: string; position?: unknown };
   const fake = (active: { id: string; params: PaneParams } | undefined, others: { params: PaneParams }[] = []) => {

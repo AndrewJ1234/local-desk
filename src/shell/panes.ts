@@ -9,7 +9,8 @@ export type PaneParams =
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
   | { kind: "timeline"; subject: string }
-  | { kind: "newtab" }; // ⌘T in Notes: an empty tab; the next note opened takes its place
+  | { kind: "newtab" } // ⌘T in Notes: an empty tab; the next note opened takes its place
+  | { kind: "settings" };
 
 const apis = new Map<WorkspaceId, DockviewApi>();
 
@@ -100,6 +101,8 @@ function paneTitle(p: PaneParams): string {
       return p.subject;
     case "newtab":
       return "New tab";
+    case "settings":
+      return "Settings";
   }
 }
 
@@ -132,6 +135,13 @@ export function openEditorTabs(): Array<{ ws: "code" | "notes"; path: string }> 
 export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): void {
   const api = apis.get(ws);
   if (!api) return;
+  if (params.kind === "settings") {
+    const open = api.panels.find((p) => (p.params as PaneParams | undefined)?.kind === "settings");
+    if (open) {
+      open.api.setActive();
+      return;
+    }
+  }
   // A note opened while an empty New tab is active goes in its place (like Obsidian).
   const active = api.activePanel;
   const blank =
