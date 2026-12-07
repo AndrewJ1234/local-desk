@@ -1,3 +1,7 @@
+import type { ITheme } from "@xterm/xterm";
+import { isLight } from "../theme/derive";
+import type { Base8, ThemeId } from "../theme/themes";
+
 /** macOS dark palette; mirrors the :root tokens in styles.css (xterm needs literal colours). */
 export const DARK = {
   background: "#0d0d0d",
@@ -47,3 +51,17 @@ export const PINK = {
   brightCyan: "#0598bc",
   brightWhite: "#a5a5a5",
 };
+
+/** xterm colours for the active theme: Dark/Pink verbatim, others take their base colours over the matching ANSI set. */
+export function terminalTheme(id: ThemeId, custom: Base8 | null, base: Base8): ITheme {
+  if (!custom && id === "dark") return DARK;
+  if (!custom && id === "pink") return PINK;
+  return {
+    ...(isLight(base.bg) ? PINK : DARK),
+    background: base.bg,
+    foreground: base.text,
+    cursor: base.text,
+    cursorAccent: base.bg,
+    selectionBackground: base.accent + "59",
+  };
+}

@@ -7,14 +7,14 @@ import * as api from "../lib/api";
 import { idGate } from "../lib/idGate";
 import { spawnedTerminalParams, terminalTitle, type PaneParams } from "../shell/panes";
 import { on } from "../lib/events";
-import { loadTheme } from "../theme/theme";
+import { activeBase, loadCustom, loadTheme } from "../theme/theme";
 import { tabColor, withTabColor } from "../code/tabColor";
 import { terminalKeyText } from "./terminalKeys";
-import { DARK, PINK } from "./terminalTheme";
+import { terminalTheme } from "./terminalTheme";
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
-const xtermTheme = () => (loadTheme() === "pink" ? PINK : DARK);
+const xtermTheme = () => terminalTheme(loadTheme(), loadCustom(), activeBase());
 
 export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
   const host = useRef<HTMLDivElement | null>(null);
