@@ -1829,3 +1829,6 @@ body.resizing {
 .settings-input { width: 320px; max-width: 100%; }
 .settings-error { margin-top: 8px; color: var(--danger-text); font-size: var(--fs-meta); }
 .settings-empty { color: var(--muted); font-size: var(--fs-body); }
+.settings-choice { padding: 3px 10px; border: 1px solid var(--border); border-radius: 6px; background: none; color: var(--muted); font-size: var(--fs-body); cursor: pointer; }
+.settings-choice:hover { background: var(--hover); color: var(--text); }
+.settings-choice.is-active { background: var(--hover); color: var(--text); border-color: var(--muted); }

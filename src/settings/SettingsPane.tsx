@@ -33,13 +33,20 @@ export function SettingsPane() {
         setDictation(s.dictation_shortcut);
         setNudgeTime(s.nudge_time);
         setError(null);
+        setAiErr(null);
+        setCaptureErr(null);
+        setDictationErr(null);
+        setNudgeErr(null);
+        setLaunchErr(null);
+        setScreenErr(null);
       })
       .catch((e) => setError(api.errorText(e)));
   };
 
   useEffect(() => {
     load();
-    return on("settings-changed", load);
+    const offs = (["settings-changed", "habits-changed", "project-changed"] as const).map((e) => on(e, load));
+    return () => offs.forEach((off) => off());
   }, []);
 
   useEffect(() => on("theme-changed", () => setThemeState(loadTheme())), []);
@@ -214,16 +221,16 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
 
 function Row({ label, children, stack }: { label: string; children: React.ReactNode; stack?: boolean }) {
   return (
-    <label className={"settings-row" + (stack ? " settings-row-stack" : "")}>
+    <div className={"settings-row" + (stack ? " settings-row-stack" : "")}>
       <span className="settings-label">{label}</span>
       <span className="settings-control">{children}</span>
-    </label>
+    </div>
   );
 }
 
 function Choice({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
   return (
-    <button className={"browser-pill" + (active ? " is-active" : "")} onClick={onClick} aria-pressed={active}>
+    <button className={"settings-choice" + (active ? " is-active" : "")} onClick={onClick} aria-pressed={active}>
       {label}
     </button>
   );
