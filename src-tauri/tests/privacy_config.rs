@@ -178,11 +178,18 @@ fn macos_build_http_only_in_allowed_modules() {
                 let src = fs::read_to_string(&path).unwrap();
                 assert!(!src.contains("reqwest"), "{rel} names reqwest");
                 // Only the plain `app.updater()` path (pinned config) is allowed: no runtime
-                // endpoint override or extra request data. `.header(` is also used by ureq
-                // elsewhere, so it is banned only in files that mention the updater.
+                // endpoint, header, proxy, client or key override. `.header(` etc. are also used by
+                // ureq elsewhere, so they are banned only in files that mention the updater.
                 assert!(!src.contains("updater_builder"), "{rel} uses updater_builder");
                 if src.contains("updater") {
-                    for banned in [".endpoints(", ".header("] {
+                    for banned in [
+                        ".endpoints(",
+                        ".header(",
+                        ".headers(",
+                        ".proxy(",
+                        ".configure_client(",
+                        ".pubkey(",
+                    ] {
                         assert!(!src.contains(banned), "{rel} uses {banned} with the updater");
                     }
                 }
