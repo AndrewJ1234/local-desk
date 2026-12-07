@@ -1110,6 +1110,7 @@ body.resizing {
   color: var(--faint);
   font-size: var(--fs-meta);
 }
+.action-row { display: flex; align-items: center; justify-content: space-between; }
 .file-row { display: flex; align-items: baseline; min-width: 0; }
 .file-row .file-name { flex: none; }
 .file-row .file-dir,

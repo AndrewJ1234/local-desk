@@ -126,11 +126,6 @@ export const COMMANDS: Command[] = [
   { id: "split-right", label: "New terminal to the right", run: () => shell.split("right") },
   { id: "split-down", label: "New terminal below", run: () => shell.split("below") },
   {
-    id: "toggle-terminal",
-    label: "Toggle terminal under the file (⌃`)",
-    run: () => shell.toggleTerminal(),
-  },
-  {
     id: "map-right",
     label: "Open thought map to the right",
     run: () => openPane(paneWorkspace(), { kind: "graph" }, "right"),
@@ -140,30 +135,15 @@ export const COMMANDS: Command[] = [
     label: "Open note to the right…",
     input: { placeholder: "Note name", submit: (name) => openNoteBeside(name) },
   },
-  ...(
-    [
-      ["today", "Today"],
-      ["code", "Code"],
-      ["notes", "Notes"],
-      ["habits", "Habits"],
-      ["finance", "Finance"],
-    ] as const
-  ).map(([id, label]) => ({
-    id: `switch-${id}`,
-    label: `Switch to ${label}`,
-    run: () => shell.switchWorkspace(id),
-  })),
   { id: "open-folder", label: "Open Project…", run: openFolder },
   {
     id: "new-note",
     label: "New note…",
     input: { placeholder: "New note name", submit: newNote },
   },
-  { id: "go-to-file", label: "Go to file…", run: () => shell.openFilePalette() },
   { id: "search-notes", label: "Search notes…", run: () => shell.searchNotes() },
   { id: "search-code", label: "Search code…", run: () => shell.searchCode() },
   { id: "open-thought-map", label: "Open thought map", run: () => openPane(paneWorkspace(), { kind: "graph" }) },
-  { id: "toggle-sidebar", label: "Toggle sidebar", run: () => shell.toggleSidebar() },
   {
     id: "new-private-tab",
     label: "New private tab",
@@ -173,7 +153,6 @@ export const COMMANDS: Command[] = [
       requestAnimationFrame(() => browserStore.newPrivate());
     },
   },
-  { id: "open-today", label: "Open Today", run: () => shell.switchWorkspace("today") },
   {
     id: "open-todays-page",
     label: "Open today's page",
