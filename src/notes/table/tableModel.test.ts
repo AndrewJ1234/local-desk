@@ -8,7 +8,7 @@ const row = (rel: string, modified_ms: number, props: [string, string][] = []): 
 };
 
 describe("columns", () => {
-  it("ranks by count, ties by first appearance, merges case, caps", () => {
+  it("picks by count, shows in first-appearance order, merges case, caps", () => {
     const rows = [
       row("a.md", 1, [["Status", "x"], ["b", "1"]]),
       row("b.md", 2, [["status", "y"], ["c", "1"]]),
@@ -16,13 +16,16 @@ describe("columns", () => {
     ];
     expect(columns(rows)).toEqual([
       { key: "status", label: "Status" },
-      { key: "c", label: "c" },
       { key: "b", label: "b" },
+      { key: "c", label: "c" },
       { key: "d", label: "d" },
     ]);
     const many = [row("m.md", 1, Array.from({ length: 12 }, (_, i) => [`k${i}`, "v"] as [string, string]))];
     expect(columns(many)).toHaveLength(8);
     expect(columns(many, 2)).toHaveLength(2);
+    // z is used most so it beats y; x wins the x/y tie; shown in first-appearance order.
+    const picked = [row("a.md", 1, [["x", "1"]]), row("b.md", 1, [["y", "1"], ["z", "1"]]), row("c.md", 1, [["z", "1"]])];
+    expect(columns(picked, 2).map((c) => c.key)).toEqual(["x", "z"]);
   });
 });
 

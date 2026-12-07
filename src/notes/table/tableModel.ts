@@ -6,7 +6,7 @@ export const DEFAULT_VIEW: View = { folder: null, status: null, text: "", sort: 
 
 const cmp = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
-/** The most-used property keys (case-insensitive), ties by first appearance. */
+/** The `max` most-used property keys (case-insensitive, ties by first appearance), shown in first-appearance order. */
 export function columns(rows: TableRow[], max = 8): Column[] {
   const seen = new Map<string, { label: string; n: number }>();
   for (const r of rows) {
@@ -21,7 +21,9 @@ export function columns(rows: TableRow[], max = 8): Column[] {
     }
   }
   // Map keeps insertion order and sort is stable, so ties stay in first-appearance order.
-  return [...seen].sort((a, b) => b[1].n - a[1].n).slice(0, max).map(([key, { label }]) => ({ key, label }));
+  const all = [...seen];
+  const top = new Set([...all].sort((a, b) => b[1].n - a[1].n).slice(0, max).map(([key]) => key));
+  return all.filter(([key]) => top.has(key)).map(([key, { label }]) => ({ key, label }));
 }
 
 export const cell = (row: TableRow, key: string): string =>
