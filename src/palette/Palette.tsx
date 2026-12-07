@@ -8,6 +8,9 @@ import { shell } from "../shell/actions";
 import { projectName } from "../code/projects";
 import { basename, openEditorTabs, openPane } from "../shell/panes";
 import { tabHints } from "../code/tabOrder";
+import { APP_ACTIONS, keyLabel, runAppAction } from "../shell/appActions";
+
+const PALETTE_ACTIONS = APP_ACTIONS.filter((a) => !a.same_as && a.id !== "palette");
 
 interface Asking {
   label: string;
@@ -102,6 +105,21 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
             <Command.List>
               <Command.Empty>No matching commands</Command.Empty>
               <Command.Group heading="Commands">
+                {PALETTE_ACTIONS.map((a) => (
+                  <Command.Item
+                    key={a.id}
+                    value={a.label}
+                    onSelect={() => {
+                      props.onClose();
+                      runAppAction(a.id);
+                    }}
+                  >
+                    <span className="action-row">
+                      {a.label}
+                      <kbd>{keyLabel(a.key)}</kbd>
+                    </span>
+                  </Command.Item>
+                ))}
                 {COMMANDS.map((c) => (
                   <Command.Item
                     key={c.id}
