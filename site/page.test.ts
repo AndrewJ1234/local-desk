@@ -22,3 +22,9 @@ test("reduced motion shows first scene only", () => {
   expect(block).toMatch(/animation:\s*none/);
   expect(block).toMatch(/\.s1[^{]*\{[^}]*opacity:\s*1/);
 });
+test("download, build-from-source and issue links point at the repo", () => {
+  const repo = "https://github.com/AndrewJ1234/local-desk";
+  expect(html).toContain(`${repo}/releases/latest/download/local-desk-mac-arm64.dmg`);
+  expect(html).toContain(`${repo}/blob/main/README.md#run-it`);
+  expect(html).toContain(`${repo}/issues/new/choose`);
+});

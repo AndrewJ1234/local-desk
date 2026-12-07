@@ -15,6 +15,8 @@ nav b { color:var(--t); font-weight:600; }
 nav a + a { margin-left:16px; }
 .hero { text-align:center; padding:64px 24px 36px; }
 .cta { margin-top:24px; }
+.note { margin-top:12px; color:var(--f); font-size:12px; }
+footer a { color:inherit; text-decoration:underline; }
 .shot { padding:0 24px 24px; }
 
 /* app window */
