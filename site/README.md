@@ -1,6 +1,6 @@
 # Landing page
 
-Static portfolio page for big-app: plain HTML + CSS, no build, no JS. Animated app demo is pure CSS (16s loop; respects reduced motion).
+Static portfolio page for local-desk: plain HTML + CSS, no build, no JS. Animated app demo is pure CSS (16s loop; respects reduced motion).
 
 Preview: open `site/index.html` in a browser.
 
