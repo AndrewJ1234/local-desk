@@ -33,17 +33,19 @@ Replay the tour: ${keyFor("palette")} → Help: Start Tour.
 `;
 }
 
-// Returns the Welcome note's path, writing it first if it doesn't exist yet. Never overwrites.
+// Returns the Welcome note's path, writing it if missing or empty. Never overwrites user content.
 export async function openWelcome(): Promise<string> {
+  const text = welcomeText(keyLabel((await api.getSettings()).dictation_shortcut || "Alt+Space"));
+  let path: string;
   try {
-    const path = await api.createNote("Welcome");
-    const accel = (await api.getSettings()).dictation_shortcut;
-    await api.writeText(path, welcomeText(keyLabel(accel || "Alt+Space")));
-    return path;
+    path = await api.createNote("Welcome");
   } catch (err) {
     if (!String(err).includes("already exists")) throw err;
     const found = (await api.listNotes()).find((n) => n.rel === "Welcome.md");
     if (!found) throw err;
-    return found.path;
+    if ((await api.readText(found.path)).trim() !== "") return found.path;
+    path = found.path;
   }
+  await api.writeText(path, text);
+  return path;
 }
