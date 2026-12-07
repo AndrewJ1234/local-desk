@@ -28,7 +28,7 @@ nav a + a { margin-left:16px; }
 @keyframes t2 { 0%,24% {background:none;color:var(--f)} 25%,49% {background:rgba(255,255,255,.1);color:var(--t)} 50%,100% {background:none;color:var(--f)} }
 @keyframes t3 { 0%,49% {background:none;color:var(--f)} 50%,74% {background:rgba(255,255,255,.1);color:var(--t)} 75%,100% {background:none;color:var(--f)} }
 @keyframes t4 { 0%,74% {background:none;color:var(--f)} 76%,97% {background:rgba(255,255,255,.1);color:var(--t)} 98%,100% {background:none;color:var(--f)} }
-.body { position:relative; height:420px; display:flex; }
+.body { position:relative; height:300px; display:flex; }
 .rail { width:32px; background:var(--side); border-right:1px solid var(--b); }
 .stage { position:relative; flex:1; }
 .scene { position:absolute; inset:0; opacity:0; animation:16s infinite; display:flex; }
@@ -55,7 +55,7 @@ nav a + a { margin-left:16px; }
 .newrow { opacity:0; animation:16s infinite nr } @keyframes nr { 0%,86%{opacity:0;transform:translateY(-4px)} 88%,100%{opacity:1;transform:none} }
 .mic { display:inline-flex; align-items:center; gap:6px; color:var(--m); border:1px solid var(--b2); border-radius:6px; padding:4px 8px; }
 .mic i { width:6px; height:6px; border-radius:50%; background:#ff453a; animation:1s infinite blink } @keyframes blink { 50%{opacity:.2} }
-.heard { overflow:hidden; white-space:nowrap; width:0; display:inline-block; vertical-align:bottom; animation:16s infinite steps(20) hd } @keyframes hd { 0%,78%{width:0} 85%,100%{width:20ch} }
+.heard { overflow:hidden; white-space:nowrap; width:0; display:inline-block; vertical-align:bottom; animation:16s infinite steps(17) hd } @keyframes hd { 0%,78%{width:0} 85%,100%{width:17ch} }
 svg.spark { width:100%; height:120px; }
 .caption { color:var(--m); font-size:12px; text-align:center; margin-top:12px; height:18px; position:relative; }
 .caption span { position:absolute; left:0; right:0; opacity:0; animation:16s infinite; }
