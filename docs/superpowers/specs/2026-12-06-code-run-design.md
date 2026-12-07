@@ -15,7 +15,7 @@ The owner runs a project by opening a terminal and typing `pnpm tauri dev`, `car
   - Top-level `*.sh` files: `./name.sh`.
 - Clicking a command opens a terminal tab named after it (e.g. `dev`), in the project folder, and types the command into its shell.
 - **Restart:** picking a command whose tab is already open sends Ctrl-C to that tab, then the command again. No second tab.
-- A key repeats the last command (see question 1).
+- ⌃F5 repeats the last command run in this session. If nothing has run yet, it does nothing.
 - No commands found: the menu says "No scripts found".
 
 ## Non-goals
@@ -44,16 +44,8 @@ The owner runs a project by opening a terminal and typing `pnpm tauri dev`, `car
   - `runScript(script)` finds the open terminal tab with params `runName === name`. If there is one, it sends `\x03` then the command. Otherwise it opens one with the existing `openPane(..., { kind: "terminal", run, title })` path.
 - Button plus menu in the project header, using the existing `PopMenu`.
 
-## Questions for the owner
+## Decisions (owner, 2026-12-07)
 
-1. Key for "run last command" (⌘R is Browser → Reload):
-   - **A (recommended):** ⌃F5, Cursor/VS Code's "Run Without Debugging". No clash, and you already know it.
-   - B: ⌘R in Code only (the menu item switches between Reload and Run by workspace).
-   - C: no key; button only.
-2. Where the button goes:
-   - **A (recommended):** a tiny play icon in the project header, right of the project name. Click opens the menu.
-   - B: the status bar.
-   - C: both.
-3. Tab name:
-   - **A (recommended):** the script name (`dev`, `cargo run`).
-   - B: "Run: dev".
+1. "Run last command" key: **⌃F5** (Cursor/VS Code "Run Without Debugging"). It is a View-menu action in `src/actions.json`, "Run Last Command".
+2. Button: **tiny play icon in the Code project header**, right of the project name; click opens the command menu.
+3. Tab name: **the script name** (`dev`, `cargo run`).
