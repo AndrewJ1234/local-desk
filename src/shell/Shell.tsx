@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { DockviewApi } from "dockview-react";
 import {
   DockviewDefaultTab,
@@ -25,8 +25,9 @@ import {
   sidebarLiveWidth,
 } from "./layoutStore";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
-import { basename, confirmClose, cycleTab, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
-import { tabAction } from "./tabKeys";
+import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
+import { appActionHandlers } from "./appActionHandlers";
+import { keyFor, registerAppActions, runAppAction } from "./appActions";
 import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
 import { SPACE_COLORS, type SpaceColor } from "../browser/tabs";
@@ -36,6 +37,9 @@ import { registerShellActions, shell } from "./actions";
 import { WorkspaceTabs } from "./WorkspaceTabs";
 import { TerminalPane } from "../panes/TerminalPane";
 import { EditorPane } from "../panes/EditorPane";
+import { formatNoteStats, useNoteStats } from "./noteStats";
+import { stopProject } from "../code/lsp";
+import { formatProblems, installHint, useEditorStatus, useLspHint } from "../code/editorStatus";
 import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
 import { NewTabPane } from "../notes/NewTabPane";
@@ -48,7 +52,7 @@ import { DictationBar, DictationButton, useDictationBarShown } from "../dictatio
 import { HabitsView } from "../habits/HabitsView";
 import { FinanceView } from "../money/FinanceView";
 import { BrowserView } from "../browser/BrowserView";
-import { getSettings, menuBrowserKeys, onMenuApp, onMenuTab, screenWorkspace, setProjectDir } from "../lib/api";
+import { getSettings, menuBrowserKeys, onMenuApp, screenWorkspace, setProjectDir } from "../lib/api";
 import { SearchPanel, type SearchMode } from "../search/SearchPanel";
 import type { Hit } from "../lib/api";
 
@@ -59,9 +63,11 @@ type SearchProps = {
   onOpenSubject(subject: string): void;
 };
 import { GitSidebar } from "../sidebars/GitSidebar";
+import { GitHubStatus } from "../github/GitHubStatus";
+import { TerminalActions } from "./TerminalActions";
 import { Icon } from "./Icon";
 import { IconBar } from "./IconBar";
-import { iconBarClick, iconsFor, panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
+import { iconBarClick, iconsFor, type SidebarPanel } from "./iconBarClick";
 
 const COMPONENTS = {
   terminal: TerminalPane,
@@ -86,8 +92,7 @@ async function closeAsking(api: IDockviewPanelHeaderProps["api"], params: unknow
   if (ok) api.close();
 }
 
-/** The Code project folder, for file tab folder hints; undefined outside Code (no hints). */
-const TabRoot = createContext<string | undefined>(undefined);
+import { TabRoot } from "./tabRoot";
 
 /** "ui/" for a Code file tab (nearest folder; more when two tabs would read the same). */
 function useFolderHint(props: IDockviewPanelHeaderProps): { hint: string; rel?: string } {
@@ -279,11 +284,31 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
         <DockviewReact
           components={COMPONENTS}
           defaultTabComponent={GuardedTab}
+          rightHeaderActionsComponent={TerminalActions}
           onReady={onReady}
           className="dockview-theme-dark"
         />
       </TabRoot.Provider>
     </div>
+  );
+}
+
+/** Code status bar: problem counts (click opens the list), cursor, language, or a language server hint. */
+function CodeStatus() {
+  const s = useEditorStatus();
+  const hint = useLspHint(s?.lang ?? null);
+  if (!s) return null;
+  return (
+    <>
+      {s.lang && (
+        <button className="statusbar-text-btn" title="Show problems (⌘⇧M)" onMouseDown={(e) => e.preventDefault()} onClick={s.openProblems}>
+          {formatProblems(s.errors, s.warnings)}
+        </button>
+      )}
+      <span>{`Ln ${s.line}, Col ${s.col}`}</span>
+      {s.lang && !hint && <span>{s.lang.name}</span>}
+      {s.lang && hint && <span title={installHint(s.lang.language)}>{hint}</span>}
+    </>
   );
 }
 
@@ -305,6 +330,7 @@ export function Shell() {
     () => Object.fromEntries(WORKSPACES.map((w) => [w.id, loadSidebar(w.id)])) as Record<WorkspaceId, boolean>,
   );
   const [sidebarWidth, setSidebarWidth] = useState(loadSidebarWidth);
+  const noteStats = useNoteStats();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const dictationShown = useDictationBarShown();
   const [fileOpen, setFileOpen] = useState(false);
@@ -391,6 +417,7 @@ export function Shell() {
     });
     if (!ok) return;
     commitProjects(rest);
+    stopProject(path);
     codeApis.current.delete(path);
     unregisterExtraApi("code", path);
     if (activeProjectRef.current !== path) {
@@ -499,7 +526,6 @@ export function Shell() {
       projects: () => ({ list: projectsRef.current, active: activeProjectRef.current }),
       switchWorkspace: switchTo,
       activeWorkspace: () => activeRef.current,
-      toggleSidebar,
       openFilePalette: () => setFileOpen(true),
       searchNotes,
       searchCode,
@@ -521,62 +547,28 @@ export function Shell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // File → New Tab (⌘T) and Close Tab (⌘W), sent by the native menu (app_menu.rs).
+  // File and View menu actions (src/actions.json), sent by the native menu so they work while a web page has focus.
   useEffect(() => {
-    let off: (() => void) | undefined;
-    let disposed = false;
-    void onMenuTab((item) => {
-      const ws = activeRef.current;
-      switch (tabAction(ws, item)) {
-        case "new-terminal":
-          openPane("code", { kind: "terminal" });
-          break;
-        case "new-blank-tab":
-          openPane("notes", { kind: "newtab" });
-          break;
-        case "browser-new-tab":
-          emit("browser-new-tab");
-          break;
-        case "browser-close-tab":
-          emit("browser-close-tab");
-          break;
-        case "close-active": {
-          const p = workspaceApi(ws)?.activePanel;
+    registerAppActions(
+      appActionHandlers({
+        activeWorkspace: () => activeRef.current,
+        switchTo,
+        toggleSidebar,
+        openPalette: () => setPaletteOpen(true),
+        openFilePalette: () => setFileOpen(true),
+        searchNotes,
+        searchCode,
+        toggleTerminal: () => shell.toggleTerminal(),
+        showPanel,
+        closeActive: () => {
+          const p = workspaceApi(activeRef.current)?.activePanel;
           if (p) void closeAsking(p.api, p.params);
-          break;
-        }
-      }
-    }).then((u) => (disposed ? u() : (off = u)));
-    return () => {
-      disposed = true;
-      off?.();
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // View items (⌘1–6, ⌘K, ⌘P, ⌘B, ⌘⇧F), sent by the native menu so they work while a web page has focus.
-  useEffect(() => {
+        },
+      }),
+    );
     let off: (() => void) | undefined;
     let disposed = false;
-    void onMenuApp((id) => {
-      const n = Number(id.replace("ws-", ""));
-      if (id.startsWith("ws-") && n >= 1 && n <= WORKSPACES.length) switchTo(WORKSPACES[n - 1].id);
-      else if (id === "sidebar") toggleSidebar();
-      else if (id === "palette") setPaletteOpen(true);
-      else if (id === "search-notes") (activeRef.current === "code" ? searchCode : searchNotes)();
-      else if (id === "go-to-file") setFileOpen(true);
-      else if (id === "toggle-terminal") shell.toggleTerminal();
-      else if (id === "next-tab" || id === "prev-tab") {
-        const dock = workspaceApi(activeRef.current);
-        if (dock) cycleTab(dock, id === "next-tab" ? 1 : -1);
-      }
-      else if (id === "show-files" || id === "show-git") {
-        const panel = id === "show-files" ? "files" : "git";
-        const ws = panelKeyWorkspace(activeRef.current, panel);
-        switchTo(ws);
-        showPanel(ws, panel);
-      }
-    }).then((u) => (disposed ? u() : (off = u)));
+    void onMenuApp(runAppAction).then((u) => (disposed ? u() : (off = u)));
     return () => {
       disposed = true;
       off?.();
@@ -666,11 +658,14 @@ export function Shell() {
           <span />
         )}
         <div className="statusbar-right">
+          <GitHubStatus />
+          {active === "code" && <CodeStatus />}
+          {active === "notes" && noteStats && <span>{formatNoteStats(noteStats)}</span>}
           {active === "code" && (
             <button
               className="icon-btn"
               aria-label="Toggle terminal"
-              title="Terminal (⌃`)"
+              title={`Terminal (${keyFor("toggle-terminal")})`}
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => shell.toggleTerminal()}
             >

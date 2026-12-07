@@ -9,6 +9,8 @@ export interface Settings {
   nudge_enabled: boolean;
   nudge_time: string;
   screen_time_paused: boolean;
+  /** Typed into a new terminal by the sparkle button. */
+  ai_command: string;
 }
 export interface Entry {
   name: string;
@@ -121,7 +123,6 @@ export const onTermExit = (cb: (id: number) => void): Promise<UnlistenFn> =>
 
 export const setCaptureShortcut = (accel: string) =>
   invoke<void>("set_capture_shortcut", { accel });
-export const setLaunchAtLogin = (on: boolean) => invoke<void>("set_launch_at_login", { on });
 export const hideCapture = () => invoke<void>("hide_capture");
 
 // Note index (read-only). Paths are absolute; `excerpt` marks matches with \u0001…\u0002.
@@ -180,6 +181,7 @@ export const onModelProgress = (cb: (done: number, total: number) => void): Prom
 export const onModelDone = (cb: (ok: boolean, error: string | null) => void): Promise<UnlistenFn> =>
   listen<{ ok: boolean; error: string | null }>("model://done", (e) => cb(e.payload.ok, e.payload.error));
 export const setDictationShortcut = (accel: string) => invoke<void>("set_dictation_shortcut", { accel });
+export const setAiCommand = (command: string) => invoke<void>("set_ai_command", { command });
 export const setNudge = (enabled: boolean, time: string) => invoke<void>("set_nudge", { enabled, time });
 
 // Dictation sessions. Audio stays in Rust; only text arrives here.
@@ -196,18 +198,7 @@ export interface DictationStopped {
 export const onDictationStopped = (cb: (s: DictationStopped) => void): Promise<UnlistenFn> =>
   listen<DictationStopped>("dictation://stopped", (e) => cb(e.payload));
 export const onNudgeOpen = (cb: () => void): Promise<UnlistenFn> => listen("nudge://open", () => cb());
-/** The File menu's New Tab (⌘T) and Close Tab (⌘W) items. */
-export type MenuItemId = "new-tab" | "close-tab";
-/** Calls `cb` with the item id when New Tab or Close Tab is chosen. */
-export const onMenuTab = async (cb: (item: MenuItemId) => void): Promise<UnlistenFn> => {
-  const offs = await Promise.all([
-    listen("menu://new-tab", () => cb("new-tab")),
-    listen("menu://close-tab", () => cb("close-tab")),
-  ]);
-  return () => offs.forEach((off) => off());
-};
-
-/** App-wide View items (ws-1..ws-6, palette, go-to-file, sidebar, search-notes, toggle-terminal, show-files, show-git, next-tab, prev-tab). */
+/** Every File/View menu action: the ids in src/actions.json. */
 export const onMenuApp = (cb: (id: string) => void): Promise<UnlistenFn> =>
   listen<string>("menu://app", (e) => cb(e.payload));
 /** Browser menu items (location, reload, back, forward, space-1..space-9). */
@@ -437,4 +428,11 @@ export interface GitChange {
 }
 /** Changed files in the active project; empty when it is not a git repository. */
 export const gitChanges = () => invoke<GitChange[]>("git_changes");
+/** The signed-in GitHub login from gh's config; `null` when signed out. Never the token. */
+export const githubLogin = () => invoke<string | null>("github_login");
 export const notesWithText = (text: string) => invoke<string[]>("notes_with_text", { text });
+
+/** Starts (or reuses) a language server for a Code project. Rejects "missing: …", "forbidden: …" or "failed: …". */
+export const lspStart = (language: string, root: string) => invoke<number>("lsp_start", { language, root });
+export const lspSend = (id: number, body: string) => invoke<void>("lsp_send", { id, body });
+export const lspStop = (id: number) => invoke<void>("lsp_stop", { id });

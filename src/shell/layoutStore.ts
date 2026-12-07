@@ -5,8 +5,13 @@ function storage(): Storage {
   return globalThis.localStorage;
 }
 
+/** A terminal's `run` (its first command) is never saved: a restored tab must not run it again. */
+function layoutText(json: SerializedDockview): string {
+  return JSON.stringify(json, (key, value) => (key === "run" ? undefined : value));
+}
+
 export function saveLayout(ws: WorkspaceId, json: SerializedDockview): void {
-  storage().setItem(`layout:${ws}`, JSON.stringify(json));
+  storage().setItem(`layout:${ws}`, layoutText(json));
 }
 
 export function loadLayout(ws: WorkspaceId): SerializedDockview | null {
@@ -68,7 +73,7 @@ export function loadSidebarWidth(): number {
 
 export function saveLayoutKey(key: string, json: SerializedDockview): void {
   try {
-    storage().setItem(key, JSON.stringify(json));
+    storage().setItem(key, layoutText(json));
   } catch {
     // storage unavailable: layout just won't persist
   }

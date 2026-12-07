@@ -1,10 +1,11 @@
-import type { DockviewApi } from "dockview-react";
+import type { DockviewApi, DockviewGroupPanel } from "dockview-react";
 import type { WorkspaceId } from "../workspaces";
 import type { SpaceColor } from "../browser/tabs";
 import { insertIndex } from "../code/tabOrder";
 
 export type PaneParams =
-  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor; below?: boolean } // below: made by ⌃`
+  // below: made by ⌃`. run: typed into the shell once after it starts; never saved (see spawnedTerminalParams).
+  | { kind: "terminal"; cwd?: string; title?: string; color?: SpaceColor; below?: boolean; run?: string }
   | { kind: "editor"; path: string; line?: number }
   | { kind: "graph"; focus?: string }
   | { kind: "timeline"; subject: string }
@@ -50,6 +51,14 @@ export function workspaceOf(panelId: string): WorkspaceId | undefined {
 
 export function basename(path: string): string {
   return path.split("/").filter(Boolean).pop() ?? path;
+}
+
+type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
+
+/** A started terminal's params: its real cwd, and `run` removed (dockview deletes keys set to
+ *  `undefined`) so a restored layout never runs it again. */
+export function spawnedTerminalParams(params: TerminalParams, cwd: string): TerminalParams {
+  return { ...params, cwd, run: undefined };
 }
 
 /** A terminal tab's title: the owner's custom name wins; empty or missing means the folder name. */
@@ -102,6 +111,21 @@ export function closeEditors(path: string): void {
       if (x?.kind === "editor" && x.path === path) p.api.close();
     }
   }
+}
+
+/** Open editor tabs in the active Code and Notes docks, one per path per workspace (⌘K "Open tabs"). */
+export function openEditorTabs(): Array<{ ws: "code" | "notes"; path: string }> {
+  const out: Array<{ ws: "code" | "notes"; path: string }> = [];
+  for (const ws of ["code", "notes"] as const) {
+    const seen = new Set<string>();
+    for (const p of apis.get(ws)?.panels ?? []) {
+      const x = p.params as PaneParams | undefined;
+      if (x?.kind !== "editor" || seen.has(x.path)) continue;
+      seen.add(x.path);
+      out.push({ ws, path: x.path });
+    }
+  }
+  return out;
 }
 
 /** Opens a pane in `ws`; with `position`, beside the active pane (split screen). */
@@ -199,4 +223,26 @@ export function cycleTab(api: DockviewApi, step: 1 | -1): void {
   const tabs = group.panels;
   const i = tabs.indexOf(group.activePanel);
   tabs[(i + step + tabs.length) % tabs.length].api.setActive();
+}
+
+/** Terminal header buttons (+, sparkle, split): a new terminal in `group`, or to its right, in
+ *  the folder of the group's active terminal. `run` is typed into the new shell once. */
+export function addTerminal(
+  api: Pick<DockviewApi, "addPanel">,
+  group: DockviewGroupPanel,
+  opts: { run?: string; right?: boolean } = {},
+): void {
+  const cur = group.activePanel?.params as PaneParams | undefined;
+  const params: PaneParams = {
+    kind: "terminal",
+    ...(cur?.kind === "terminal" && cur.cwd && { cwd: cur.cwd }),
+    ...(opts.run && { run: opts.run }),
+  };
+  api.addPanel({
+    id: `terminal-${Date.now()}-${seq++}`,
+    component: "terminal",
+    title: paneTitle(params),
+    params,
+    position: { referenceGroup: group, ...(opts.right && { direction: "right" as const }) },
+  });
 }

@@ -1,6 +1,8 @@
 // What the File menu's New Tab (⌘T) and Close Tab (⌘W) do in each workspace.
-import type { MenuItemId } from "../lib/api";
 import type { WorkspaceId } from "../workspaces";
+
+/** The File menu's New Tab (⌘T) and Close Tab (⌘W) items. */
+export type MenuItemId = "new-tab" | "close-tab";
 
 export type TabAction = "new-terminal" | "new-blank-tab" | "close-active" | "browser-new-tab" | "browser-close-tab";
 

@@ -10,6 +10,7 @@ import { StocksCard } from "./StocksCard";
 import { NewsCard } from "./NewsCard";
 import { Card } from "./Card";
 import { dayTimeline } from "./cards";
+import { onThisDay } from "../notes/daily";
 
 /** Today: a glance strip (weather, habits, stocks), the capture field, then your day (left) and the news (right). */
 export function Today() {
@@ -41,6 +42,7 @@ export function Today() {
 
   const day = dayTimeline(captures, notes, now);
   const noteCount = day.length - captures.length;
+  const past = onThisDay(notes.map((n) => n.path), now);
 
   const openCapture = async (c: api.Capture) => {
     const path = await api.todayPath();
@@ -54,7 +56,7 @@ export function Today() {
     openPane("notes", { kind: "editor", path });
   };
 
-  const openNote = (n: api.NoteMeta) => {
+  const openNote = (n: { path: string }) => {
     shell.switchWorkspace("notes");
     openPane("notes", { kind: "editor", path: n.path });
   };
@@ -105,6 +107,16 @@ export function Today() {
                 <li className="card-faint">Nothing yet today. ⌘⇧N captures a thought.</li>
               )}
             </Card>
+            {past.length > 0 && (
+              <Card title="On this day">
+                {past.map((r) => (
+                  <li key={r.path} className="card-pick" onClick={() => openNote(r)}>
+                    <span className="card-grow card-ellipsis">{notes.find((n) => n.path === r.path)?.rel ?? r.path}</span>
+                    <span className="card-faint">{r.label}</span>
+                  </li>
+                ))}
+              </Card>
+            )}
           </div>
           <div className="today-col">
             <NewsCard />

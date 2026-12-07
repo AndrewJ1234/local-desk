@@ -43,6 +43,7 @@
     "allow-model-cancel",
     "allow-model-delete",
     "allow-set-dictation-shortcut",
+    "allow-set-ai-command",
     "allow-set-nudge",
     "allow-dictation-start",
     "allow-dictation-stop",
@@ -96,6 +97,10 @@
     "allow-git-status",
     "allow-git-log",
     "allow-git-ignored",
-    "allow-git-changes"
+    "allow-git-changes",
+    "allow-github-login",
+    "allow-lsp-start",
+    "allow-lsp-send",
+    "allow-lsp-stop"
   ]
 }

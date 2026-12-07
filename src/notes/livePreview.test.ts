@@ -75,3 +75,13 @@ describe("previewSpecs edge cases", () => {
     expect(specs("1. one\n\nend", 10).filter((s) => s.kind === "hide")).toEqual([]);
   });
 });
+
+describe("bullets (Notion style)", () => {
+  it("hides the dash even on the cursor's line, so only the dot shows", () => {
+    const doc = "- finance";
+    expect(specs(doc, doc.length)).toEqual([
+      { kind: "line", at: 0, cls: "cm-bullet" },
+      { kind: "hide", from: 0, to: 2 },
+    ]);
+  });
+});

@@ -4,7 +4,7 @@ import * as api from "../lib/api";
 import type { MoneyData } from "../lib/api";
 import { iso } from "../habits/stats";
 import { formatCents, parseEntries } from "./parse";
-import { summarise } from "./totals";
+import { prevMonthRange, summarise, vsLastMonth } from "./totals";
 import { on } from "../lib/events";
 
 const monthStart = (d: Date) => new Date(d.getFullYear(), d.getMonth(), 1);
@@ -16,6 +16,7 @@ const dayLabel = (day: string) => {
 export function MoneyView(props: { tabs: ReactNode }) {
   const [month, setMonth] = useState(() => monthStart(new Date()));
   const [data, setData] = useState<MoneyData>({ entries: [], accounts: [], budget_cents: null });
+  const [lastCents, setLastCents] = useState(0);
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sheet, setSheet] = useState(false);
@@ -24,7 +25,10 @@ export function MoneyView(props: { tabs: ReactNode }) {
   const load = useCallback(async () => {
     try {
       const end = new Date(month.getFullYear(), month.getMonth() + 1, 0);
-      setData(await api.moneyData(iso(month), iso(end)));
+      const prev = prevMonthRange(month, new Date());
+      const [cur, last] = await Promise.all([api.moneyData(iso(month), iso(end)), api.moneyData(prev.from, prev.to)]);
+      setData(cur);
+      setLastCents(summarise(last.entries, []).total);
       setError(null);
     } catch (e) {
       setError(String(e));
@@ -48,6 +52,8 @@ export function MoneyView(props: { tabs: ReactNode }) {
   const s = summarise(data.entries, data.accounts);
   const budget = data.budget_cents;
   const over = budget !== null && s.total > budget;
+  const vs = vsLastMonth(s.total, lastCents);
+  const prevName = new Date(month.getFullYear(), month.getMonth() - 1, 1).toLocaleDateString("en-US", { month: "short" });
   const isThisMonth = iso(month) === iso(monthStart(new Date()));
 
   const save = async () => {
@@ -102,6 +108,11 @@ export function MoneyView(props: { tabs: ReactNode }) {
             </>
           )}
         </span>
+        {vs && (
+          <span className="money-of">
+            {vs.up ? "↑" : "↓"} {vs.pct}% vs {prevName}
+          </span>
+        )}
       </div>
       {budget !== null && (
         <span className="habits-meter money-meter">

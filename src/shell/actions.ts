@@ -5,7 +5,6 @@ import type { SpaceColor } from "../browser/tabs";
 export interface ShellActions {
   switchWorkspace(ws: WorkspaceId): void;
   activeWorkspace(): WorkspaceId;
-  toggleSidebar(): void;
   openFilePalette(): void;
   searchNotes(): void;
   searchCode(): void;
@@ -22,7 +21,6 @@ export interface ShellActions {
 export const shell: ShellActions = {
   switchWorkspace: () => {},
   activeWorkspace: () => "today",
-  toggleSidebar: () => {},
   openFilePalette: () => {},
   searchNotes: () => {},
   searchCode: () => {},

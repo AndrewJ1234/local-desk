@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>big-app — one window for code, notes and money</title>
+<meta name="description" content="A local-first macOS workspace: editor, terminal, notes, budget and browser in one window. Nothing leaves your machine.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav><b>big-app</b><span><a href="#features">Features</a><a href="https://github.com/AndrewJ1234/big-app">GitHub</a></span></nav>
+<main>
+<section class="hero">
+  <h1>Your editor, terminal, notes and money. One window.</h1>
+  <p class="sub">A local-first macOS workspace. Nothing leaves your machine.</p>
+  <div class="cta"><a class="pill" href="https://github.com/AndrewJ1234/big-app">View on GitHub</a> <a class="ghost" href="#demo">See how it works ↓</a></div>
+</section>
+<section class="shot" id="demo" aria-label="Animated demo of the app">
+  <div class="win" aria-hidden="true">
+    <div class="tb"><span class="dot"></span><span class="dot"></span><span class="dot"></span>
+      <div class="tabs"><span class="tab">Code</span><span class="tab">Notes</span><span class="tab">Today</span><span class="tab">Finance</span></div></div>
+    <div class="body"><div class="rail"></div><div class="stage">
+      <div class="scene s1">
+        <div class="pane mono"><span class="k">fn</span> <span class="fn">main</span>() {
+  <span class="c">// split panes, real editor</span>
+  <span class="k">let</span> city = <span class="s">"Lisbon"</span>;
+  weather::fetch(city);
+}</div>
+        <div class="pane mono">~/demo-project $ <span class="type">cargo test --quiet</span>
+<span class="out1"><span class="ok">test result: ok.</span> 42 passed</span></div>
+      </div>
+      <div class="scene s2">
+        <div class="pane"><div class="lbl">Note</div><b>Trip ideas</b><br><br>Book train to <span class="wl">[[Lisbon]]</span> after the<br>release. Budget in <span style="color:var(--link)">[[Travel]]</span>.<br><span style="color:#d0bf69">#plans</span></div>
+        <div class="pane back"><div class="lbl">Lisbon · linked from</div><div class="row"><b>Trip ideas</b><span>note</span></div><div class="row"><b>Weather</b><span>today</span></div><div class="row"><b>Train ticket</b><span>purchase</span></div></div>
+      </div>
+      <div class="scene s3">
+        <div class="pane"><div class="big">Saturday 6</div><div class="muted">Lisbon · 17° clear</div><br><div class="lbl">Headlines</div><div class="row"><b>Rust 2027 edition plans</b><span>HN</span></div><div class="row"><b>Markets close flat</b><span>Reuters</span></div></div>
+        <div class="pane"><div class="lbl">Focus this week</div><svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="#a1a1a6" stroke-width="1.5" points="0,30 15,24 30,27 45,15 60,18 75,8 100,12"/></svg><div class="muted">Code 14h · Notes 3h</div></div>
+      </div>
+      <div class="scene s4">
+        <div class="pane"><span class="mic"><i></i> listening</span><br><br><span class="mono">“<span class="heard">coffee four fifty</span>”</span><br><br>
+          <div class="lbl">December</div>
+          <div class="row newrow"><b>Coffee</b><span>$4.50</span></div><div class="row"><b>Groceries</b><span>$62.10</span></div><div class="row"><b>Train ticket</b><span>$38.00</span></div></div>
+        <div class="pane"><div class="lbl">Spending vs budget</div><svg class="spark" viewBox="0 0 100 40" preserveAspectRatio="none"><polyline fill="none" stroke="#5a5a5e" stroke-dasharray="2 2" stroke-width="1" points="0,36 100,8"/><polyline fill="none" stroke="#f5f5f7" stroke-width="1.5" points="0,36 20,30 40,27 60,20 72,18"/></svg><div class="muted">$412 of $900</div></div>
+      </div>
+    </div></div>
+  </div>
+  <div class="caption" aria-hidden="true"><span>Editor + terminal, one window</span><span>Notes link to anything; see what links back</span><span>Today: weather, headlines, your week</span><span>Log spending by voice, on-device</span></div>
+  <div class="prog" aria-hidden="true"><i></i></div>
+</section>
+<section class="feat" id="features">
+  <div class="fr"><b>Command palette</b><span>Every action, one box <kbd>⌘K</kbd></span></div>
+  <div class="fr"><b>Go to file</b><span>Fuzzy-find any file in the project <kbd>⌘P</kbd></span></div>
+  <div class="fr"><b>Editor + terminal</b><span>Terminal under the file, like VS Code <kbd>⌃`</kbd></span></div>
+  <div class="fr"><b>Quick capture</b><span>Catch a thought from any app <kbd>⌘⇧N</kbd></span></div>
+  <div class="fr"><b>Voice dictation</b><span>On-device Whisper, nothing uploaded <kbd>⌥Space</kbd></span></div>
+  <div class="fr"><b>Linked notes</b><span>Link notes to files, pages, purchases <kbd>[[</kbd></span></div>
+</section>
+</main>
+<footer>Built with Tauri 2, Rust and React. No accounts, no telemetry.</footer>
+</body>
+</html>

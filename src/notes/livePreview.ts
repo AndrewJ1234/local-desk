@@ -61,8 +61,10 @@ export function previewSpecs(state: EditorState, from: number, to: number, focus
           if (done) line(node.from, "cm-task-done");
           if (!raw(node.from)) specs.push({ kind: "checkbox", from: node.from, to: node.from + task[0].length, done });
         } else {
+          // Notion style: the dot replaces the dash on every line, the cursor's included.
           line(node.from, "cm-bullet");
-          hide(node.from, node.to, true);
+          const end = doc.sliceString(node.to, node.to + 1) === " " ? node.to + 1 : node.to;
+          specs.push({ kind: "hide", from: node.from, to: end });
         }
       } else if (name === "EmphasisMark") {
         hide(node.from, node.to);

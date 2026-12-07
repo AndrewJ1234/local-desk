@@ -254,12 +254,14 @@ button.primary:active { background: color-mix(in srgb, var(--accent) 88%, #000);
 }
 .icon-btn {
   display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 6px;
   background: transparent;
   border-radius: var(--radius);
   color: var(--faint);
 }
-.statusbar .icon-btn { padding: 3px 4px; border-radius: var(--radius-xs); }
+.statusbar .icon-btn { padding: 3px; border-radius: var(--radius-xs); }
 .icon-btn:hover { background: var(--hover); color: var(--muted); }
 .icon-btn.active { background: var(--hover); color: var(--accent); }
 
@@ -1108,6 +1110,7 @@ body.resizing {
   color: var(--faint);
   font-size: var(--fs-meta);
 }
+.action-row { display: flex; align-items: center; justify-content: space-between; }
 .file-row { display: flex; align-items: baseline; min-width: 0; }
 .file-row .file-name { flex: none; }
 .file-row .file-dir,
@@ -1163,6 +1166,16 @@ body.resizing {
 }
 .statusbar-mic:hover { background: var(--hover); color: var(--text); }
 .statusbar-mic.on { color: var(--danger-text); }
+.statusbar-text-btn {
+  padding: 3px 6px;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: var(--faint);
+  font-size: 12px;
+}
+.statusbar-text-btn:hover { background: var(--hover); color: var(--text); }
+.statusbar-right > span { padding: 3px 6px; }
 .dictation-bar {
   position: fixed;
   left: 50%;
@@ -1602,6 +1615,9 @@ body.resizing {
 .card-pick { cursor: pointer; }
 .card-rows li:has(.card-input):hover { background: none; }
 .card-rows li.card-pick:hover { background: var(--hover); }
+/* News: hairline between headlines and a brighter source, so rows read apart. */
+.today-sec .card-rows li.news-row + li.news-row { box-shadow: inset 0 1px 0 var(--border); }
+.news-src { color: var(--muted); }
 
 /* Undo toast: a strip between the tab row and the page (the native page view draws above the DOM) */
 .browser-toast {
@@ -1778,3 +1794,11 @@ body.resizing {
 .weather-add .card-input { flex: none; }
 .weather-match { padding: 5px 10px; border-radius: var(--radius-md); background: none; color: var(--text); text-align: left; }
 .weather-match:hover { background: var(--hover); }
+
+/* Terminal group header buttons (TerminalActions): tiny, muted, grey hover like the tabs. */
+.term-actions { display: flex; align-items: center; gap: 2px; height: 100%; padding: 0 6px; }
+.term-action {
+  display: grid; place-items: center; width: 22px; height: 22px; padding: 0;
+  border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer;
+}
+.term-action:hover { background: var(--hover); color: var(--text); }

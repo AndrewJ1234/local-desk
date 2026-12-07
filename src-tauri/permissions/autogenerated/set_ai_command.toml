@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-ai-command"
+description = "Enables the set_ai_command command without any pre-configured scope."
+commands.allow = ["set_ai_command"]
+
+[[permission]]
+identifier = "deny-set-ai-command"
+description = "Denies the set_ai_command command without any pre-configured scope."
+commands.deny = ["set_ai_command"]

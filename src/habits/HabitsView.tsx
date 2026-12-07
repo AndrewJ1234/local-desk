@@ -5,10 +5,12 @@ import type { Habit, HabitsData } from "../lib/api";
 import { LineGraph } from "./LineGraph";
 import { HabitEdit } from "./HabitEdit";
 import {
+  bestStreak,
   iso,
   markedRow,
   measuredRow,
   periodDays,
+  streak,
   topSentence,
   trend,
   type Marks,
@@ -28,6 +30,13 @@ const RANGES: [TrendRange, string][] = [
   ["6m", "6 months"],
   ["year", "Year"],
 ];
+function streakText(h: Habit, marks: Marks, today: Date): string {
+  const best = bestStreak(h, marks, today);
+  if (best === 0) return "";
+  const cur = streak(h, marks, today);
+  return cur > 0 ? `${cur}-${h.rhythm === "weekly" ? "week" : "day"} streak · best ${best}` : `best ${best}`;
+}
+
 const PERIOD_WORD: Record<Period, string> = { today: "Today", week: "This week", month: "This month", year: "This year" };
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
@@ -147,6 +156,7 @@ export function HabitsView() {
             <li key={h.id}>
               <button className="habits-name" onClick={() => setEditing(h)}>
                 {h.name}
+                {streakText(h, marks, today) && <span className="habits-note"> · {streakText(h, marks, today)}</span>}
               </button>
               {h.rhythm === "weekly" && period === "week" ? (
                 <span className="habits-note">weekly</span>
