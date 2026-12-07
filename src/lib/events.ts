@@ -16,12 +16,11 @@ export type AppEvent =
 const name = (e: AppEvent) => `big-app://${e}`;
 
 export const emit = (e: AppEvent) => {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(name(e)));
+  window.dispatchEvent(new Event(name(e)));
 };
 
 /** Returns the function that stops listening (fits a `useEffect` cleanup). */
 export function on(e: AppEvent, fn: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
   window.addEventListener(name(e), fn);
   return () => window.removeEventListener(name(e), fn);
 }

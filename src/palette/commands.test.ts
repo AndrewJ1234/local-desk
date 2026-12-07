@@ -11,8 +11,11 @@ vi.mock("../lib/api", () => ({
   setProjectDir: vi.fn(),
 }));
 
+vi.mock("../lib/events", () => ({ emit: vi.fn() }));
+
 const { COMMANDS } = await import("./commands");
 const api = await import("../lib/api");
+const events = await import("../lib/events");
 const byId = (id: string) => COMMANDS.find((c) => c.id === id)!;
 
 describe("palette text-input commands", () => {
@@ -25,6 +28,11 @@ describe("palette text-input commands", () => {
     expect(api.setCaptureShortcut).toHaveBeenCalledWith("Cmd+J");
     await byId("new-note").input!.submit("idea");
     expect(api.createNote).toHaveBeenCalledWith("idea");
+  });
+
+  it("announces settings-changed after a successful capture shortcut submit", async () => {
+    await byId("capture-shortcut").input!.submit("Cmd+J");
+    expect(events.emit).toHaveBeenCalledWith("settings-changed");
   });
 
 });

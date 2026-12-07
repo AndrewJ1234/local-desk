@@ -213,6 +213,7 @@ mod tests {
                 "ws-6",
                 "-",
                 "palette",
+                "settings",
                 "commands",
                 "go-to-file",
                 "sidebar",
