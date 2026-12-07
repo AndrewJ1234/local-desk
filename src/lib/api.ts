@@ -123,7 +123,6 @@ export const onTermExit = (cb: (id: number) => void): Promise<UnlistenFn> =>
 
 export const setCaptureShortcut = (accel: string) =>
   invoke<void>("set_capture_shortcut", { accel });
-export const setLaunchAtLogin = (on: boolean) => invoke<void>("set_launch_at_login", { on });
 export const hideCapture = () => invoke<void>("hide_capture");
 
 // Note index (read-only). Paths are absolute; `excerpt` marks matches with \u0001…\u0002.

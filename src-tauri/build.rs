@@ -4,112 +4,46 @@ mod app_actions;
 
 // Listing the app commands makes Tauri require an explicit `allow-<command>` grant per
 // window (capabilities/*.json). Without this list every window could call every command.
-const COMMANDS: &[&str] = &[
-    "get_settings",
-    "set_project_dir",
-    "list_dir",
-    "list_notes",
-    "read_text",
-    "write_text",
-    "create_note",
-    "trash_note",
-    "attach_bytes",
-    "attach_drop",
-    "attach_pick",
-    "attachment_data",
-    "open_attachment",
-    "list_files",
-    "search_code",
-    "search_thoughts",
-    "note_connections",
-    "thought_graph",
-    "subject_timeline",
-    "notes_with_text",
-    "capture",
-    "today_captures",
-    "today_path",
-    "term_spawn",
-    "term_write",
-    "term_resize",
-    "term_kill",
-    "hide_capture",
-    "set_capture_shortcut",
-    "set_launch_at_login",
-    "model_status",
-    "model_download",
-    "model_cancel",
-    "model_delete",
-    "set_dictation_shortcut",
-    "set_ai_command",
-    "set_nudge",
-    "dictation_start",
-    "dictation_stop",
-    "habits_list",
-    "habit_save",
-    "habit_archive",
-    "habit_delete",
-    "habit_mark",
-    "habits_data",
-    "screen_pause",
-    "screen_delete_day",
-    "blocklist_get",
-    "blocklist_set",
-    "screen_workspace",
-    "money_data",
-    "money_add",
-    "money_delete",
-    "money_accounts_set",
-    "money_budget_set",
-    "invest_data",
-    "invest_add",
-    "invest_delete",
-    "invest_refresh",
-    "weather_find_city",
-    "weather_set_cities",
-    "today_weather",
-    "today_news",
-    "ticker_news",
-    "ticker_summary",
-    "browser_open",
-    "browser_place",
-    "browser_go",
-    "browser_nav",
-    "browser_close",
-    "browser_focus_main",
-    "browser_visible",
-    "browser_data",
-    "browser_space_add",
-    "browser_space_rename",
-    "browser_space_delete",
-    "browser_tab_add",
-    "browser_tab_delete",
-    "browser_tab_seen",
-    "browser_tab_keep",
-    "browser_adblock_site",
-    "browser_save",
-    "browser_page_delete",
-    "browser_folder_rename",
-    "browser_folder_delete",
-    "menu_browser_keys",
-    "git_status",
-    "git_log",
-    "git_ignored",
-    "git_changes",
-    "github_login",
-    "lsp_start",
-    "lsp_send",
-    "lsp_stop",
-];
+// The list is the union of the app grants (`allow-list-dir` -> `list_dir`) in all capability
+// files, so a command name is written only in `generate_handler!` and the capability file.
+// tests/privacy_config.rs checks that the registered and granted sets are equal.
+fn granted_commands() -> Vec<String> {
+    let mut out = vec![];
+    for entry in std::fs::read_dir("capabilities").expect("capabilities dir") {
+        let path = entry.expect("capabilities entry").path();
+        if path.extension().is_none_or(|e| e != "json") {
+            continue;
+        }
+        let cap: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).expect("read capability"))
+                .expect("capability is JSON");
+        for p in cap["permissions"].as_array().expect("permissions array") {
+            if let Some(cmd) = p.as_str().and_then(|p| p.strip_prefix("allow-")) {
+                out.push(cmd.replace('-', "_"));
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
 
 fn main() {
     println!("cargo:rerun-if-changed=../src/actions.json");
     println!("cargo:rerun-if-changed=src/app_actions.rs");
+    println!("cargo:rerun-if-changed=capabilities");
     if let Err(e) = app_actions::parse(app_actions::SOURCE) {
         panic!("{e}");
     }
+    // Leaked on purpose: the build script exits right after.
+    let commands: &'static [&'static str] = granted_commands()
+        .into_iter()
+        .map(|c| &*c.leak())
+        .collect::<Vec<&'static str>>()
+        .leak();
     tauri_build::try_build(
         tauri_build::Attributes::new()
-            .app_manifest(tauri_build::AppManifest::new().commands(COMMANDS)),
+            .app_manifest(tauri_build::AppManifest::new().commands(commands)),
     )
     .expect("failed to run tauri-build");
 }

@@ -188,8 +188,9 @@ fn macos_build_http_only_in_allowed_modules() {
     }
 }
 
-/// Exact grants per window. Changing a capability means changing this list in review.
-const MAIN_PERMS: &[&str] = &[
+/// Exact non-app grants of the main window. App command grants (`allow-<command>`) are
+/// checked against `generate_handler!` by `registered_commands_equal_granted_commands`.
+const MAIN_NON_APP_PERMS: &[&str] = &[
     "core:default",
     // Title-bar strip (data-tauri-drag-region): drag moves the window, double-click zooms it.
     // Window geometry only; no data or network.
@@ -198,113 +199,6 @@ const MAIN_PERMS: &[&str] = &[
     "dialog:allow-open",
     "dialog:allow-message",
     "dialog:allow-ask",
-    "allow-get-settings",
-    "allow-set-project-dir",
-    "allow-list-dir",
-    "allow-list-notes",
-    "allow-read-text",
-    "allow-write-text",
-    "allow-create-note",
-    "allow-trash-note",
-    "allow-attach-bytes",
-    "allow-attach-drop",
-    "allow-attach-pick",
-    "allow-attachment-data",
-    "allow-open-attachment",
-    "allow-list-files",
-    "allow-search-code",
-    // Read-only note index queries (search, backlinks/similar, map, timeline).
-    "allow-search-thoughts",
-    "allow-note-connections",
-    "allow-thought-graph",
-    "allow-subject-timeline",
-    // Notes index, read only: which notes contain the page address (main window only).
-    "allow-notes-with-text",
-    "allow-capture",
-    "allow-today-captures",
-    "allow-today-path",
-    "allow-term-spawn",
-    "allow-term-write",
-    "allow-term-resize",
-    "allow-term-kill",
-    "allow-set-capture-shortcut",
-    // Dictation model: status, owner-started download/cancel, delete; dictation + nudge settings.
-    "allow-model-status",
-    "allow-model-download",
-    "allow-model-cancel",
-    "allow-model-delete",
-    "allow-set-dictation-shortcut",
-    "allow-set-ai-command",
-    "allow-set-nudge",
-    // Microphone on/off for dictation; only text comes back to the window.
-    "allow-dictation-start",
-    "allow-dictation-stop",
-    // Habits: habit CRUD/marks, screen-time totals, pause, delete a day, block list, front workspace.
-    "allow-habits-list",
-    "allow-habit-save",
-    "allow-habit-archive",
-    "allow-habit-delete",
-    "allow-habit-mark",
-    "allow-habits-data",
-    "allow-screen-pause",
-    "allow-screen-delete-day",
-    "allow-blocklist-get",
-    "allow-blocklist-set",
-    "allow-screen-workspace",
-    // Finance: purchases, account names, budget. Local SQLite only.
-    "allow-money-data",
-    "allow-money-add",
-    "allow-money-delete",
-    "allow-money-accounts-set",
-    "allow-money-budget-set",
-    // Investing: trades in money.sqlite; refresh fetches prices in Rust by ticker only.
-    "allow-invest-data",
-    "allow-invest-add",
-    "allow-invest-delete",
-    "allow-invest-refresh",
-    // Weather: city search and forecast fetched in Rust (city name / rounded coordinates only).
-    "allow-weather-find-city",
-    "allow-weather-set-cities",
-    "allow-today-weather",
-    // News: public RSS/Atom feeds fetched in Rust from fixed addresses (no personal data in a request).
-    "allow-today-news",
-    // Headlines per held stock: Yahoo's per-ticker feed; the only variable sent is a checked ticker symbol.
-    "allow-ticker-news",
-    // One-line summary per held stock: the local Ollama model on loopback; public inputs only.
-    "allow-ticker-summary",
-    // Browser: open/place/navigate the child webview; pages themselves get no grants.
-    "allow-browser-open",
-    "allow-browser-place",
-    "allow-browser-go",
-    "allow-browser-nav",
-    "allow-browser-close",
-    "allow-browser-focus-main",
-    "allow-browser-visible",
-    "allow-browser-data",
-    "allow-browser-space-add",
-    "allow-browser-space-rename",
-    "allow-browser-space-delete",
-    "allow-browser-tab-add",
-    "allow-browser-tab-delete",
-    "allow-browser-tab-seen",
-    "allow-menu-browser-keys",
-    "allow-browser-tab-keep",
-    "allow-browser-adblock-site",
-    "allow-browser-save",
-    "allow-browser-page-delete",
-    "allow-browser-folder-rename",
-    "allow-browser-folder-delete",
-    // Git panel: read-only git in the project folder (allow-list enforced by a test below).
-    "allow-git-status",
-    "allow-git-log",
-    "allow-git-ignored",
-    "allow-git-changes",
-    // Reads the GitHub login name from gh's config; no token, no network.
-    "allow-github-login",
-    // Starts local language servers for open code projects (never the data folder); no network from the webview.
-    "allow-lsp-start",
-    "allow-lsp-send",
-    "allow-lsp-stop",
 ];
 const CAPTURE_PERMS: &[&str] = &["core:default", "allow-capture", "allow-hide-capture"];
 
@@ -345,7 +239,11 @@ fn main_window_capability_is_exact() {
     );
     assert_eq!(cap["webviews"], serde_json::json!(["main"]));
     assert!(cap["remote"].is_null(), "remote URLs must not get IPC");
-    assert_eq!(permissions(&cap), MAIN_PERMS);
+    let non_app: Vec<&str> = permissions(&cap)
+        .into_iter()
+        .filter(|p| !p.starts_with("allow-"))
+        .collect();
+    assert_eq!(non_app, MAIN_NON_APP_PERMS);
 }
 
 /// The GitHub status reader only reads a file: no process, no network, no token.
@@ -496,25 +394,60 @@ fn capture_window_capability_is_minimal() {
     }
 }
 
-/// Without the AppManifest command list in build.rs, Tauri lets every window call every
-/// app command and the capability files above stop meaning anything.
+/// `allow-list-dir` -> `list_dir`, over every capability file. Same mapping as build.rs.
+fn granted_commands() -> Vec<String> {
+    let mut out = vec![];
+    for e in fs::read_dir(Path::new(ROOT).join("capabilities")).unwrap() {
+        let name = e.unwrap().file_name().into_string().unwrap();
+        if !name.ends_with(".json") {
+            continue;
+        }
+        for p in permissions(&capability(&name)) {
+            if let Some(cmd) = p.strip_prefix("allow-") {
+                out.push(cmd.replace('-', "_"));
+            }
+        }
+    }
+    out.sort();
+    out.dedup();
+    out
+}
+
+/// build.rs turns the capability grants into the AppManifest command list. A command that is
+/// registered but granted nowhere escapes Tauri's per-window ACL; a grant with no command is
+/// dead config. Both must fail here.
 #[test]
-fn every_registered_command_needs_a_permission() {
+fn registered_commands_equal_granted_commands() {
     let build = read("build.rs");
-    assert!(build.contains("AppManifest::new().commands(COMMANDS)"));
+    assert!(build.contains("AppManifest::new().commands("));
     let lib = read("src/lib.rs");
-    let handler = lib
+    // The per-group privacy rationale lives as `//` comments inside `generate_handler!` in
+    // src/lib.rs; drop them so commas or brackets in the prose cannot break the parse.
+    let tail = lib
         .split("generate_handler![")
         .nth(1)
-        .and_then(|s| s.split(']').next())
         .expect("generate_handler! not found");
-    for cmd in handler.split(',').map(str::trim).filter(|c| !c.is_empty()) {
-        let name = cmd.rsplit("::").next().unwrap();
-        assert!(
-            build.contains(&format!("\"{name}\"")),
-            "{name} is registered but missing from build.rs COMMANDS"
-        );
-    }
+    let tail: String = tail
+        .lines()
+        .map(|l| l.split("//").next().unwrap())
+        .collect::<Vec<_>>()
+        .join("\n");
+    let handler = tail.split(']').next().unwrap();
+    let mut registered: Vec<String> = handler
+        .split(',')
+        .map(str::trim)
+        .filter(|c| !c.is_empty())
+        .map(|c| c.rsplit("::").next().unwrap().to_string())
+        .collect();
+    registered.sort();
+    registered.dedup();
+    let granted = granted_commands();
+    let ungranted: Vec<_> = registered.iter().filter(|c| !granted.contains(c)).collect();
+    let unregistered: Vec<_> = granted.iter().filter(|c| !registered.contains(c)).collect();
+    assert!(
+        ungranted.is_empty() && unregistered.is_empty(),
+        "registered but granted nowhere: {ungranted:?}; granted but not registered: {unregistered:?}"
+    );
 }
 
 /// Audio stays in memory: the capture and transcription modules never write files.
