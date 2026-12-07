@@ -558,7 +558,7 @@ export function Shell() {
         openFilePalette: () => setFileOpen(true),
         searchNotes,
         searchCode,
-        toggleTerminal: shell.toggleTerminal,
+        toggleTerminal: () => shell.toggleTerminal(),
         showPanel,
         closeActive: () => {
           const p = workspaceApi(activeRef.current)?.activePanel;
