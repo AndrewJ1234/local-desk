@@ -3,7 +3,7 @@ import { EditorSelection, EditorState } from "@codemirror/state";
 import { keymap } from "@codemirror/view";
 import { ensureSyntaxTree } from "@codemirror/language";
 import { deleteMarkupBackward } from "@codemirror/lang-markdown";
-import { checkboxFrom, checkboxOnInput, continueList, notesMarkdown } from "./listEditing";
+import { checkboxFrom, checkboxOnInput, continueList, indentList, notesMarkdown, outdentList } from "./listEditing";
 
 /** The text after pressing Enter at the end of `doc` in a note. */
 function enter(doc: string): string {
@@ -11,6 +11,36 @@ function enter(doc: string): string {
   continueList({ state, dispatch: (tr) => (state = tr.state) });
   return state.doc.toString();
 }
+
+/** Runs `cmd` with the cursor at the end of `doc`; the new text, or null when the key is left alone. */
+function press(cmd: typeof indentList, doc: string): string | null {
+  let state = EditorState.create({ doc, extensions: notesMarkdown(), selection: EditorSelection.cursor(doc.length) });
+  return cmd({ state, dispatch: (tr) => (state = tr.state) }) ? state.doc.toString() : null;
+}
+
+describe("Tab on list items", () => {
+  it("Tab indents a bullet, a to-do or a numbered item", () => {
+    expect(press(indentList, "- a\n- b")).toBe("- a\n  - b");
+    expect(press(indentList, "- a\n  - b")).toBe("- a\n    - b");
+    expect(press(indentList, "- [ ] task")).toBe("  - [ ] task");
+    expect(press(indentList, "1. one")).toBe("  1. one");
+  });
+
+  it("Shift+Tab outdents it", () => {
+    expect(press(outdentList, "- a\n  - b")).toBe("- a\n- b");
+  });
+
+  it("leaves Tab alone outside a list", () => {
+    expect(press(indentList, "plain text")).toBeNull();
+    expect(press(outdentList, "plain text")).toBeNull();
+  });
+
+  it("binds Tab and Shift-Tab", () => {
+    const bindings = EditorState.create({ extensions: notesMarkdown() }).facet(keymap).flat();
+    expect(bindings.some((b) => b.key === "Tab" && b.run === indentList)).toBe(true);
+    expect(bindings.some((b) => b.key === "Shift-Tab" && b.run === outdentList)).toBe(true);
+  });
+});
 
 describe("notesMarkdown", () => {
   it("binds Enter and Backspace to the Markdown list keys", () => {
