@@ -12,6 +12,7 @@ When reporting information to the owner, be extremely concise; sacrifice grammar
 
 - Vision, goals, anti-goals, build order: `docs/superpowers/specs/2026-11-05-vision-design.md` — read before starting any new module or spec.
 - Per-step specs: `docs/superpowers/specs/` — work only on the current step; each spec must conform to the vision.
+- `docs/superpowers/` is git-ignored: the owner's planning stays on this machine. Never commit specs, plans, or handoff notes.
 
 ## Privacy invariants (rationale: vision §6)
 
