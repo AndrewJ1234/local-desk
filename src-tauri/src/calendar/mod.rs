@@ -1,7 +1,9 @@
 //! Calendar + Reminders core: types, store trait, checked commands. Privacy-critical:
 //! no network; the real store (EventKit) lives behind `CalendarStore`.
-#![allow(dead_code)] // used by the EventKit store and commands in later tasks
+pub mod commands;
 pub mod eventkit;
+
+pub use commands::Calendar;
 
 use serde::{Deserialize, Serialize};
 
@@ -70,7 +72,7 @@ pub trait CalendarStore: Send + Sync {
     fn done_ids(&self, ids: &[String]) -> Result<Vec<String>, String>;
 }
 
-fn require_access(s: &dyn CalendarStore) -> Result<(), String> {
+pub(crate) fn require_access(s: &dyn CalendarStore) -> Result<(), String> {
     match s.access() {
         Access::Granted => Ok(()),
         _ => Err(ACCESS_OFF.into()),

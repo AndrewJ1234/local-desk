@@ -107,6 +107,17 @@
     "allow-lsp-start",
     "allow-lsp-send",
     "allow-lsp-stop",
-    "allow-run-scripts"
+    "allow-run-scripts",
+    "allow-calendar-status",
+    "allow-calendar-request-access",
+    "allow-calendar-open-settings",
+    "allow-calendar-day",
+    "allow-calendar-sources",
+    "allow-event-save",
+    "allow-event-delete",
+    "allow-reminder-save",
+    "allow-reminder-set-done",
+    "allow-reminder-delete",
+    "allow-reminders-done"
   ]
 }
