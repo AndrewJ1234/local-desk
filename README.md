@@ -11,8 +11,6 @@ Two goals drive it:
 1. **Trust.** Your personal data (notes, journal, voice, habits, money) stays on your Mac. There is no account, no cloud sync, and no telemetry.
 2. **Learning.** It is a long project to learn how to plan and steer a big codebase. The owner plans and reviews; AI writes the code.
 
-The full vision, goals, and build order are in [`docs/superpowers/specs/2026-11-05-vision-design.md`](docs/superpowers/specs/2026-11-05-vision-design.md).
-
 ## What is in it
 
 | Area | What it does |
