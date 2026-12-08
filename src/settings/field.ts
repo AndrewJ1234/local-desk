@@ -1,14 +1,16 @@
 import { errorText } from "../lib/api";
 
-export type SectionId = "general" | "shortcuts" | "journal" | "screen" | "weather" | "theme";
+export type SectionId = "general" | "projects" | "editor" | "theme" | "shortcuts" | "journal" | "weather" | "privacy";
 
 export const SECTIONS: ReadonlyArray<{ id: SectionId; label: string }> = [
   { id: "general", label: "General" },
+  { id: "projects", label: "Projects" },
+  { id: "editor", label: "Editor" },
+  { id: "theme", label: "Appearance" },
   { id: "shortcuts", label: "Shortcuts" },
   { id: "journal", label: "Journal" },
-  { id: "screen", label: "Screen time" },
   { id: "weather", label: "Weather" },
-  { id: "theme", label: "Theme" },
+  { id: "privacy", label: "Privacy & access" },
 ];
 
 export async function saveField<T>(

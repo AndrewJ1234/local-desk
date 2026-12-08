@@ -2,12 +2,12 @@ import { useEffect, useState } from "react";
 import * as api from "../lib/api";
 import type { Settings } from "../lib/api";
 import { emit, on } from "../lib/events";
-import { openProjectFolder } from "../shell/actions";
 import { shell } from "../shell/actions";
 import { saveField, saveNudgeTime, SECTIONS, type SectionId } from "./field";
 import { ThemeSection } from "./ThemeSection";
 import { runCheck, runInstall, updateText, type UpdateState } from "./updates";
 import { getVersion } from "@tauri-apps/api/app";
+import { AccessRows, EditorSection, Group, OpenOnRow, ProjectsSection, Row } from "./sections";
 
 export function SettingsPane() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -58,15 +58,6 @@ export function SettingsPane() {
     const err = await saveField(next, settings[key], (v) => run(v));
     if (err === null) setSettings({ ...settings, [key]: next });
     return err;
-  };
-
-  const chooseFolder = async () => {
-    try {
-      const dir = await openProjectFolder();
-      if (dir && settings) setSettings({ ...settings, project_dir: dir });
-    } catch (e) {
-      setError(api.errorText(e));
-    }
   };
 
   const toggleLaunch = async () => {
@@ -139,100 +130,83 @@ export function SettingsPane() {
         {!settings ? (
           <div className="settings-empty">Loading…</div>
         ) : section === "general" ? (
-          <Group title="General">
-            <Row label={`Version ${version}`} stack>
-              <button className="browser-pill" disabled={update.kind === "checking" || update.kind === "installing"}
-                onClick={() => void runCheck(update, setUpdate)}>Check for updates</button>
-              {updateText(update) && <div className="settings-path">{updateText(update)}</div>}
-              {update.kind === "available" && (
-                <>
-                  {update.info.notes && <div className="settings-path" style={{ whiteSpace: "pre-wrap" }}>{update.info.notes}</div>}
-                  <span className="settings-control-row">
-                    <button className="browser-pill" onClick={() => void runInstall(setUpdate)}>Install and restart</button>
-                    <button className="browser-pill" onClick={() => setUpdate({ kind: "idle" })}>Not now</button>
-                  </span>
-                </>
-              )}
-            </Row>
-            <Row label="Project folder">
-              <span className="settings-control-row">
-                <span className="settings-path" title={settings.project_dir ?? ""}>{settings.project_dir ?? "None"}</span>
-                <button className="browser-pill" onClick={() => void chooseFolder()}>Choose…</button>
-              </span>
-            </Row>
-            <Row label="Launch at login" stack>
-              <input type="checkbox" checked={settings.launch_at_login} onChange={() => void toggleLaunch()} aria-label="Launch at login" />
-              {launchErr && <div className="settings-error">{launchErr}</div>}
-            </Row>
-            <Row label="AI command" stack>
-              <input className="note-filter settings-input" value={ai} aria-label="AI command" placeholder="claude"
-                onChange={(e) => { setAi(e.target.value); setAiErr(null); }}
-                onBlur={() => void saveAi()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-              {aiErr && <div className="settings-error">{aiErr}</div>}
-            </Row>
-          </Group>
+          <>
+            <Group title="App">
+              <Row label={`Version ${version}`} hint={updateText(update)}
+                below={update.kind === "available" && (
+                  <>
+                    {update.info.notes && <div className="settings-notes">{update.info.notes}</div>}
+                    <span className="settings-control-row">
+                      <button className="browser-pill" onClick={() => void runInstall(setUpdate)}>Install and restart</button>
+                      <button className="browser-pill" onClick={() => setUpdate({ kind: "idle" })}>Not now</button>
+                    </span>
+                  </>
+                )}>
+                <button className="browser-pill" disabled={update.kind === "checking" || update.kind === "installing"}
+                  onClick={() => void runCheck(update, setUpdate)}>Check for updates</button>
+              </Row>
+              <Row label="Launch at login" hint="Starts big-app when you log in" below={launchErr && <div className="settings-error">{launchErr}</div>}>
+                <input type="checkbox" className="settings-switch" checked={settings.launch_at_login} onChange={() => void toggleLaunch()} aria-label="Launch at login" />
+              </Row>
+              <OpenOnRow />
+            </Group>
+            <Group title="AI">
+              <Row label="AI command" hint="What a new AI terminal runs" below={aiErr && <div className="settings-error">{aiErr}</div>}>
+                <input className="note-filter settings-input" value={ai} aria-label="AI command" placeholder="claude"
+                  onChange={(e) => { setAi(e.target.value); setAiErr(null); }}
+                  onBlur={() => void saveAi()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+              </Row>
+            </Group>
+          </>
+        ) : section === "projects" ? (
+          <ProjectsSection />
+        ) : section === "editor" ? (
+          <EditorSection />
         ) : section === "shortcuts" ? (
-          <Group title="Shortcuts">
-            <Row label="Capture shortcut" stack>
-              <input className="note-filter settings-input" value={capture} aria-label="Capture shortcut" placeholder="Alt+Space"
+          <Group title="Global shortcuts">
+            <Row label="Quick capture" hint="Opens the capture window from any app" below={captureErr && <div className="settings-error">{captureErr}</div>}>
+              <input className="note-filter settings-input settings-input-short" value={capture} aria-label="Capture shortcut" placeholder="Alt+Space"
                 onChange={(e) => { setCapture(e.target.value); setCaptureErr(null); }}
                 onBlur={() => void saveCapture()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-              {captureErr && <div className="settings-error">{captureErr}</div>}
             </Row>
-            <Row label="Dictation shortcut" stack>
-              <input className="note-filter settings-input" value={dictation} aria-label="Dictation shortcut" placeholder="Alt+Space"
+            <Row label="Dictation" hint="Hold to talk, release to type" below={dictationErr && <div className="settings-error">{dictationErr}</div>}>
+              <input className="note-filter settings-input settings-input-short" value={dictation} aria-label="Dictation shortcut" placeholder="Alt+Space"
                 onChange={(e) => { setDictation(e.target.value); setDictationErr(null); }}
                 onBlur={() => void saveDictation()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-              {dictationErr && <div className="settings-error">{dictationErr}</div>}
             </Row>
           </Group>
         ) : section === "journal" ? (
-          <Group title="Journal">
-            <Row label="Daily nudge">
-              <input type="checkbox" checked={settings.nudge_enabled} onChange={() => void toggleNudge()} aria-label="Daily nudge" />
+          <Group title="Daily nudge">
+            <Row label="Remind me to journal" hint="One notification a day">
+              <input type="checkbox" className="settings-switch" checked={settings.nudge_enabled} onChange={() => void toggleNudge()} aria-label="Daily nudge" />
             </Row>
-            <Row label="Nudge time" stack>
-              <input className="note-filter settings-input" value={nudgeTime} aria-label="Nudge time" placeholder="21:00"
+            <Row label="Time" hint="24-hour, like 21:00" below={nudgeErr && <div className="settings-error">{nudgeErr}</div>}>
+              <input className="note-filter settings-input settings-input-short" value={nudgeTime} aria-label="Nudge time" placeholder="21:00"
                 onChange={(e) => { setNudgeTime(e.target.value); setNudgeErr(null); }}
                 onBlur={() => void saveNudge()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-              {nudgeErr && <div className="settings-error">{nudgeErr}</div>}
-            </Row>
-          </Group>
-        ) : section === "screen" ? (
-          <Group title="Screen time">
-            <Row label="Pause recording" stack>
-              <input type="checkbox" checked={settings.screen_time_paused} onChange={() => void toggleScreen()} aria-label="Pause recording" />
-              {screenErr && <div className="settings-error">{screenErr}</div>}
             </Row>
           </Group>
         ) : section === "weather" ? (
           <Group title="Weather">
-            <Row label="Cities">
-              <span className="settings-control-row">
-                <span className="settings-path">
-                  {settings.weather_cities.length > 0 ? settings.weather_cities.map((c) => c.label).join(", ") : "No cities"}
-                </span>
-                <button className="browser-pill" onClick={openWeather}>Edit cities…</button>
-              </span>
+            <Row label="Cities" hint={settings.weather_cities.length > 0 ? settings.weather_cities.map((c) => c.label).join(", ") : "No cities"}>
+              <button className="browser-pill" onClick={openWeather}>Edit cities…</button>
             </Row>
           </Group>
+        ) : section === "privacy" ? (
+          <>
+            <Group title="Screen time">
+              <Row label="Pause recording" hint="Stops logging sites and projects" below={screenErr && <div className="settings-error">{screenErr}</div>}>
+                <input type="checkbox" className="settings-switch" checked={settings.screen_time_paused} onChange={() => void toggleScreen()} aria-label="Pause recording" />
+              </Row>
+            </Group>
+            <Group title="macOS access">
+              <AccessRows />
+            </Group>
+          </>
         ) : section === "theme" ? (
           <ThemeSection />
         ) : null}
       </div>
-    </div>
-  );
-}
-
-function Group({ title, children }: { title: string; children: React.ReactNode }) {
-  return <div className="settings-group"><div className="settings-group-title">{title}</div>{children}</div>;
-}
-
-function Row({ label, children, stack }: { label: string; children: React.ReactNode; stack?: boolean }) {
-  return (
-    <div className={"settings-row" + (stack ? " settings-row-stack" : "")}>
-      <span className="settings-label">{label}</span>
-      <span className="settings-control">{children}</span>
     </div>
   );
 }
