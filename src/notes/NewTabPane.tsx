@@ -1,23 +1,17 @@
 // ⌘T in Notes: an empty tab that offers what to open next. The note opened takes this tab's
 // place (openPane in panes.ts), as in Obsidian.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import * as api from "../lib/api";
-import { on } from "../lib/events";
 import { newNoteName } from "../lib/notesView";
 import { shell } from "../shell/actions";
 import { Icon } from "../shell/Icon";
 import { openPane } from "../shell/panes";
-import { sceneFor } from "../theme/scenes";
-import { loadScene, loadTheme } from "../theme/theme";
-
-const currentScene = () => sceneFor(loadTheme(), loadScene() !== "off");
+import { SceneBackdrop } from "../theme/SceneBackdrop";
 
 export function NewTabPane() {
   // The name field for "New note": null while closed.
   const [naming, setNaming] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [scene, setScene] = useState(currentScene);
-  useEffect(() => on("theme-changed", () => setScene(currentScene())), []);
 
   const create = async () => {
     const name = newNoteName(naming ?? "");
@@ -31,7 +25,7 @@ export function NewTabPane() {
 
   return (
     <div className="newtab">
-      {scene && <img className="newtab-scene" src={scene} alt="" aria-hidden />}
+      <SceneBackdrop />
       <div className="newtab-list">
         {naming === null ? (
           <button className="newtab-row" onClick={() => setNaming("")}>
