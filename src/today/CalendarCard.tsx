@@ -272,3 +272,132 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
     </Card>
   );
 }
+
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+const dayDiff = (d: Date, now: Date) =>
+  Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
+const timeText = (d: Date) => `${d.getHours() % 12 || 12}${d.getMinutes() ? `:${pad(d.getMinutes())}` : ""} ${d.getHours() < 12 ? "am" : "pm"}`;
+
+/** The short due text for a reminder row, and whether it is overdue. */
+export function dueLabel(r: api.CalReminder, now: Date): { text: string; late: boolean } {
+  if (r.due_ms === null) return { text: "", late: false };
+  const d = new Date(r.due_ms);
+  const diff = dayDiff(d, now);
+  if (r.due_has_time && sameDay(d, now)) return { text: timeText(d), late: d.getTime() < now.getTime() };
+  const text =
+    diff === -1 ? "yesterday" : diff === 0 ? "today" : diff === 1 ? "tomorrow" : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return { text, late: diff < 0 };
+}
+
+export function RemindersCard({ status, view, sources, reload }: ReturnType<typeof useCalendarDay>) {
+  const [now, setNow] = useState(() => new Date());
+  const [edit, setEdit] = useState<api.CalReminder | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    const t = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(t);
+  }, []);
+
+  if (calendarView(status) !== "data") return null; // Schedule already shows how to connect
+
+  const reminders = view?.reminders ?? [];
+  const lists = sources.filter((s) => s.kind === "reminder" && s.writable);
+  const close = () => {
+    setEdit(null);
+    setError(null);
+  };
+  const run = async (write: () => Promise<unknown>) => {
+    try {
+      await write();
+      close();
+      await reload();
+    } catch (e) {
+      setError(String(e));
+    }
+  };
+  const save = () => edit && edit.title.trim() && void run(() => api.reminderSave(edit));
+  const remove = () => edit && void run(() => api.reminderDelete(edit.id));
+  // The row stays struck through until the next reload drops it.
+  const tick = async (id: string) => {
+    try {
+      await api.reminderSetDone(id, true);
+      setDone((d) => new Set(d).add(id));
+    } catch {
+      // leave it unticked
+    }
+  };
+
+  return (
+    <Card title="Reminders" meta={`${reminders.length - done.size} left`} className="rem">
+      {reminders.length === 0 && <li className="card-faint">Nothing due.</li>}
+      {reminders.map((r) => {
+        const due = dueLabel(r, now);
+        const ticked = done.has(r.id);
+        return (
+          <li key={r.id} className={`rem-row${ticked ? " done" : ""}`}>
+            <button className="rem-check" aria-label="Mark done" disabled={ticked} onClick={() => void tick(r.id)} />
+            <button className="card-link card-grow rem-title" onClick={() => { setEdit({ ...r }); setError(null); }}>
+              {r.title}
+            </button>
+            {due.text && <span className={due.late ? "rem-due late" : "rem-due"}>{due.text}</span>}
+          </li>
+        );
+      })}
+
+      {edit && (
+        <li
+          className="sched-edit"
+          onKeyDown={(e) => {
+            if (e.key === "Escape") {
+              e.preventDefault();
+              close();
+            }
+          }}
+        >
+          <label>Title</label>
+          <input
+            autoFocus
+            value={edit.title}
+            onChange={(e) => setEdit({ ...edit, title: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                save();
+              }
+            }}
+          />
+          <label>Due</label>
+          <input
+            type="datetime-local"
+            value={edit.due_ms === null ? "" : toInput(edit.due_ms, false)}
+            onChange={(e) => setEdit({ ...edit, due_ms: e.target.value ? fromInput(e.target.value) : null, due_has_time: edit.due_ms === null ? true : edit.due_has_time })}
+          />
+          <label>No time</label>
+          <input type="checkbox" checked={!edit.due_has_time} onChange={(e) => setEdit({ ...edit, due_has_time: !e.target.checked })} />
+          <label>List</label>
+          <select value={edit.list_id} onChange={(e) => setEdit({ ...edit, list_id: e.target.value })}>
+            {!lists.some((s) => s.id === edit.list_id) && <option value={edit.list_id}>{edit.list}</option>}
+            {lists.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+          <label>Notes</label>
+          <textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
+          <div className="sched-act">
+            {error && <span className="sched-err">{error}</span>}
+            <button className="card-link" onClick={remove}>
+              Delete
+            </button>
+            <button onClick={save}>
+              Save <kbd>↵</kbd>
+            </button>
+          </div>
+        </li>
+      )}
+    </Card>
+  );
+}

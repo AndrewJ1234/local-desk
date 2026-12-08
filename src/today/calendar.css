@@ -30,7 +30,8 @@
 .sched-now::before { content: ""; position: absolute; left: -3px; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
 /* Inline editor under the grid: label column + field column. */
-.today-sec.sched .card-rows li.sched-edit {
+.today-sec.sched .card-rows li.sched-edit,
+.today-sec.rem .card-rows li.sched-edit {
   display: grid;
   grid-template-columns: 70px minmax(0, 1fr);
   align-items: center;
@@ -66,3 +67,12 @@
 .today-sec.sched .card-rows li.sched-add { display: block; margin-top: 8px; }
 .sched-add .card-input { width: 100%; font-size: 12.5px; }
 .sched-preview { display: block; padding: 4px 10px 0; color: var(--faint); font-size: 12px; }
+
+.rem-row { display: flex; align-items: center; gap: 8px; }
+.rem-row.done .rem-title { text-decoration: line-through; color: var(--faint); }
+.rem-check { flex: none; width: 13px; height: 13px; padding: 0; border: 1px solid var(--border-strong); border-radius: 50%; background: none; }
+.rem-check:hover { background: var(--hover); }
+.rem-row.done .rem-check { background: var(--faint); }
+.rem-title { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rem-due { color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.rem-due.late { color: var(--accent); }
