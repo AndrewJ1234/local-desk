@@ -449,3 +449,28 @@ export type UpdateInfo = { version: string; notes: string | null };
 export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
 /** Downloads and installs the update; the app restarts on success. */
 export const updateInstall = () => invoke<void>("update_install");
+
+export interface TableRow { path: string; rel: string; folder: string; modified_ms: number; props: [string, string][] }
+export const notesTable = () => invoke<TableRow[]>("notes_table");
+
+// Mac Calendar + Reminders (EventKit, local only). Fields are snake_case as Rust sends them.
+export type Access = "notdetermined" | "granted" | "denied";
+export interface CalEvent { id: string; title: string; start_ms: number; end_ms: number; all_day: boolean; calendar_id: string; calendar: string; notes: string }
+export interface CalReminder { id: string; title: string; due_ms: number | null; due_has_time: boolean; completed: boolean; list_id: string; list: string; notes: string }
+export interface CalSource { id: string; title: string; writable: boolean; is_default: boolean; kind: "event" | "reminder" }
+export interface DayView { events: CalEvent[]; reminders: CalReminder[] }
+export const calendarStatus = () => invoke<Access>("calendar_status");
+export const calendarRequestAccess = () => invoke<Access>("calendar_request_access");
+export const calendarOpenSettings = () => invoke<void>("calendar_open_settings");
+export const calendarDay = (startMs: number, endMs: number) => invoke<DayView>("calendar_day", { startMs, endMs });
+export const calendarSources = () => invoke<CalSource[]>("calendar_sources");
+/** Creates when `id` is empty, else updates. Ids change when the start moves: reload after. */
+export const eventSave = (event: CalEvent) => invoke<CalEvent>("event_save", { event });
+export const eventDelete = (id: string) => invoke<void>("event_delete", { id });
+export const reminderSave = (reminder: CalReminder) => invoke<CalReminder>("reminder_save", { reminder });
+export const reminderSetDone = (id: string, done: boolean) => invoke<void>("reminder_set_done", { id, done });
+export const reminderDelete = (id: string) => invoke<void>("reminder_delete", { id });
+/** Which of `ids` are completed reminders. */
+export const remindersDone = (ids: string[]) => invoke<string[]>("reminders_done", { ids });
+/** Opens or creates `meetings/<date> <title>.md` in the notes folder; returns its path. */
+export const meetingNote = (date: string, title: string) => invoke<string>("meeting_note", { date, title });

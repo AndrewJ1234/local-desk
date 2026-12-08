@@ -40,6 +40,12 @@ describe("palette text-input commands", () => {
 
 });
 
+describe("notes table command", () => {
+  it("is labelled Notes: Open Table", () => {
+    expect(byId("notes-table").label).toBe("Notes: Open Table");
+  });
+});
+
 describe("theme commands", () => {
   it("has one per theme", () => {
     expect(COMMANDS.filter((c) => c.id.startsWith("theme-"))).toHaveLength(18);

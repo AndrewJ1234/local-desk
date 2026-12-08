@@ -1,6 +1,6 @@
 [package]
 name = "big-app"
-version = "0.2.2"
+version = "0.2.3"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2024"
@@ -31,6 +31,7 @@ tauri-plugin-global-shortcut = "2.4.1"
 tauri-plugin-autostart = "2.7.0"
 tauri-plugin-dialog = "2.8.4"
 tauri-plugin-updater = "2"
+tauri-plugin-window-state = "2"
 rusqlite = { version = "0.41.1", features = ["bundled"] }
 ureq = "3"
 sha2 = "0.11"
@@ -40,7 +41,7 @@ whisper-rs = { version = "0.16", features = ["metal"] }
 mac-notification-sys = "0.6"
 objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "NSWorkspace", "NSRunningApplication"] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = ["std", "CGEventSource", "CGEventTypes"] }
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError", "NSFileManager", "NSURL", "NSArray"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSString", "NSError", "NSFileManager", "NSURL", "NSArray", "NSDate", "NSCalendar"] }
 quick-xml = "0.42.0"
 
 # Ad blocker WebKit glue. Already in Cargo.lock through wry, so no new crate.
@@ -48,6 +49,8 @@ quick-xml = "0.42.0"
 objc2 = "0.6"
 block2 = "0.6"
 objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "WKContentRuleList", "WKContentRuleListStore", "WKUserContentController"] }
+# Calendar + Reminders on Today (calendar/eventkit.rs). Local store only, no network.
+objc2-event-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "EKCalendar", "EKCalendarItem", "EKEvent", "EKEventStore", "EKObject", "EKReminder", "EKTypes"] }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

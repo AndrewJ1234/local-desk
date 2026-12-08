@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Calendar on Today — A / B / C</title>
+<style>
+:root{--tint:255,255,255;--bg:#0d0d0d;--chrome:#141516;--raised:#1b1c1d;--border:rgba(var(--tint),.08);--border-strong:rgba(var(--tint),.16);--text:#f5f5f7;--muted:#a1a1a6;--faint:#7c7c82;--sel:rgba(var(--tint),.07);--accent:#d98aa8;--ui:-apple-system,BlinkMacSystemFont,system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:#050505;color:var(--text);font:13px/1.4 var(--ui);padding:20px}
+h1{font-size:15px;font-weight:600;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 18px}
+.opt{margin-bottom:28px;cursor:pointer}.opt h2{font-size:13px;font-weight:600;margin:0 0 6px}.opt h2 span{color:var(--muted);font-weight:400}
+.opt.selected .win{outline:2px solid var(--muted)}
+.win{border:1px solid var(--border-strong);border-radius:10px;background:var(--bg);padding:18px 22px;overflow:hidden}
+.date{font-size:20px;font-weight:600;margin:0 0 12px}.date span{color:var(--faint);font-weight:400;font-size:13px;margin-left:8px}
+.glance{display:flex;gap:28px;padding-bottom:12px;border-bottom:1px solid var(--border);margin-bottom:14px}
+.g .lb,.lbl{font-size:11px;color:var(--faint);text-transform:uppercase;letter-spacing:.04em;margin:0 0 4px;display:flex;justify-content:space-between}
+.g .big{font-size:17px;font-weight:600}.g .big small{color:var(--faint);font-weight:400;font-size:12px}
+.cols{display:grid;grid-template-columns:1.25fr 1fr;gap:30px}
+.sec{margin-bottom:16px}
+.row{display:flex;align-items:baseline;gap:10px;padding:3px 6px;margin:0 -6px;border-radius:5px;color:var(--muted)}
+.row:hover,.row.sel{background:var(--sel)}
+.t{width:58px;flex:none;color:var(--faint);font-variant-numeric:tabular-nums;font-size:12px}
+.ti{color:var(--text);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:6px;height:6px;border-radius:50%;flex:none;align-self:center}
+.now{color:var(--accent)}.now .t{color:var(--accent)}
+.past .ti{color:var(--faint)}
+.cb{width:12px;height:12px;border:1px solid var(--border-strong);border-radius:50%;flex:none;align-self:center}
+.cb.done{background:var(--faint);border-color:var(--faint)}
+.done-t{text-decoration:line-through;color:var(--faint)!important}
+.due{font-size:11px;color:var(--faint)}.due.late{color:var(--accent)}
+.add{margin-top:6px;border:1px solid var(--border);border-radius:6px;padding:5px 8px;color:var(--faint);display:flex;justify-content:space-between}
+kbd{font:11px var(--ui);color:var(--faint);border:1px solid var(--border-strong);border-radius:4px;padding:0 4px}
+.edit{margin:4px 0 8px 0;border:1px solid var(--border-strong);border-radius:8px;padding:10px 12px;background:var(--raised);font-size:12px;color:var(--muted);display:grid;grid-template-columns:70px 1fr;gap:6px 10px}
+.edit .v{color:var(--text)}.edit .act{grid-column:1/3;display:flex;gap:14px;justify-content:flex-end;color:var(--faint);padding-top:4px}
+.edit .act b{color:var(--text);font-weight:500}
+.news .row .ti{color:var(--muted)}
+.hours{position:relative;border-left:1px solid var(--border);margin-left:42px;height:230px}
+.hr{position:absolute;left:-42px;width:calc(100% + 42px);font-size:11px;color:var(--faint);border-top:1px solid var(--border)}
+.hr span{display:inline-block;width:38px}
+.blk{position:absolute;left:6px;right:4px;border-radius:5px;padding:3px 8px;font-size:12px;background:var(--sel);border-left:2px solid var(--muted);color:var(--text)}
+.blk small{color:var(--faint);margin-left:6px}
+.nowline{position:absolute;left:-4px;right:0;border-top:1px solid var(--accent)}
+.nowline::before{content:"";position:absolute;left:-3px;top:-4px;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+.note{font:13px/1.7 ui-monospace,Menlo,monospace;color:var(--muted)}
+.note .h{color:var(--text);font-weight:600}
+.note .line{display:flex;align-items:center;gap:10px;padding:0 6px;margin:0 -6px;border-radius:5px}
+.note .line.sel{background:var(--sel)}
+.tag{font:11px var(--ui);color:var(--faint);margin-left:auto}
+.sent{font:11px var(--ui);color:var(--faint)}
+.menu{font:12px var(--ui);border:1px solid var(--border-strong);border-radius:8px;background:var(--raised);padding:4px;width:240px;margin:4px 0 0 40px}
+.menu div{padding:4px 8px;border-radius:5px;display:flex;justify-content:space-between;color:var(--muted)}
+.menu div.on{background:var(--sel);color:var(--text)}
+</style></head><body>
+<h1>Calendar + reminders on Today</h1>
+<p class="sub">Your Mac Calendar and Reminders, so everything syncs to your phone. The pink accent marks only "now" and overdue items. Click a version to pick it.</p>
+
+<!-- A -->
+<div class="opt" data-choice="a" onclick="toggleSelect(this)">
+<h2>A · Agenda list <span>— a "Schedule" section at the top of the left column. Click an event to edit it there.</span></h2>
+<div class="win">
+  <div class="date">Monday <span>December 7</span></div>
+  <div class="glance">
+    <div class="g"><div class="lb">Weather</div><div class="big">41° <small>Cloudy</small></div></div>
+    <div class="g"><div class="lb">Habits</div><div class="big">2 <small>of 4</small></div></div>
+    <div class="g"><div class="lb">Stocks</div><div class="big">+0.8% <small>AAPL</small></div></div>
+  </div>
+  <div class="cols">
+    <div>
+      <div class="sec">
+        <div class="lbl"><span>Schedule</span><span>3 events · 2 reminders</span></div>
+        <div class="row past"><span class="t">9:30</span><span class="dot" style="background:#7c7c82"></span><span class="ti">Standup</span></div>
+        <div class="row now"><span class="t">1:00 pm</span><span class="dot" style="background:var(--accent)"></span><span class="ti">Lunch with Sam</span><span class="due">now</span></div>
+        <div class="row sel"><span class="t">4:00 pm</span><span class="dot" style="background:#a1a1a6"></span><span class="ti">Dentist</span></div>
+        <div class="edit">
+          <span>Title</span><span class="v">Dentist</span>
+          <span>When</span><span class="v">Mon Dec 7 · 4:00 – 5:00 pm</span>
+          <span>Calendar</span><span class="v">Personal (Google)</span>
+          <span>Notes</span><span>Bring insurance card</span>
+          <div class="act"><span>Delete</span><span>Open meeting note</span><b>Save <kbd>↵</kbd></b></div>
+        </div>
+        <div class="row"><span class="cb"></span><span class="ti">Call mom</span><span class="due">6 pm</span></div>
+        <div class="row"><span class="cb"></span><span class="ti">Pay rent</span><span class="due late">yesterday</span></div>
+        <div class="row"><span class="cb done"></span><span class="ti done-t">Buy coffee</span></div>
+        <div class="add"><span>Add: "gym tue 7am" or "remind me call Bo 5pm"</span><kbd>⌘⇧A</kbd></div>
+      </div>
+      <div class="sec"><div class="lbl"><span>Your day</span><span>2 captures</span></div>
+        <div class="row"><span class="t">8:12</span><span class="ti" style="color:var(--muted)">idea: table view for notes</span></div></div>
+    </div>
+    <div class="news"><div class="lbl"><span>News</span></div>
+      <div class="row"><span class="ti">Markets open higher on rate hopes</span></div>
+      <div class="row"><span class="ti">New Mac mini announced</span></div></div>
+  </div>
+</div></div>
+
+<!-- B -->
+<div class="opt" data-choice="b" onclick="toggleSelect(this)">
+<h2>B · Glance + section <span>— "Next" sits in the top strip, and the full list goes in the right column above News.</span></h2>
+<div class="win">
+  <div class="date">Monday <span>December 7</span></div>
+  <div class="glance">
+    <div class="g"><div class="lb">Next</div><div class="big" style="color:var(--accent)">1:00 pm <small>Lunch with Sam</small></div></div>
+    <div class="g"><div class="lb">Weather</div><div class="big">41° <small>Cloudy</small></div></div>
+    <div class="g"><div class="lb">Habits</div><div class="big">2 <small>of 4</small></div></div>
+    <div class="g"><div class="lb">Stocks</div><div class="big">+0.8% <small>AAPL</small></div></div>
+  </div>
+  <div class="cols">
+    <div>
+      <div class="sec"><div class="lbl"><span>Your day</span><span>2 captures</span></div>
+        <div class="row"><span class="t">8:12</span><span class="ti" style="color:var(--muted)">idea: table view for notes</span></div></div>
+    </div>
+    <div>
+      <div class="sec">
+        <div class="lbl"><span>Today</span><span>3 events</span></div>
+        <div class="row past"><span class="t">9:30</span><span class="ti">Standup</span></div>
+        <div class="row now"><span class="t">1:00 pm</span><span class="ti">Lunch with Sam</span></div>
+        <div class="row"><span class="t">4:00 pm</span><span class="ti">Dentist</span></div>
+      </div>
+      <div class="sec">
+        <div class="lbl"><span>Reminders</span><span>2 left</span></div>
+        <div class="row"><span class="cb"></span><span class="ti">Call mom</span><span class="due">6 pm</span></div>
+        <div class="row"><span class="cb"></span><span class="ti">Pay rent</span><span class="due late">yesterday</span></div>
+        <div class="add"><span>Add event or reminder…</span><kbd>⌘⇧A</kbd></div>
+      </div>
+      <div class="news"><div class="lbl"><span>News</span></div>
+        <div class="row"><span class="ti">Markets open higher on rate hopes</span></div></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- C -->
+<div class="opt" data-choice="c" onclick="toggleSelect(this)">
+<h2>C · Mini day view <span>— hour blocks like Apple Calendar's day view, with reminders listed beside them.</span></h2>
+<div class="win">
+  <div class="date">Monday <span>December 7</span></div>
+  <div class="cols">
+    <div>
+      <div class="lbl"><span>Schedule</span><span>9 am – 6 pm</span></div>
+      <div class="hours">
+        <div class="hr" style="top:0"><span>9 am</span></div>
+        <div class="hr" style="top:46px"><span>11</span></div>
+        <div class="hr" style="top:92px"><span>1 pm</span></div>
+        <div class="hr" style="top:138px"><span>3</span></div>
+        <div class="hr" style="top:184px"><span>5</span></div>
+        <div class="blk" style="top:12px;height:20px;color:var(--faint)">Standup<small>9:30</small></div>
+        <div class="blk" style="top:92px;height:24px;border-left-color:var(--accent)">Lunch with Sam<small>1:00</small></div>
+        <div class="nowline" style="top:124px"></div>
+        <div class="blk" style="top:161px;height:23px">Dentist<small>4:00</small></div>
+      </div>
+      <div class="add"><span>Add event…</span><kbd>⌘⇧A</kbd></div>
+    </div>
+    <div>
+      <div class="sec">
+        <div class="lbl"><span>Reminders</span><span>2 left</span></div>
+        <div class="row"><span class="cb"></span><span class="ti">Call mom</span><span class="due">6 pm</span></div>
+        <div class="row"><span class="cb"></span><span class="ti">Pay rent</span><span class="due late">yesterday</span></div>
+        <div class="row"><span class="cb done"></span><span class="ti done-t">Buy coffee</span></div>
+      </div>
+      <div class="news"><div class="lbl"><span>News</span></div>
+        <div class="row"><span class="ti">Markets open higher on rate hopes</span></div></div>
+    </div>
+  </div>
+</div></div>
+
+<!-- note line to reminder -->
+<div class="opt">
+<h2>All versions · Note line → reminder <span>— in any note, put the cursor on a task line and press ⌘⇧R (or right-click it).</span></h2>
+<div class="win">
+  <div class="note">
+    <div class="h"># Weekend plans</div>
+    <div class="line">- [ ] book flights</div>
+    <div class="line sel">- [ ] call mom fri 6pm <span class="tag">⌘⇧R Send to Reminders</span></div>
+    <div class="menu"><div class="on"><span>Send to Reminders</span><kbd>⌘⇧R</kbd></div><div><span>Copy</span><kbd>⌘C</kbd></div></div>
+    <div class="line" style="margin-top:8px">- [ ] pay rent <span class="sent">· in Reminders, due Sun</span></div>
+  </div>
+  <p class="sub" style="margin:10px 0 0">The line stays in the note with a small "in Reminders" mark. When you complete it on your phone, the note's checkbox gets checked too.</p>
+</div></div>
+</body></html>

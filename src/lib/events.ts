@@ -11,7 +11,8 @@ export type AppEvent =
   | "money-log" // open Finance → Spending with the field focused
   | "browser-open" // a pending URL waits in browser/open.ts
   | "browser-new-tab" // ⌘T in the Browser
-  | "browser-close-tab"; // ⌘W in the Browser
+  | "browser-close-tab" // ⌘W in the Browser
+  | "send-task-to-reminders"; // palette: send the task line under the cursor to Reminders
 
 const name = (e: AppEvent) => `big-app://${e}`;
 

@@ -578,3 +578,25 @@ fn git_runs_only_read_only_commands() {
         );
     }
 }
+
+/// Window geometry is saved and restored in Rust only; no webview may call the window-state plugin.
+#[test]
+fn no_capability_grants_window_state() {
+    let dir = Path::new(ROOT).join("capabilities");
+    for entry in fs::read_dir(dir).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_none_or(|e| e != "json") {
+            continue;
+        }
+        let cap: serde_json::Value =
+            serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        for p in cap["permissions"].as_array().unwrap() {
+            let name = p.as_str().or_else(|| p["identifier"].as_str()).unwrap();
+            assert!(
+                !name.starts_with("window-state:"),
+                "{}: window-state grant {name}",
+                path.display()
+            );
+        }
+    }
+}
