@@ -807,7 +807,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 .editor-host .cm-editor { height: 100%; }
 .editor-host .cm-scroller {
   font-family: var(--font-mono);
-  font-size: 13px;
+  font-size: var(--code-fs, 13px);
   line-height: 1.55;
 }
 .cm-in-reminders { opacity: .4; border-radius: 3px; transition: opacity .3s, background .3s; }
@@ -837,7 +837,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 .cm-editor.mod-held .cm-wikilink,
 .cm-editor.mod-held .cm-tag { text-decoration: underline; cursor: pointer; }
 /* Markdown notes: prose font, no line numbers, live look (src/notes/livePreview.ts classes). */
-.editor-host.notes .cm-scroller { font-family: var(--font-ui); font-size: 15px; line-height: 1.6; }
+.editor-host.notes .cm-scroller { font-family: var(--font-ui); font-size: var(--note-fs, 15px); line-height: 1.6; }
 .editor-host.notes .cm-content { max-width: 760px; padding: 28px 32px 160px 8px; }
 .editor-host.notes .cm-lineNumbers { display: none !important; } /* CodeMirror sets gutters to flex !important */
 .editor-host.notes .cm-activeLine,
