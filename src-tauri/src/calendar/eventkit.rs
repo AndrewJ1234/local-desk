@@ -31,6 +31,12 @@ unsafe impl Send for Ek {}
 
 pub struct EventKitStore(Mutex<Ek>);
 
+impl Default for EventKitStore {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl EventKitStore {
     pub fn new() -> Self {
         // SAFETY: plain init; asks for nothing (access is requested separately).

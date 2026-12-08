@@ -810,6 +810,9 @@ html.capture-root, html.capture-root body { background: transparent; }
   font-size: 13px;
   line-height: 1.55;
 }
+.cm-in-reminders { opacity: .4; border-radius: 3px; transition: opacity .3s, background .3s; }
+.cm-in-reminders.flash { opacity: 1; background: var(--hover); }
+.cm-send-failed { margin-left: .5em; font-size: .85em; color: var(--muted); }
 .cm-wikilink { color: var(--link); }
 .cm-tag { color: var(--tag); }
 
