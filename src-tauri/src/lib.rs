@@ -2,6 +2,7 @@ pub mod app_actions;
 pub mod app_menu;
 pub mod attachments;
 pub mod browser;
+pub mod calendar;
 pub mod capture_window;
 pub mod daily;
 pub mod dictation;
@@ -11,6 +12,7 @@ pub mod habits;
 pub mod index;
 pub mod lsp;
 pub mod markets;
+pub mod meeting_note;
 pub mod money;
 pub mod notes;
 pub mod notes_table;
@@ -42,6 +44,7 @@ pub fn run() {
         .manage(markets::weather::TodayState::default())
         .manage(markets::news::NewsState::default())
         .manage(markets::summary::SummaryState::default())
+        .manage(calendar::Calendar::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
             tauri_plugin_autostart::MacosLauncher::LaunchAgent,
@@ -150,6 +153,7 @@ pub fn run() {
             notes::list_dir,
             notes::list_notes,
             notes_table::notes_table,
+            meeting_note::meeting_note,
             notes::read_text,
             notes::write_text,
             notes::create_note,
@@ -255,6 +259,18 @@ pub fn run() {
             git::git_changes,
             // Reads the GitHub login name from gh's config; no token, no network.
             github::github_login,
+            // Calendar + Reminders on Today: the Mac's own EventKit store, local only, no network.
+            calendar::commands::calendar_status,
+            calendar::commands::calendar_request_access,
+            calendar::commands::calendar_open_settings,
+            calendar::commands::calendar_day,
+            calendar::commands::calendar_sources,
+            calendar::commands::event_save,
+            calendar::commands::event_delete,
+            calendar::commands::reminder_save,
+            calendar::commands::reminder_set_done,
+            calendar::commands::reminder_delete,
+            calendar::commands::reminders_done,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application");

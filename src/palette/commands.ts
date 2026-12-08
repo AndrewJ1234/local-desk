@@ -176,6 +176,7 @@ export const COMMANDS: Command[] = [
       openPane("notes", { kind: "table" });
     },
   },
+  { id: "notes-send-task", label: "Notes: Send Task to Reminders", run: () => emit("send-task-to-reminders") },
   {
     id: "new-private-tab",
     label: "New private tab",
@@ -183,6 +184,21 @@ export const COMMANDS: Command[] = [
       shell.switchWorkspace("browser");
       // Wait one frame so the Browser is on screen before it places its webview.
       requestAnimationFrame(() => browserStore.newPrivate());
+    },
+  },
+  {
+    id: "calendar-quick-add",
+    label: "Calendar: Quick Add",
+    run: () => {
+      shell.switchWorkspace("today");
+      // Today may not be mounted yet: retry for a few frames.
+      let tries = 10;
+      const focus = () => {
+        const el = document.getElementById("calendar-quick-add");
+        if (el) el.focus();
+        else if (--tries > 0) requestAnimationFrame(focus);
+      };
+      requestAnimationFrame(focus);
     },
   },
   {

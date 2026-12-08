@@ -6,5 +6,9 @@
   <string>big-app transcribes your voice on this Mac. Audio never leaves the Mac.</string>
   <key>NSAppleEventsUsageDescription</key>
   <string>big-app reads the website name of the front tab in Safari and Chrome to measure screen time. Only the site name is kept, on this Mac.</string>
+  <key>NSCalendarsFullAccessUsageDescription</key>
+  <string>big-app shows and edits your Mac calendar on Today. Events stay in your Mac's Calendar; big-app sends nothing over the network.</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>big-app shows and edits your Mac reminders on Today. Reminders stay in your Mac's Reminders; big-app sends nothing over the network.</string>
 </dict>
 </plist>

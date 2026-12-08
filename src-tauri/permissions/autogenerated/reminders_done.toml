@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reminders-done"
+description = "Enables the reminders_done command without any pre-configured scope."
+commands.allow = ["reminders_done"]
+
+[[permission]]
+identifier = "deny-reminders-done"
+description = "Denies the reminders_done command without any pre-configured scope."
+commands.deny = ["reminders_done"]

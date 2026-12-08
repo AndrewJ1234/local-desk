@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reminder-save"
+description = "Enables the reminder_save command without any pre-configured scope."
+commands.allow = ["reminder_save"]
+
+[[permission]]
+identifier = "deny-reminder-save"
+description = "Denies the reminder_save command without any pre-configured scope."
+commands.deny = ["reminder_save"]

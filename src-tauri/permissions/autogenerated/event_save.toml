@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-event-save"
+description = "Enables the event_save command without any pre-configured scope."
+commands.allow = ["event_save"]
+
+[[permission]]
+identifier = "deny-event-save"
+description = "Denies the event_save command without any pre-configured scope."
+commands.deny = ["event_save"]

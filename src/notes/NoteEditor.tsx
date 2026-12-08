@@ -15,6 +15,7 @@ import * as api from "../lib/api";
 import { linkExtensions } from "./editorLinks";
 import { slashExtension } from "./slashCommands";
 import { livePreview } from "./livePreview";
+import { noteTask } from "../calendar/noteTask";
 import { notesMarkdown } from "./listEditing";
 import { attachments } from "./attachments";
 import { isMarkdownPath } from "./links";
@@ -255,7 +256,7 @@ export function NoteEditor(props: NoteEditorProps) {
               syntaxHighlighting(syntaxColors),
               language.of([]),
               lsp.of([]),
-              isMarkdownPath(path) ? [EditorView.lineWrapping, notesMarkdown(), slashExtension(), livePreview(), attachments(path)] : [],
+              isMarkdownPath(path) ? [EditorView.lineWrapping, notesMarkdown(), slashExtension(), livePreview(), noteTask(), attachments(path)] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
                     openNote: (p) => cb.current.onOpenNote(p),

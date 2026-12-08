@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-calendar-day"
+description = "Enables the calendar_day command without any pre-configured scope."
+commands.allow = ["calendar_day"]
+
+[[permission]]
+identifier = "deny-calendar-day"
+description = "Denies the calendar_day command without any pre-configured scope."
+commands.deny = ["calendar_day"]
