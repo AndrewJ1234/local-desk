@@ -4,6 +4,7 @@ export type AppEvent =
   | "project-changed" // the active project changed, or a project was closed
   | "project-color-changed" // a project's color changed (its dock's --project-color is set)
   | "settings-changed" // settings were saved
+  | "prefs-changed" // editor or start-up preferences changed (settings/prefs.ts)
   | "theme-changed" // the app theme changed (theme/theme.ts)
   | "habits-changed" // habits or screen-time data changed outside the Habits view
   | "weather-edit" // open the weather sheet on Today

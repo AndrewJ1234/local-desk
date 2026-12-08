@@ -23,8 +23,10 @@ describe("saveField", () => {
 });
 
 describe("SECTIONS", () => {
-  it("lists the six sections in order", () => {
-    expect(SECTIONS.map((s) => s.label)).toEqual(["General", "Shortcuts", "Journal", "Screen time", "Weather", "Theme"]);
+  it("lists the eight sections in order", () => {
+    expect(SECTIONS.map((s) => s.label)).toEqual(
+      ["General", "Projects", "Editor", "Appearance", "Shortcuts", "Journal", "Weather", "Privacy & access"],
+    );
   });
 });
 

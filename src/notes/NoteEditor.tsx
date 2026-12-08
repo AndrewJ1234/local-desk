@@ -6,6 +6,7 @@ import { gotoLine } from "@codemirror/search";
 import {
   HighlightStyle,
   LanguageDescription,
+  indentUnit,
   syntaxHighlighting,
 } from "@codemirror/language";
 import { languages } from "@codemirror/language-data";
@@ -25,6 +26,15 @@ import { claimFile, clientFor, fileUri, lspTarget, releaseFile } from "../code/l
 import type { LSPClient } from "@codemirror/lsp-client";
 import { forEachDiagnostic, openLintPanel } from "@codemirror/lint";
 import type { EditorStatus } from "../code/editorStatus";
+import { on } from "../lib/events";
+import { loadPrefs, type Prefs } from "../settings/prefs";
+
+/** Tab width and (code files only) line wrapping from Settings → Editor. Notes always wrap. */
+const prefExtensions = (p: Prefs, markdown: boolean) => [
+  EditorState.tabSize.of(p.tabWidth),
+  indentUnit.of(" ".repeat(p.tabWidth)),
+  p.wrap && !markdown ? EditorView.lineWrapping : [],
+];
 
 /** Editor chrome from the theme tokens in styles.css (and theme/pink.css). */
 const editorTheme = EditorView.theme(
@@ -230,6 +240,7 @@ export function NoteEditor(props: NoteEditorProps) {
     if (!el) return;
     let view: EditorView | undefined;
     let off: (() => void) | undefined;
+    let offPrefs: (() => void) | undefined;
     let disposed = false;
     let claimedUri: string | null = null;
     // Notes save themselves when typing pauses; code files wait for ⌘S. A reload from disk
@@ -248,6 +259,7 @@ export function NoteEditor(props: NoteEditorProps) {
         cb.current.onText?.(text);
         const language = new Compartment();
         const lsp = new Compartment();
+        const prefs = new Compartment();
         view = new EditorView({
           state: EditorState.create({
             doc: text,
@@ -257,6 +269,7 @@ export function NoteEditor(props: NoteEditorProps) {
               syntaxHighlighting(syntaxColors),
               language.of([]),
               lsp.of([]),
+              prefs.of(prefExtensions(loadPrefs(), isMarkdownPath(path))),
               isMarkdownPath(path) ? [EditorView.lineWrapping, notesMarkdown(), slashExtension(), livePreview(), noteTask(), attachments(path), shareNote(path, async () => { auto?.cancel(); if (dirtyRef.current) await save(); }, setError)] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
@@ -289,6 +302,9 @@ export function NoteEditor(props: NoteEditorProps) {
           parent: el,
         });
         viewRef.current = view;
+        offPrefs = on("prefs-changed", () =>
+          view?.dispatch({ effects: prefs.reconfigure(prefExtensions(loadPrefs(), isMarkdownPath(path))) }),
+        );
         if (line !== undefined) jumpToLine(view, line);
         if (!isMarkdownPath(path)) cb.current.onStatus?.(statusOf(view));
         cb.current.onReady?.({
@@ -370,6 +386,7 @@ export function NoteEditor(props: NoteEditorProps) {
       lspClient.current = null;
       auto?.cancel();
       off?.();
+      offPrefs?.();
       cb.current.onReady?.(null);
       viewRef.current = null;
       view?.destroy();

@@ -12,6 +12,7 @@ import { tabColor, withTabColor } from "../code/tabColor";
 import { terminalKeyText } from "./terminalKeys";
 import { clearPendingRun, registerRunTab, unregisterRunTab } from "../code/run";
 import { terminalTheme } from "./terminalTheme";
+import { loadPrefs } from "../settings/prefs";
 
 type TerminalParams = Extract<PaneParams, { kind: "terminal" }>;
 
@@ -30,7 +31,7 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     if (!el) return;
     const term = new Terminal({
       fontFamily: 'ui-monospace, Menlo, monospace',
-      fontSize: 13,
+      fontSize: loadPrefs().codeFont,
       fontWeightBold: "600",
       lineHeight: 1.15,
       cursorBlink: true,
@@ -63,6 +64,10 @@ export function TerminalPane(props: IDockviewPanelProps<TerminalParams>) {
     paint();
     track(on("theme-changed", paint));
     track(on("project-color-changed", paint));
+    track(on("prefs-changed", () => {
+      term.options.fontSize = loadPrefs().codeFont;
+      fit.fit();
+    }));
     // A tab that becomes active (a click, ⌃` showing it) takes the keys.
     const activeSub = props.api.onDidActiveChange((e) => e.isActive && term.focus());
     track(() => activeSub.dispose());
