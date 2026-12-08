@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Capture, Habit, NoteMeta, Price, Trade } from "../lib/api";
-import { age, changePct, dayTimeline, habitsToday, heldStocks, marketClosed } from "./cards";
+import { age, changePct, dayTimeline, habitsToday, habitsWeek, heldStocks, marketClosed, portfolioPct } from "./cards";
 
 const trade = (id: number, ticker: string, kind: "buy" | "sell", shares: number): Trade => ({
   id, at: `2026-01-0${id}`, kind, ticker, shares_e4: shares * 1e4, price_cents: 10000, account: "A",
@@ -28,6 +28,18 @@ describe("age", () => {
     expect(age(ago(3600), now)).toBe("1h");
     expect(age(ago(2 * 86400), now)).toBe("2d");
     expect(age(null, now)).toBe("");
+  });
+});
+
+describe("portfolioPct", () => {
+  it("weights each holding by its value and skips ones without a previous close", () => {
+    // VOO 2 × $101.50 (was $100), AAPL 1 × $5 (was $10), NVDA has no previous close.
+    const trades = [trade(1, "VOO", "buy", 2), trade(2, "AAPL", "buy", 1), trade(3, "NVDA", "buy", 1)];
+    const prices = [price("VOO", 10150, 10000), price("AAPL", 500, 1000), price("NVDA", 700, null)];
+    expect(portfolioPct(trades, prices)).toBeCloseTo(((20300 + 500 - 21000) / 21000) * 100);
+  });
+  it("is null with nothing priced", () => {
+    expect(portfolioPct([trade(1, "VOO", "buy", 1)], [price("VOO", 100, null)])).toBeNull();
   });
 });
 
@@ -84,4 +96,15 @@ describe("dayTimeline", () => {
   });
 
   it("is empty when nothing happened today", () => expect(dayTimeline([], [note("old.md", 9, 0, 19)], now)).toEqual([]));
+});
+
+describe("habitsWeek", () => {
+  const today = new Date(2026, 0, 10);
+  it("counts done habits per day for the last 7 days, oldest first, plus the longest current streak", () => {
+    const marks = new Set(["1:2026-01-10", "1:2026-01-09", "1:2026-01-08", "2:2026-01-10", "2:2026-01-04"]);
+    const w = habitsWeek([habit(1), habit(2), habit(3, { archived: true })], marks, today);
+    expect(w.days).toEqual([1, 0, 0, 0, 1, 1, 2]);
+    expect(w.streak).toBe(3);
+  });
+  it("zeros without habits", () => expect(habitsWeek([], new Set(), today)).toEqual({ days: [0, 0, 0, 0, 0, 0, 0], streak: 0 }));
 });
