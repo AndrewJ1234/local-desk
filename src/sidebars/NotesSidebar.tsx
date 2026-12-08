@@ -84,10 +84,20 @@ export function NotesSidebar() {
     }
   };
 
-  const showMenu = async (path: string) => {
+  const share = async (path: string, x: number, y: number) => {
+    try {
+      await api.shareNote(path, x, y);
+      setError("");
+    } catch (e) {
+      setError(`Could not share: ${api.errorText(e)}`);
+    }
+  };
+
+  const showMenu = async (path: string, x: number, y: number) => {
     const menu = await Menu.new({
       items: [
         { text: pinned.includes(path) ? "Unpin" : "Pin", action: () => togglePin(path) },
+        { text: "Share…", action: () => void share(path, x, y) },
         { item: "Separator" },
         { text: "Move to Trash", action: () => void trash(path) },
       ],
@@ -106,7 +116,7 @@ export function NotesSidebar() {
       onClick={() => open(n.path)}
       onContextMenu={(e) => {
         e.preventDefault();
-        void showMenu(n.path);
+        void showMenu(n.path, e.clientX, e.clientY);
       }}
       title="Right-click to pin or move to the Trash"
     >
