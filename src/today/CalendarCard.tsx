@@ -58,7 +58,7 @@ const fromInput = (v: string) => {
 };
 
 /** Two-step delete: first click arms ("Delete?"), a second within 3 s fires; disarms on timeout or when `key` changes. */
-function useConfirm(act: () => void, key: string | undefined) {
+function useConfirm(key: string | undefined) {
   const [armed, setArmed] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -67,7 +67,7 @@ function useConfirm(act: () => void, key: string | undefined) {
   }, [key]);
   return [
     armed,
-    () => {
+    (act: () => void) => {
       clearTimeout(timer.current);
       if (armed) act();
       else timer.current = window.setTimeout(() => setArmed(false), 3000);
@@ -81,6 +81,9 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
   const [edit, setEdit] = useState<api.CalEvent | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState("");
+  // Hooks stay above the early returns below: access can flip to granted after the first render.
+  const busy = useRef(false);
+  const [armed, confirm] = useConfirm(edit?.id);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 60_000);
@@ -125,7 +128,6 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
     setError(null);
   };
   // Ids change when an event's start moves, so drop the editor and reload after every write.
-  const busy = useRef(false);
   const run = async (write: () => Promise<unknown>) => {
     if (busy.current) return;
     busy.current = true;
@@ -141,7 +143,6 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
   };
   const save = () => edit && void run(() => api.eventSave(edit));
   const remove = () => edit && void run(() => api.eventDelete(edit.id));
-  const [armed, confirmRemove] = useConfirm(remove, edit?.id);
   const meetingNote = async () => {
     if (!edit) return;
     try {
@@ -270,7 +271,7 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
             <button className="card-link" onClick={() => void meetingNote()}>
               Open meeting note
             </button>
-            <button className="card-link" onClick={confirmRemove}>
+            <button className="card-link" onClick={() => confirm(remove)}>
               {armed ? "Delete?" : "Delete"}
             </button>
             <button onClick={save}>
@@ -326,6 +327,9 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
   const [edit, setEdit] = useState<api.CalReminder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Set<string>>(new Set());
+  // Hooks stay above the early return below.
+  const busy = useRef(false);
+  const [armed, confirm] = useConfirm(edit?.id);
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 60_000);
@@ -347,7 +351,6 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
     setEdit(null);
     setError(null);
   };
-  const busy = useRef(false);
   const run = async (write: () => Promise<unknown>) => {
     if (busy.current) return;
     busy.current = true;
@@ -363,7 +366,6 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
   };
   const save = () => edit && edit.title.trim() && void run(() => api.reminderSave(edit));
   const remove = () => edit && void run(() => api.reminderDelete(edit.id));
-  const [armed, confirmRemove] = useConfirm(remove, edit?.id);
   // The row stays struck through until the next reload drops it.
   const tick = async (id: string) => {
     try {
@@ -439,7 +441,7 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
           <textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
           <div className="sched-act">
             {error && <span className="sched-err">{error}</span>}
-            <button className="card-link" onClick={confirmRemove}>
+            <button className="card-link" onClick={() => confirm(remove)}>
               {armed ? "Delete?" : "Delete"}
             </button>
             <button onClick={save}>
