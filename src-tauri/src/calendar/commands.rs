@@ -10,14 +10,15 @@ use tauri::State;
 
 /// The app's one EventKit store, made on first use.
 #[derive(Default)]
-pub struct Calendar(OnceLock<Arc<EventKitStore>>);
+pub struct Calendar(Arc<OnceLock<EventKitStore>>);
 
 async fn run<T: Send + 'static>(
     cal: State<'_, Calendar>,
     f: impl FnOnce(&EventKitStore) -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
-    let s = cal.0.get_or_init(|| Arc::new(EventKitStore::new())).clone();
-    tauri::async_runtime::spawn_blocking(move || f(&s))
+    let s = cal.0.clone();
+    // The store is made on the blocking thread, not the async runtime's.
+    tauri::async_runtime::spawn_blocking(move || f(s.get_or_init(EventKitStore::new)))
         .await
         .map_err(|e| e.to_string())?
 }

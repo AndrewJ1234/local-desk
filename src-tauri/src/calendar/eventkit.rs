@@ -14,6 +14,11 @@ use objc2_foundation::{
     NSArray, NSCalendar, NSCalendarUnit, NSDate, NSDateComponentUndefined, NSError, NSString,
 };
 use std::sync::{Mutex, mpsc};
+use std::time::Duration;
+
+/// Longest wait for an EventKit completion handler.
+const WAIT: Duration = Duration::from_secs(10);
+const NO_ANSWER: &str = "Calendar didn't respond";
 
 /// One `EKEventStore` for the whole app.
 struct Ek(Retained<EKEventStore>);
@@ -56,8 +61,7 @@ impl EventKitStore {
                     s.requestFullAccessToEventsWithCompletion(RcBlock::as_ptr(&done))
                 }
             }
-            rx.recv()
-                .map_err(|_| "No answer from Calendar".to_string())?;
+            rx.recv_timeout(WAIT).map_err(|_| NO_ANSWER.to_string())?;
         }
         Ok(self.access())
     }
@@ -88,8 +92,12 @@ impl EventKitStore {
         };
         found
             .iter()
-            // SAFETY: plain property read on a valid event.
-            .find(|e| unsafe { e.eventIdentifier() }.is_some_and(|i| i.to_string() == ident))
+            .find(|e| {
+                // SAFETY: plain property reads on a valid event.
+                let (id, start) = unsafe { (e.eventIdentifier(), e.startDate()) };
+                id.is_some_and(|i| i.to_string() == ident)
+                    && (ms(&start) - start_ms).abs() <= 60_000
+            })
             .ok_or_else(|| "Event not found".into())
     }
 
@@ -120,8 +128,7 @@ impl EventKitStore {
             );
             s.fetchRemindersMatchingPredicate_completion(&p, &done);
         }
-        rx.recv()
-            .map_err(|_| "No answer from Reminders".to_string())
+        rx.recv_timeout(WAIT).map_err(|_| NO_ANSWER.to_string())
     }
 }
 
