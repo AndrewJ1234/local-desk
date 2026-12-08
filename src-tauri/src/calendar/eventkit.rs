@@ -3,6 +3,7 @@
 //! store; nothing here touches the network or the data folder.
 use super::{Access, CalEvent, CalReminder, CalSource, CalendarStore};
 use block2::RcBlock;
+use objc2::Message;
 use objc2::rc::Retained;
 use objc2::runtime::Bool;
 use objc2_event_kit::{
@@ -16,8 +17,9 @@ use std::sync::{Mutex, mpsc};
 
 /// One `EKEventStore` for the whole app.
 struct Ek(Retained<EKEventStore>);
-// SAFETY: the store is only ever used while holding the `Mutex` in `EventKitStore`, so no two
-// threads touch it at once; EventKit itself may be called from any thread.
+// SAFETY: the store is used while holding the `Mutex` in `EventKitStore`, so no two threads
+// touch its data at once; the one exception is `request_access`, which only calls the access
+// request methods (they touch no events or reminders). EventKit may be called from any thread.
 unsafe impl Send for Ek {}
 
 pub struct EventKitStore(Mutex<Ek>);
@@ -39,25 +41,24 @@ impl EventKitStore {
         if !objc2::available!(macos = 14.0) {
             return Err("Calendar needs macOS 14 or later".into());
         }
-        self.with(|s| {
-            for reminders in [false, true] {
-                let (tx, rx) = mpsc::channel();
-                let done = RcBlock::new(move |_: Bool, _: *mut NSError| {
-                    let _ = tx.send(());
-                });
-                // SAFETY: `done` is a valid block; EventKit copies it and calls it once.
-                unsafe {
-                    if reminders {
-                        s.requestFullAccessToRemindersWithCompletion(RcBlock::as_ptr(&done))
-                    } else {
-                        s.requestFullAccessToEventsWithCompletion(RcBlock::as_ptr(&done))
-                    }
+        // Waiting for the user must not block other calendar commands: no lock while asking.
+        let s = self.with(|s| s.retain());
+        for reminders in [false, true] {
+            let (tx, rx) = mpsc::channel();
+            let done = RcBlock::new(move |_: Bool, _: *mut NSError| {
+                let _ = tx.send(());
+            });
+            // SAFETY: `done` is a valid block; EventKit copies it and calls it once.
+            unsafe {
+                if reminders {
+                    s.requestFullAccessToRemindersWithCompletion(RcBlock::as_ptr(&done))
+                } else {
+                    s.requestFullAccessToEventsWithCompletion(RcBlock::as_ptr(&done))
                 }
-                rx.recv()
-                    .map_err(|_| "No answer from Calendar".to_string())?;
             }
-            Ok::<(), String>(())
-        })?;
+            rx.recv()
+                .map_err(|_| "No answer from Calendar".to_string())?;
+        }
         Ok(self.access())
     }
 
@@ -72,9 +73,23 @@ impl EventKitStore {
         unsafe { s.calendarItemWithIdentifier(&NSString::from_str(id)) }
     }
 
+    /// The occurrence an `event_id` names: the event with that identifier starting within a
+    /// minute of the id's start (a recurring series has one such occurrence there).
     fn event(s: &EKEventStore, id: &str) -> Result<Retained<EKEvent>, String> {
-        Self::item(s, id)
-            .and_then(|i| i.downcast::<EKEvent>().ok())
+        let (ident, start_ms) = parse_event_id(id).ok_or("Event not found")?;
+        // SAFETY: valid dates; nil calendars = all.
+        let found = unsafe {
+            let p = s.predicateForEventsWithStartDate_endDate_calendars(
+                &date(start_ms - 60_000),
+                &date(start_ms + 60_000),
+                None,
+            );
+            s.eventsMatchingPredicate(&p)
+        };
+        found
+            .iter()
+            // SAFETY: plain property read on a valid event.
+            .find(|e| unsafe { e.eventIdentifier() }.is_some_and(|i| i.to_string() == ident))
             .ok_or_else(|| "Event not found".into())
     }
 
@@ -143,12 +158,29 @@ fn opt_text(t: &str) -> Option<Retained<NSString>> {
     (!t.is_empty()).then(|| NSString::from_str(t))
 }
 
+/// Occurrence-specific event id: occurrences of a series share `eventIdentifier`, so the
+/// occurrence's start (as fetched) is added.
+fn event_id(ident: &str, start_ms: i64) -> String {
+    format!("{ident}@{start_ms}")
+}
+
+fn parse_event_id(id: &str) -> Option<(String, i64)> {
+    let (ident, start) = id.rsplit_once('@')?;
+    (!ident.is_empty()).then_some(())?;
+    Some((ident.to_string(), start.parse().ok()?))
+}
+
 fn to_event(e: &EKEvent) -> CalEvent {
     // SAFETY: plain property reads on a valid event.
     unsafe {
         let cal = e.calendar();
         CalEvent {
-            id: e.calendarItemIdentifier().to_string(),
+            id: event_id(
+                &e.eventIdentifier()
+                    .map(|i| i.to_string())
+                    .unwrap_or_default(),
+                ms(&e.startDate()),
+            ),
             title: e.title().to_string(),
             start_ms: ms(&e.startDate()),
             end_ms: ms(&e.endDate()),
@@ -402,6 +434,21 @@ mod tests {
         assert_eq!(combine(Granted, NotDetermined), NotDetermined);
         assert_eq!(combine(NotDetermined, Denied), Denied);
         assert_eq!(combine(Granted, Denied), Denied);
+    }
+
+    #[test]
+    fn event_id_round_trips_and_splits_on_last_at() {
+        assert_eq!(
+            parse_event_id(&event_id("ABC:123", 1_700_000_000_000)),
+            Some(("ABC:123".into(), 1_700_000_000_000))
+        );
+        assert_eq!(
+            parse_event_id(&event_id("a@b", -5)),
+            Some(("a@b".into(), -5))
+        );
+        for bad in ["", "noat", "@123", "abc@", "abc@12x"] {
+            assert_eq!(parse_event_id(bad), None, "{bad}");
+        }
     }
 
     #[test]
