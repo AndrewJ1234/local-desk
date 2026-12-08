@@ -1,9 +1,10 @@
 import { Fragment, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import { Card, useRefresh } from "./Card";
-import { heldStocks, marketClosed } from "./cards";
+import { heldStocks, marketClosed, portfolioPct } from "./cards";
 import { HeadlineLines, SummaryLine, useTickerNews, useTickerSummaries } from "./tickerNews";
 import { openInBrowser } from "../browser/open";
+import { shell } from "../shell/actions";
 
 const dollars = (c: number) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -22,6 +23,7 @@ export function StocksCard() {
   }, 30 * 60_000);
 
   const rows = useMemo(() => (data ? heldStocks(data.trades, data.prices) : []), [data]);
+  const day = useMemo(() => (data ? portfolioPct(data.trades, data.prices) : null), [data]);
   const news = useTickerNews(rows.map((r) => r.ticker), data?.prices);
   const sums = useTickerSummaries(rows);
   const latest = data?.prices.reduce((m, p) => (p.fetched_at > m ? p.fetched_at : m), "") ?? "";
@@ -30,7 +32,15 @@ export function StocksCard() {
   return (
     <Card className="glance-cell" title="Stocks" meta={meta}>
       {rows.length ? (
-        rows.map((r) => (
+        <>
+        <li className="glance-big">
+          {day === null ? "—" : `${day >= 0 ? "+" : "−"}${Math.abs(day).toFixed(1)}%`}
+          <small>today</small>
+        </li>
+        <li className="glance-line">
+          {rows.length} {rows.length === 1 ? "holding" : "holdings"}
+        </li>
+        {rows.map((r) => (
           <Fragment key={r.ticker}>
           <li>
             <span className="card-grow">{r.ticker}</span>
@@ -50,9 +60,19 @@ export function StocksCard() {
           )}
           {sums[r.ticker]?.error && <SummaryLine s={sums[r.ticker]} />}
           </Fragment>
-        ))
+        ))}
+        </>
       ) : (
-        <li className="card-faint">No stocks yet. Add them in Finance.</li>
+        <>
+          <li className="glance-big card-faint">—</li>
+          <li className="glance-line">No holdings yet</li>
+          <li className="glance-line">
+            <button className="card-link glance-add" onClick={() => shell.switchWorkspace("finance")}>
+              Add in Finance
+            </button>{" "}
+            <kbd>⌘6</kbd>
+          </li>
+        </>
       )}
     </Card>
   );

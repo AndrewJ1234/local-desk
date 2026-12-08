@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import { on, emit } from "../lib/events";
-import { iso, type Marks } from "../habits/stats";
+import { addDays, iso, type Marks } from "../habits/stats";
+import { shell } from "../shell/actions";
+import { Spark } from "./Spark";
 import { Card, useRefresh } from "./Card";
-import { habitsToday } from "./cards";
+import { habitsToday, habitsWeek } from "./cards";
 
 /** Today's marked habits, shared by the glance strip and the habit pills. */
 export function useHabitsToday() {
@@ -14,7 +16,8 @@ export function useHabitsToday() {
   const load = useCallback(async () => {
     const now = new Date();
     try {
-      const [hs, d] = await Promise.all([api.habitsList(), api.habitsData(iso(now), iso(now))]);
+      // ponytail: 60 days of marks, so a longer streak shows as 60; widen if that matters.
+      const [hs, d] = await Promise.all([api.habitsList(), api.habitsData(iso(addDays(now, -59)), iso(now))]);
       setHabits(hs);
       setMarks(new Set(d.marks.map(([id, day]) => `${id}:${day}`)));
       setToday(now);
@@ -26,6 +29,7 @@ export function useHabitsToday() {
   useEffect(() => on("habits-changed", () => void load()), [load]);
 
   const { rows, done } = useMemo(() => habitsToday(habits, marks, today), [habits, marks, today]);
+  const week = useMemo(() => habitsWeek(habits, marks, today), [habits, marks, today]);
 
   const toggle = async (h: api.Habit, isDone: boolean) => {
     try {
@@ -37,28 +41,34 @@ export function useHabitsToday() {
     }
   };
 
-  return { rows, done, toggle };
+  return { rows, done, week, toggle };
 }
 type HabitsToday = ReturnType<typeof useHabitsToday>;
 
-/** Glance strip cell: "2 of 4" and one bar segment per habit. */
-export function HabitsGlance({ data: { rows, done } }: { data: HabitsToday }) {
+/** Glance strip cell: "2 of 4 today", the current streak, and a 7-day line. */
+export function HabitsGlance({ data: { rows, done, week } }: { data: HabitsToday }) {
   return (
-    <Card className="glance-cell" title="Habits">
+    <Card className="glance-cell" title="Habits" meta={rows.length ? "7 days" : undefined}>
       {rows.length ? (
         <>
           <li className="glance-big">
             {done}
-            <span className="glance-of"> of {rows.length}</span>
+            <small>of {rows.length} today</small>
           </li>
-          <li className="glance-meter" aria-hidden>
-            {rows.map(({ h }, i) => (
-              <i key={h.id} className={i < done ? "on" : undefined} />
-            ))}
-          </li>
+          <li className="glance-line">{week.streak ? `Streak ${week.streak} day${week.streak === 1 ? "" : "s"}` : "No streak yet"}</li>
+          <Spark values={week.days} accent />
         </>
       ) : (
-        <li className="card-faint">No habits yet.</li>
+        <>
+          <li className="glance-big card-faint">—</li>
+          <li className="glance-line">No habits yet</li>
+          <li className="glance-line">
+            <button className="card-link glance-add" onClick={() => shell.switchWorkspace("habits")}>
+              Add in Habits
+            </button>{" "}
+            <kbd>⌘5</kbd>
+          </li>
+        </>
       )}
     </Card>
   );
