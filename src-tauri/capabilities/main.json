@@ -20,6 +20,7 @@
     "allow-write-text",
     "allow-create-note",
     "allow-trash-note",
+    "allow-share-note",
     "allow-attach-bytes",
     "allow-attach-drop",
     "allow-attach-pick",
