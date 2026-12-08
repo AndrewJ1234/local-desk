@@ -1,6 +1,8 @@
 //! Calendar + Reminders core: types, store trait, checked commands. Privacy-critical:
 //! no network; the real store (EventKit) lives behind `CalendarStore`.
 #![allow(dead_code)] // used by the EventKit store and commands in later tasks
+pub mod eventkit;
+
 use serde::{Deserialize, Serialize};
 
 const ACCESS_OFF: &str = "Calendar access is off";
