@@ -9,7 +9,6 @@ import {
 import "dockview-react/dist/styles/dockview.css";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import {
-  loadActiveWorkspace,
   codeLayoutKey,
   loadLayout,
   loadLayoutKey,
@@ -101,6 +100,7 @@ import { Tour } from "../onboarding/TourPopover";
 import { startTour } from "../onboarding/tour";
 import { openWelcomePane } from "../onboarding/welcome";
 import { CodeStartPane } from "../code/CodeStartPane";
+import { startWorkspace } from "../settings/prefs";
 import { firstLaunch } from "../onboarding/firstLaunch";
 import { setOnboarded } from "../lib/api";
 
@@ -336,7 +336,7 @@ function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel;
 }
 
 export function Shell() {
-  const [active, setActive] = useState<WorkspaceId>(loadActiveWorkspace);
+  const [active, setActive] = useState<WorkspaceId>(startWorkspace);
   const [sidebars, setSidebars] = useState(
     () => Object.fromEntries(WORKSPACES.map((w) => [w.id, loadSidebar(w.id)])) as Record<WorkspaceId, boolean>,
   );
