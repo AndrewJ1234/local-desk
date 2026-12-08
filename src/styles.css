@@ -1644,7 +1644,10 @@ html.capture-root, html.capture-root body { background: transparent; }
 .card-rows li.card-pick:hover { background: var(--hover); }
 /* News: hairline between headlines and a brighter source, so rows read apart. */
 .today-sec .card-rows li.news-row + li.news-row { box-shadow: inset 0 1px 0 var(--border); }
-.news-src { color: var(--muted); }
+/* Title wraps to two lines; source and age sit underneath in small grey. */
+.today-sec .card-rows li.news-row { flex-direction: column; align-items: stretch; gap: 2px; padding-top: 8px; padding-bottom: 8px; }
+.news-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.35; }
+.news-src { color: var(--faint); font-size: 12px; }
 
 /* Undo toast: a strip between the tab row and the page (the native page view draws above the DOM) */
 .browser-toast {

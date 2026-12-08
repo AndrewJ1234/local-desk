@@ -68,8 +68,8 @@ export function NewsCard() {
       {rows?.length ? (
         rows.map((h, i) => (
           <li key={`${h.link}-${i}`} className="card-pick news-row" title={h.title} onClick={() => openInBrowser(h.link)}>
-            <span className="card-grow card-ellipsis">{h.title}</span>
-            <span className="card-src news-src">{[h.source, age(h.published, now)].filter(Boolean).join(" · ")}</span>
+            <span className="news-title">{h.title}</span>
+            <span className="news-src">{[h.source, age(h.published, now)].filter(Boolean).join(" · ")}</span>
           </li>
         ))
       ) : (
