@@ -618,7 +618,15 @@ body.resizing {
 .glance-cell + .glance-cell { border-left: 1px solid color-mix(in srgb, var(--second), var(--text) 14%); }
 .glance-cell .today-label { margin-bottom: 6px; }
 .glance .card-rows li.glance-big { min-height: 0; padding-top: 0; padding-bottom: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; line-height: 32px; font-variant-numeric: tabular-nums; }
-.glance-of { color: var(--faint); font-size: 18px; letter-spacing: 0; }
+.glance-big small { margin-left: 6px; color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; }
+.glance .card-rows li.glance-big.card-faint { color: var(--faint); }
+.glance-add { color: var(--muted); }
+.glance-add:hover { text-decoration: underline; }
+.glance-line kbd { color: var(--faint); font: inherit; font-size: 11.5px; }
+.glance .card-rows li.glance-spark { min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 10px; }
+.glance-spark svg { display: block; width: 100%; height: 28px; overflow: visible; }
+.glance-spark polyline { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.glance-spark polyline.on { stroke: var(--accent); stroke-width: 1.6; }
 .glance .card-rows li.glance-line { display: block; min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 18px; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
 .glance-line b { color: var(--text); font-weight: 500; }
 .glance .card-rows li.glance-city { display: grid; grid-template-columns: minmax(0, 1fr) 18px 34px 72px; align-items: baseline; gap: 6px; min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 20px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
@@ -628,9 +636,6 @@ body.resizing {
 .glance-city .card-link { grid-column: 1 / -1; text-align: left; }
 .glance-city > span.card-faint { text-align: right; }
 .glance-city > span.card-faint:nth-child(2) { grid-column: 3; text-align: left; }
-.glance .card-rows li.glance-meter { min-height: 0; padding-top: 0; padding-bottom: 0; display: flex; gap: 3px; margin-top: 10px; }
-.glance-meter i { flex: 1; height: 4px; border-radius: 2px; background: var(--pressed); transition: background 0.2s var(--ease); }
-.glance-meter i.on { background: var(--accent); }
 .glance .card-rows li { min-height: 24px; padding: 2px 8px; }
 
 .today-zones {
