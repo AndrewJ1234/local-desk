@@ -38,7 +38,12 @@ See [`CLAUDE.md`](CLAUDE.md) for the full list. Tests in `src-tauri/tests/privac
 
 [Download for Mac (Apple Silicon)](https://github.com/AndrewJ1234/local-desk/releases/latest/download/local-desk-mac-arm64.dmg) — or build it yourself, see [Run it](#run-it).
 
-The app is not notarized by Apple yet, so macOS warns on first launch. Open the `.dmg`, drag the app to Applications, then right-click the app and choose **Open** (or allow it in System Settings → Privacy & Security).
+The app is not notarized by Apple yet, so macOS blocks the first launch. To install:
+
+1. Open the `.dmg` and drag the app to Applications.
+2. Open the app once. macOS says it can't be opened; click **Done**.
+3. Go to System Settings → Privacy & Security, scroll down, and click **Open Anyway** next to big-app. Confirm with your password.
+4. For dictation and the voice journal, click **Allow** when macOS asks for the microphone. If you missed it, turn big-app on in System Settings → Privacy & Security → Microphone.
 
 Found a bug? [Open an issue](https://github.com/AndrewJ1234/local-desk/issues/new/choose). Please leave out personal data.
 
