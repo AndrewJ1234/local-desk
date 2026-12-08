@@ -196,6 +196,7 @@ pub fn run() {
             dictation::model_delete,
             dictation::set_dictation_shortcut,
             dictation::set_nudge,
+            dictation::mic_open_settings,
             // Microphone on/off for dictation; only text comes back to the window.
             dictation::dictation_start,
             dictation::dictation_stop,
