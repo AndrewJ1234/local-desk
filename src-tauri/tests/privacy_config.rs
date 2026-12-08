@@ -600,3 +600,28 @@ fn no_capability_grants_window_state() {
         }
     }
 }
+
+/// The hardened runtime blocks the mic, Calendar/Reminders and Apple Events (screen time) without
+/// these entitlements: macOS then denies silently and never lists the app in Privacy & Security.
+/// The list is exact so no other access (camera, location, contacts…) slips in.
+#[test]
+fn entitlements_are_exactly_mic_calendar_and_apple_events() {
+    let conf: serde_json::Value = serde_json::from_str(&read("tauri.conf.json")).unwrap();
+    assert_eq!(conf["bundle"]["macOS"]["entitlements"], "Entitlements.plist");
+    let plist = read("Entitlements.plist");
+    let mut keys: Vec<&str> = plist
+        .split("<key>")
+        .skip(1)
+        .map(|s| s.split("</key>").next().unwrap())
+        .collect();
+    keys.sort();
+    assert_eq!(
+        keys,
+        [
+            "com.apple.security.automation.apple-events",
+            "com.apple.security.device.audio-input",
+            "com.apple.security.personal-information.calendars",
+        ]
+    );
+    assert_eq!(plist.matches("<true/>").count(), 3);
+}
