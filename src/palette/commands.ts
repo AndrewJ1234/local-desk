@@ -177,6 +177,7 @@ export const COMMANDS: Command[] = [
     },
   },
   { id: "notes-send-task", label: "Notes: Send Task to Reminders", run: () => emit("send-task-to-reminders") },
+  { id: "notes-share", label: "Notes: Share Note…", run: () => emit("share-note") },
   {
     id: "new-private-tab",
     label: "New private tab",

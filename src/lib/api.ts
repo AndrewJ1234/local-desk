@@ -93,6 +93,9 @@ export interface Dropped {
 export const onAttachDropped = (cb: (d: Dropped) => void): Promise<UnlistenFn> =>
   listen<Dropped>("attach://dropped", (e) => cb(e.payload));
 
+/** Shows the macOS Share menu with the note's text at (x, y) in webview pixels. */
+export const shareNote = (path: string, x: number, y: number) => invoke<void>("share_note", { path, x, y });
+
 /** Moves a note (a .md file in the notes folder) to the macOS Trash. */
 export const trashNote = (path: string) => invoke<void>("trash_note", { path });
 
