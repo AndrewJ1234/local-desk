@@ -176,6 +176,7 @@ export const COMMANDS: Command[] = [
       openPane("notes", { kind: "table" });
     },
   },
+  { id: "notes-send-task", label: "Notes: Send Task to Reminders", run: () => emit("send-task-to-reminders") },
   {
     id: "new-private-tab",
     label: "New private tab",
