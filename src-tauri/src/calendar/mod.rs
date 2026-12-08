@@ -112,6 +112,12 @@ pub fn save_reminder_checked(
 ) -> Result<CalReminder, String> {
     require_access(s)?;
     let title = clean_title(&r.title)?;
+    if s.sources()?
+        .iter()
+        .any(|c| c.kind == "reminder" && c.id == r.list_id && !c.writable)
+    {
+        return Err("That list is read-only".into());
+    }
     s.save_reminder(&CalReminder { title, ..r.clone() })
 }
 
@@ -258,6 +264,37 @@ mod tests {
         assert_eq!(
             save_reminder_checked(&s, &rem(" call mom ")).unwrap().title,
             "call mom"
+        );
+    }
+
+    #[test]
+    fn saves_refuse_without_access() {
+        for a in [Access::Denied, Access::NotDetermined] {
+            let s = FakeStore::new(a);
+            assert_eq!(
+                save_event_checked(&s, &ev("x", 0, false)).unwrap_err(),
+                "Calendar access is off"
+            );
+            assert_eq!(
+                save_reminder_checked(&s, &rem("x")).unwrap_err(),
+                "Calendar access is off"
+            );
+        }
+    }
+
+    #[test]
+    fn save_reminder_rejects_read_only_list() {
+        let mut s = FakeStore::new(Access::Granted);
+        s.sources = vec![CalSource {
+            id: "l1".into(),
+            title: "Shared".into(),
+            writable: false,
+            is_default: false,
+            kind: "reminder".into(),
+        }];
+        assert_eq!(
+            save_reminder_checked(&s, &rem("x")).unwrap_err(),
+            "That list is read-only"
         );
     }
 
