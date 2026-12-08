@@ -3,6 +3,7 @@ import { on } from "../lib/events";
 import { sceneFor } from "../theme/scenes";
 import { activeBase, loadCustom, loadScene, loadTheme, resetCustom, setCustom, setScene, setTheme } from "../theme/theme";
 import { THEMES, themeLabel, type Base8 } from "../theme/themes";
+import { Row } from "./sections";
 
 const FIELDS: [keyof Base8, string][] = [
   ["bg", "Background"], ["side", "Sidebar"], ["raised", "Raised"], ["text", "Text"],
@@ -47,13 +48,13 @@ export function ThemeSection() {
           );
         })}
       </div>
-      <div className="settings-row">
-        <span><span className="settings-label">Scene art</span><span className="settings-hint">Small pixel scene in empty tabs</span></span>
-        <input type="checkbox" checked={scene} onChange={() => setScene(!scene)} aria-label="Scene art" />
-      </div>
-      <div className="settings-row">
-        <span><span className="settings-label">Colors</span><span className="settings-hint">Copies this theme to "Custom"</span></span>
+      <div className="settings-card">
+      <Row label="Scene art" hint="Small pixel scene in empty tabs">
+        <input type="checkbox" className="settings-switch" checked={scene} onChange={() => setScene(!scene)} aria-label="Scene art" />
+      </Row>
+      <Row label="Colors" hint='Copies this theme to "Custom"'>
         <button className="browser-pill" onClick={() => setOpen(!open)} aria-expanded={open}>Customize…</button>
+      </Row>
       </div>
       {open && (
         <div className="theme-custom">
