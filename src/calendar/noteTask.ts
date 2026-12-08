@@ -1,11 +1,11 @@
-import type { Extension, Range } from "@codemirror/state";
+import { Transaction, type Extension, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { on } from "../lib/events";
 import * as api from "../lib/api";
 import { parseQuickAdd } from "./quickAdd";
 
 // Pure helpers tracking a Markdown task line that was sent to Apple Reminders.
-export const MARKER = /\s<!-- reminder:([^ >]+) -->$/;
+export const MARKER = /\s<!-- reminder:([^ >]+) -->\s*$/;
 
 const OPEN_TASK = /^\s*- \[ \] (.*)$/;
 
@@ -27,14 +27,30 @@ export function shouldSend(line: string): "already" | "send" | "not-task" {
   return taskText(line) === null ? "not-task" : "send";
 }
 
+const OPEN_BOX = /^(\s*- )\[ \]/;
+
+/** Offset of the `[` to tick in `line`, or null when it is not an open task whose marker id is in doneIds. */
+export function tickOffset(line: string, doneIds: Set<string>): number | null {
+  const id = markerId(line);
+  const m = OPEN_BOX.exec(line);
+  return id !== null && doneIds.has(id) && m ? m[1].length : null;
+}
+
 export function tickDone(doc: string, doneIds: Set<string>): string {
   return doc
     .split("\n")
     .map((line) => {
-      const id = markerId(line);
-      return id !== null && doneIds.has(id) ? line.replace("- [ ] ", "- [x] ") : line;
+      const at = tickOffset(line, doneIds);
+      return at === null ? line : line.slice(0, at) + "[x]" + line.slice(at + 3);
     })
     .join("\n");
+}
+
+/** Index of the line that still holds `text`: the hint if it matches, else the only match; else null. */
+export function findLine(docLines: string[], hintIndex: number, text: string): number | null {
+  if (docLines[hintIndex] === text) return hintIndex;
+  const hits = docLines.flatMap((l, i) => (l === text ? [i] : []));
+  return hits.length === 1 ? hits[0] : null;
 }
 
 class InReminders extends WidgetType {
@@ -66,23 +82,31 @@ function labels(view: EditorView): DecorationSet {
 
 let lastFocused: EditorView | null = null;
 
+const sending = new Set<string>();
+
 /** Send the cursor's task line to Reminders; never throws. */
 async function send(view: EditorView) {
+  const line = view.state.doc.lineAt(view.state.selection.main.head);
+  if (shouldSend(line.text) !== "send" || sending.has(line.text)) return;
+  sending.add(line.text);
   try {
-    const line = view.state.doc.lineAt(view.state.selection.main.head);
-    if (shouldSend(line.text) !== "send") return;
     const q = parseQuickAdd("remind me " + taskText(line.text), new Date());
     if (q.kind !== "reminder") return;
     const saved = await api.reminderSave({
       id: "", title: q.title, due_ms: q.due ? q.due.getTime() : null, due_has_time: q.dueHasTime,
       completed: false, list_id: "", list: "", notes: "",
     });
-    // Re-find the line: the doc may have changed while saving.
-    const cur = view.state.doc.lineAt(Math.min(line.from, view.state.doc.length));
-    if (cur.text !== line.text) return;
+    // The doc may have changed while saving: re-find the line, never guess.
+    const doc = view.state.doc;
+    const lines = doc.toString().split("\n");
+    const i = findLine(lines, line.number - 1, line.text);
+    if (i === null) return;
+    const cur = doc.line(i + 1);
     view.dispatch({ changes: { from: cur.from, to: cur.to, insert: withMarker(cur.text, saved.id) } });
   } catch {
     // access off or save failed: nothing to do
+  } finally {
+    sending.delete(line.text);
   }
 }
 
@@ -93,21 +117,20 @@ async function syncDone(view: EditorView) {
     if (!ids.length) return;
     const done = new Set(await api.remindersDone(ids));
     const doc = view.state.doc;
-    const ticked = tickDone(doc.toString(), done).split("\n");
     const changes = [];
     for (let n = 1; n <= doc.lines; n++) {
       const l = doc.line(n);
-      if (ticked[n - 1] !== l.text) changes.push({ from: l.from, to: l.to, insert: ticked[n - 1] });
+      const at = tickOffset(l.text, done);
+      if (at !== null) changes.push({ from: l.from + at, to: l.from + at + 3, insert: "[x]" });
     }
-    if (changes.length) view.dispatch({ changes });
+    if (changes.length) view.dispatch({ changes, annotations: Transaction.addToHistory.of(false) });
   } catch {
     // access off: leave the note alone
   }
 }
 
 export function noteTask(): Extension {
-  return [
-    ViewPlugin.fromClass(
+  const plugin = ViewPlugin.fromClass(
       class {
         decorations: DecorationSet;
         off: () => void;
@@ -127,7 +150,10 @@ export function noteTask(): Extension {
         }
       },
       { decorations: (p) => p.decorations },
-    ),
+    );
+  return [
+    plugin,
+    EditorView.atomicRanges.of((v) => v.plugin(plugin)?.decorations ?? Decoration.none),
     EditorView.domEventHandlers({
       focus(_, view) {
         lastFocused = view;
