@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { on } from "../lib/events";
 import { sceneFor } from "../theme/scenes";
-import { activeBase, loadCustom, loadScene, loadTheme, resetCustom, setCustom, setScene, setTheme } from "../theme/theme";
+import { activeBase, loadCustom, loadScene, loadTheme, resetCustom, setCustom, setScene, setTheme, type SceneLevel } from "../theme/theme";
 import { THEMES, themeLabel, type Base8 } from "../theme/themes";
 import { Row } from "./sections";
 
@@ -49,8 +49,12 @@ export function ThemeSection() {
         })}
       </div>
       <div className="settings-card">
-      <Row label="Scene art" hint="Small pixel scene in empty tabs">
-        <input type="checkbox" className="settings-switch" checked={scene} onChange={() => setScene(!scene)} aria-label="Scene art" />
+      <Row label="Scene art" hint="Pixel scene behind new tabs and Today">
+        <select className="settings-select" value={scene} onChange={(e) => setScene(e.target.value as SceneLevel)} aria-label="Scene art">
+          <option value="off">Off</option>
+          <option value="subtle">Subtle</option>
+          <option value="full">Full</option>
+        </select>
       </Row>
       <Row label="Colors" hint='Copies this theme to "Custom"'>
         <button className="browser-pill" onClick={() => setOpen(!open)} aria-expanded={open}>Customize…</button>

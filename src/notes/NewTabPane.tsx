@@ -10,7 +10,7 @@ import { openPane } from "../shell/panes";
 import { sceneFor } from "../theme/scenes";
 import { loadScene, loadTheme } from "../theme/theme";
 
-const currentScene = () => sceneFor(loadTheme(), loadScene());
+const currentScene = () => sceneFor(loadTheme(), loadScene() !== "off");
 
 export function NewTabPane() {
   // The name field for "New note": null while closed.
