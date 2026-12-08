@@ -52,8 +52,15 @@ fn show_picker(app: &AppHandle, text: &str, x: f64, y: f64) {
     let items = NSArray::from_retained_slice(&[item]);
     // SAFETY: `items` holds one NSString, which the picker accepts as a share item.
     let picker = unsafe { NSSharingServicePicker::initWithItems(NSSharingServicePicker::alloc(), &items) };
-    // AppKit retains the picker while its menu is open, so no extra owner is kept here.
-    picker.showRelativeToRect_ofView_preferredEdge(rect, view, NSRectEdge::MinY);
+    // MaxY = below the point in a flipped view.
+    picker.showRelativeToRect_ofView_preferredEdge(rect, view, NSRectEdge::MaxY);
+    // AppKit does not promise to keep the picker alive while its menu is open; hold it until the next share.
+    PICKER.with(|p| *p.borrow_mut() = Some(picker));
+}
+
+#[cfg(target_os = "macos")]
+thread_local! {
+    static PICKER: std::cell::RefCell<Option<objc2::rc::Retained<objc2_app_kit::NSSharingServicePicker>>> = const { std::cell::RefCell::new(None) };
 }
 
 #[cfg(test)]
