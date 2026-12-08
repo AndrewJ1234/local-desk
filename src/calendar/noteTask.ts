@@ -1,4 +1,4 @@
-import { Transaction, type Extension, type Range } from "@codemirror/state";
+import { StateEffect, StateField, Transaction, type Extension, type Range } from "@codemirror/state";
 import { Decoration, EditorView, ViewPlugin, WidgetType, type DecorationSet, type ViewUpdate } from "@codemirror/view";
 import { on } from "../lib/events";
 import * as api from "../lib/api";
@@ -61,11 +61,46 @@ class InReminders extends WidgetType {
     const el = document.createElement("span");
     el.className = "cm-in-reminders";
     el.textContent = "in Reminders";
-    el.style.cssText = "opacity:.4;font-size:.85em;margin-left:.5em";
+    el.style.cssText = "font-size:.85em;margin-left:.5em";
     return el;
   }
 }
 const label = Decoration.replace({ widget: new InReminders() });
+
+class SendFailed extends WidgetType {
+  eq() {
+    return true;
+  }
+  toDOM() {
+    const el = document.createElement("span");
+    el.className = "cm-send-failed";
+    el.textContent = "Couldn't send to Reminders";
+    return el;
+  }
+}
+const FLASH_MS = 1200;
+const FAIL_MS = 4000;
+/** Position to show the failure note at, or null to clear it. */
+const failAt = StateEffect.define<number | null>();
+const failNote = StateField.define<DecorationSet>({
+  create: () => Decoration.none,
+  update(v, tr) {
+    for (const e of tr.effects) {
+      if (e.is(failAt)) return e.value === null ? Decoration.none : Decoration.set([Decoration.widget({ widget: new SendFailed(), side: 1 }).range(e.value)]);
+    }
+    return v.map(tr.changes);
+  },
+  provide: (f) => EditorView.decorations.from(f),
+});
+
+/** Briefly highlight the "in Reminders" label on the line numbered `n`. */
+function flashLabel(view: EditorView, n: number) {
+  for (const el of view.contentDOM.querySelectorAll<HTMLElement>(".cm-in-reminders")) {
+    if (view.state.doc.lineAt(view.posAtDOM(el)).number !== n) continue;
+    el.classList.add("flash");
+    setTimeout(() => el.classList.remove("flash"), FLASH_MS);
+  }
+}
 
 function labels(view: EditorView): DecorationSet {
   const out: Range<Decoration>[] = [];
@@ -87,7 +122,9 @@ const sending = new Set<string>();
 /** Send the cursor's task line to Reminders; never throws. */
 async function send(view: EditorView) {
   const line = view.state.doc.lineAt(view.state.selection.main.head);
-  if (shouldSend(line.text) !== "send" || sending.has(line.text)) return;
+  const verdict = shouldSend(line.text);
+  if (verdict === "already") flashLabel(view, line.number);
+  if (verdict !== "send" || sending.has(line.text)) return;
   sending.add(line.text);
   try {
     const q = parseQuickAdd("remind me " + taskText(line.text), new Date());
@@ -104,7 +141,9 @@ async function send(view: EditorView) {
     const cur = doc.line(i + 1);
     view.dispatch({ changes: { from: cur.from, to: cur.to, insert: withMarker(cur.text, saved.id) }, annotations: Transaction.addToHistory.of(false) });
   } catch {
-    // access off or save failed: nothing to do
+    // access off or save failed: say so briefly at the end of the line
+    view.dispatch({ effects: failAt.of(view.state.doc.lineAt(Math.min(line.from, view.state.doc.length)).to) });
+    setTimeout(() => view.dom.isConnected && view.dispatch({ effects: failAt.of(null) }), FAIL_MS);
   } finally {
     sending.delete(line.text);
   }
@@ -153,6 +192,7 @@ export function noteTask(): Extension {
     );
   return [
     plugin,
+    failNote,
     EditorView.atomicRanges.of((v) => v.plugin(plugin)?.decorations ?? Decoration.none),
     EditorView.domEventHandlers({
       focus(_, view) {

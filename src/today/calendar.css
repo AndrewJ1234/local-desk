@@ -26,7 +26,8 @@
 .sched-blk.now { border-left-color: var(--accent); }
 .sched-chip:hover, .sched-blk:hover, .sched-chip.sel, .sched-blk.sel { background: linear-gradient(var(--pressed), var(--pressed)), color-mix(in srgb, var(--sidebar), var(--text) 6%); }
 
-.sched-now { position: absolute; z-index: 2; left: -4px; right: 0; border-top: 1px solid var(--accent); pointer-events: none; }
+/* Under the (opaque) blocks so event text stays readable; shows across empty grid space. */
+.sched-now { position: absolute; z-index: 0; left: -4px; right: 0; border-top: 1px solid var(--accent); pointer-events: none; }
 .sched-now::before { content: ""; position: absolute; left: -3px; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
 
 /* Inline editor under the grid: label column + field column. */
