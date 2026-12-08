@@ -88,13 +88,13 @@ Binding: the `objc2-event-kit` crate (same objc2 0.3 family already in `Cargo.to
   - `*_save` creates when `id` is empty and updates otherwise, and returns the saved item.
 - **TS:**
   - `src/calendar/quickAdd.ts` is a pure parser with tests.
-  - `src/today/CalendarCard.tsx` holds the Next glance cell, the Today and Reminders sections, and the inline editors.
+  - `src/today/CalendarCard.tsx` holds the Schedule day grid, the Reminders section, and the inline editors. Grid layout math (block top/height, overlap columns, range widening) lives in a pure `src/calendar/dayGrid.ts`.
   - `src/lib/api.ts` holds the wrappers.
   - A palette entry for each command above.
 - **Tests:**
   - Rust: serde shapes, the access-state mapping, and the no-network-crate test. EventKit itself is behind a trait so command logic can be tested without a real store.
   - TS: quick-add parser cases, including every pattern above, "remind me call mom fri 6pm", past-today rollover, and range end.
-  - TS: marker insert/strip, and Next-cell selection.
+  - TS: marker insert/strip, and dayGrid placement + overlap cases.
 
 ## Settled after builder check (my calls)
 
