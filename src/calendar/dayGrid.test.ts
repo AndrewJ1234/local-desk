@@ -41,6 +41,16 @@ describe("layout", () => {
     expect([by.a.cols, by.b.cols, by.c.cols]).toEqual([2, 2, 1]);
     expect([by.a.col, by.b.col, by.c.col]).toEqual([0, 1, 0]);
   });
+  it("places blocks by wall-clock hour on every day of the year (DST-safe)", () => {
+    for (let n = 0; n < 366; n++) {
+      const d = new Date(2026, 0, 1 + n);
+      const s = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9, 0).getTime();
+      const e = new Date(d.getFullYear(), d.getMonth(), d.getDate(), 10, 0).getTime();
+      const b = layout([ev("a", s, e)], d).blocks[0];
+      expect(b.top).toBeCloseTo(1 / 12);
+      expect(b.height).toBeCloseTo(1 / 12);
+    }
+  });
   it("sends all-day events to allDay", () => {
     const l = layout([ev("a", at(0), at(24), true)], day);
     expect(l.allDay).toEqual(["a"]);

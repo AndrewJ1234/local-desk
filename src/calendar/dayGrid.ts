@@ -3,21 +3,24 @@ export type GridEvent = { id: string; start_ms: number; end_ms: number; all_day:
 export interface Block { id: string; top: number; height: number; col: number; cols: number }
 type Range = { startHour: number; endHour: number };
 
-const HOUR = 3_600_000;
 const MIN_MS = 15 * 60_000;
 
-// Timed events clipped to [0, 24h) of `day` (hours since local midnight); out-of-day events dropped.
+// Timed events as wall-clock hours (0..24) of `day`, clamped to it; out-of-day events dropped.
+// Uses getHours so a DST-change day still puts 9am at 9.
 function clipped(events: GridEvent[], day: Date) {
   const d0 = new Date(day.getFullYear(), day.getMonth(), day.getDate()).getTime();
   const d1 = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+  const hour = (ms: number) => {
+    if (ms <= d0) return 0;
+    if (ms >= d1) return 24;
+    const d = new Date(ms);
+    return d.getHours() + d.getMinutes() / 60;
+  };
   return events
     .filter((e) => !e.all_day)
-    .map((e) => {
-      const s = Math.max(e.start_ms, d0);
-      const end = Math.min(Math.max(e.end_ms, e.start_ms + MIN_MS), d1);
-      return { id: e.id, s: (s - d0) / HOUR, e: (Math.max(end, s) - d0) / HOUR, ok: e.start_ms < d1 && Math.max(e.end_ms, e.start_ms + MIN_MS) > d0 };
-    })
-    .filter((x) => x.ok);
+    .map((e) => ({ id: e.id, start: e.start_ms, end: Math.max(e.end_ms, e.start_ms + MIN_MS) }))
+    .filter((e) => e.start < d1 && e.end > d0)
+    .map((e) => ({ id: e.id, s: hour(e.start), e: hour(e.end) }));
 }
 
 function rangeOf(c: { s: number; e: number }[]): Range {
