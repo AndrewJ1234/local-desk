@@ -13,6 +13,7 @@ pub mod lsp;
 pub mod markets;
 pub mod money;
 pub mod notes;
+pub mod notes_table;
 pub mod nudge;
 pub mod paths;
 pub mod run;
@@ -148,6 +149,7 @@ pub fn run() {
             notes::set_project_dir,
             notes::list_dir,
             notes::list_notes,
+            notes_table::notes_table,
             notes::read_text,
             notes::write_text,
             notes::create_note,
