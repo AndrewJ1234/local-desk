@@ -18,6 +18,8 @@ use std::time::Duration;
 
 /// Longest wait for an EventKit completion handler.
 const WAIT: Duration = Duration::from_secs(10);
+/// Longest wait for the owner to answer an access prompt (no lock is held meanwhile).
+const PROMPT_WAIT: Duration = Duration::from_secs(300);
 const NO_ANSWER: &str = "Calendar didn't respond";
 
 /// One `EKEventStore` for the whole app.
@@ -61,7 +63,8 @@ impl EventKitStore {
                     s.requestFullAccessToEventsWithCompletion(RcBlock::as_ptr(&done))
                 }
             }
-            rx.recv_timeout(WAIT).map_err(|_| NO_ANSWER.to_string())?;
+            rx.recv_timeout(PROMPT_WAIT)
+                .map_err(|_| NO_ANSWER.to_string())?;
         }
         Ok(self.access())
     }
