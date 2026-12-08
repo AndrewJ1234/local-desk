@@ -9,13 +9,16 @@ const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 const PREFIX = /^\s*(?:remind me|todo|task)\b/i;
-const RANGE = /\b(\d{1,2})(?::(\d{2}))?\s*-\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;
-const AMPM = /\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i;
+const H12 = "(1[0-2]|0?[1-9])";
+const MIN = "(?::([0-5]\\d))?";
+const RANGE = new RegExp(`\\b${H12}${MIN}\\s*-\\s*${H12}${MIN}\\s*(am|pm)\\b`, "i");
+const AMPM = new RegExp(`\\b${H12}${MIN}\\s*(am|pm)\\b`, "i");
 const H24 = /\b([01]?\d|2[0-3]):([0-5]\d)\b/;
 const NOON = /\bnoon\b/i;
 const REL = /\b(today|tomorrow)\b/i;
 const WEEKDAY = /\b(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(?:day|sday|nesday|rsday|urday)?\b/i;
-const MONTH_DAY = /\b(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})\b/i;
+const MONTH_DAY =
+  /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(\d{1,2})\b/i;
 const NUMERIC = /\b(\d{1,2})\/(\d{1,2})\b/;
 
 const to24 = (h: number, ampm: string) => (h % 12) + (ampm.toLowerCase() === "pm" ? 12 : 0);
@@ -37,6 +40,10 @@ export function parseQuickAdd(text: string, now: Date): QuickAdd {
   if (m) {
     time = { h: to24(+m[1], m[5]), m: +(m[2] ?? 0) };
     endTime = { h: to24(+m[3], m[5]), m: +(m[4] ?? 0) };
+    // The range shares one meridiem: "9-5pm" is 9am-5pm, not 9pm-5pm.
+    const mins = (t: { h: number; m: number }) => t.h * 60 + t.m;
+    if (mins(endTime) <= mins(time) && time.h >= 12) time.h -= 12;
+    if (mins(endTime) <= mins(time)) endTime = { h: time.h + 1, m: time.m };
   } else {
     [m, rest] = take(rest, AMPM);
     if (m) time = { h: to24(+m[1], m[3]), m: +(m[2] ?? 0) };
@@ -68,22 +75,19 @@ export function parseQuickAdd(text: string, now: Date): QuickAdd {
       if (diff === 0 && time && at(today, time) <= now) diff = 7;
       date = new Date(today.getFullYear(), today.getMonth(), today.getDate() + diff);
     } else {
-      let mo = -1;
-      let day = 0;
-      [m, rest] = take(rest, MONTH_DAY);
-      if (m) {
-        mo = MONTHS.indexOf(m[1].toLowerCase().slice(0, 3));
-        day = +m[2];
-      } else {
-        [m, rest] = take(rest, NUMERIC);
-        if (m) {
-          mo = +m[1] - 1;
-          day = +m[2];
+      // An impossible date ("feb 30") stays in the title instead of rolling over.
+      for (const re of [MONTH_DAY, NUMERIC]) {
+        m = rest.match(re);
+        if (!m) continue;
+        const mo = re === MONTH_DAY ? MONTHS.indexOf(m[1].toLowerCase().slice(0, 3)) : +m[1] - 1;
+        const d = +m[2];
+        let cand = new Date(today.getFullYear(), mo, d);
+        if (cand < today) cand = new Date(today.getFullYear() + 1, mo, d);
+        if (mo >= 0 && mo < 12 && cand.getMonth() === mo && cand.getDate() === d) {
+          date = cand;
+          rest = rest.replace(re, " ");
+          break;
         }
-      }
-      if (mo >= 0 && mo < 12 && day >= 1 && day <= 31) {
-        date = new Date(today.getFullYear(), mo, day);
-        if (date < today) date = new Date(today.getFullYear() + 1, mo, day);
       }
     }
   }

@@ -42,6 +42,29 @@ suite("parseQuickAdd", () => {
     expect(n.end).toEqual(new Date(2026, 11, 7, 13, 0));
     expect(ev("review 18:00").start).toEqual(new Date(2026, 11, 7, 18, 0));
   });
+  it("range with shared meridiem crossing noon", () => {
+    const a = ev("work 9-5pm");
+    expect([a.start, a.end]).toEqual([new Date(2026, 11, 7, 9), new Date(2026, 11, 7, 17)]);
+    const b = ev("lunch 11-1pm");
+    expect([b.start, b.end]).toEqual([new Date(2026, 11, 7, 11), new Date(2026, 11, 7, 13)]);
+  });
+  it("words that merely start with a month are not dates", () => {
+    const q = rem("market 5");
+    expect(q.title).toBe("market 5");
+    expect(q.due).toBeNull();
+    expect(rem("novel 3").due).toBeNull();
+  });
+  it("impossible dates stay in the title", () => {
+    for (const t of ["feb 30", "2/31"]) {
+      const q = rem(t);
+      expect(q.title).toBe(t);
+      expect(q.due).toBeNull();
+    }
+  });
+  it("out-of-range am/pm times are not times", () => {
+    expect(rem("call 13pm").due).toBeNull();
+    expect(rem("call 1:99pm").due).toBeNull();
+  });
   it("numeric date", () => {
     expect(ev("dentist 12/9 4pm").start).toEqual(new Date(2026, 11, 9, 16, 0));
   });
