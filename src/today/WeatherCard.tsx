@@ -3,6 +3,7 @@ import * as api from "../lib/api";
 import { Card, useRefresh } from "./Card";
 import { deg, glyph, loadUnit, saveUnit, type Unit } from "./weather";
 import { WeatherSheet } from "./WeatherSheet";
+import { Spark } from "./Spark";
 import { emit, on } from "../lib/events";
 
 /** Other cities shown as rows under the first one; the rest are "+N more". */
@@ -44,24 +45,28 @@ export function WeatherCard() {
   if (list === undefined) body = <li className="card-faint">{failed ? "Can't reach the weather right now." : "Loading…"}</li>;
   else if (!first)
     body = (
-      <li>
-        <button className="card-link" onClick={() => setOpen(true)}>
-          Add a city
-        </button>
-      </li>
+      <>
+        <li className="glance-big card-faint">—</li>
+        <li className="glance-line">No city yet</li>
+        <li className="glance-line">
+          <button className="card-link glance-add" onClick={() => setOpen(true)}>
+            Add a city
+          </button>
+        </li>
+      </>
     );
   else if (!w) body = <li className="card-faint">Can't reach the weather right now.</li>;
   else
     body = (
       <>
         <li className="glance-big card-pick" title="Show the week" onClick={() => setOpen(true)}>
-          {deg(w.temp_c, unit)}°
+          {deg(w.temp_c, unit)}°<small>{w.condition}</small>
         </li>
         <li className="glance-line">
-          <b>{w.condition}</b>
-          {today && ` · H ${deg(today.high_c, unit)}° L ${deg(today.low_c, unit)}°`}
+          {today && `H ${deg(today.high_c, unit)}° · L ${deg(today.low_c, unit)}°`}
           {w.rain && ` · ${w.rain}`}
         </li>
+        <Spark values={w.days.map((d) => d.high_c)} />
         {list.slice(1, 1 + MORE_ROWS).map(({ city, now }) => (
           <li key={`${city.lat},${city.lon}`} className="glance-city card-pick" title={city.label} onClick={() => setOpen(true)}>
             <span className="glance-city-name">{city.label.split(",")[0]}</span>
