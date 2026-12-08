@@ -143,7 +143,7 @@ async function send(view: EditorView) {
   } catch {
     // access off or save failed: say so briefly at the end of the line
     view.dispatch({ effects: failAt.of(view.state.doc.lineAt(Math.min(line.from, view.state.doc.length)).to) });
-    setTimeout(() => view.dispatch({ effects: failAt.of(null) }), FAIL_MS);
+    setTimeout(() => view.dom.isConnected && view.dispatch({ effects: failAt.of(null) }), FAIL_MS);
   } finally {
     sending.delete(line.text);
   }
