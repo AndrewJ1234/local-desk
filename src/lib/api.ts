@@ -190,6 +190,7 @@ export const setAiCommand = (command: string) => invoke<void>("set_ai_command", 
 export const setOnboarded = () => invoke<void>("set_onboarded");
 export const setLaunchAtLogin = (enabled: boolean) => invoke<void>("set_launch_at_login", { enabled });
 export const setNudge = (enabled: boolean, time: string) => invoke<void>("set_nudge", { enabled, time });
+export const micOpenSettings = () => invoke<void>("mic_open_settings");
 
 // Dictation sessions. Audio stays in Rust; only text arrives here.
 export const dictationStart = () => invoke<void>("dictation_start");
