@@ -102,7 +102,7 @@ async function send(view: EditorView) {
     const i = findLine(lines, line.number - 1, line.text);
     if (i === null) return;
     const cur = doc.line(i + 1);
-    view.dispatch({ changes: { from: cur.from, to: cur.to, insert: withMarker(cur.text, saved.id) } });
+    view.dispatch({ changes: { from: cur.from, to: cur.to, insert: withMarker(cur.text, saved.id) }, annotations: Transaction.addToHistory.of(false) });
   } catch {
     // access off or save failed: nothing to do
   } finally {

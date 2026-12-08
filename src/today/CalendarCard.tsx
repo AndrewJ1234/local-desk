@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
@@ -106,13 +106,18 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
     setError(null);
   };
   // Ids change when an event's start moves, so drop the editor and reload after every write.
+  const busy = useRef(false);
   const run = async (write: () => Promise<unknown>) => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       await write();
       close();
       await reload();
     } catch (e) {
       setError(String(e));
+    } finally {
+      busy.current = false;
     }
   };
   const save = () => edit && void run(() => api.eventSave(edit));
@@ -129,8 +134,10 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
   };
 
   const quickAdd = async () => {
+    if (busy.current) return;
     const q = parseQuickAdd(text, new Date());
     if (q.kind === "error") return;
+    busy.current = true;
     try {
       if (q.kind === "event")
         await api.eventSave({ id: "", title: q.title, start_ms: q.start.getTime(), end_ms: q.end.getTime(), all_day: false, calendar_id: "", calendar: "", notes: "" });
@@ -140,6 +147,8 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
       await reload();
     } catch {
       // keep the text so nothing is lost
+    } finally {
+      busy.current = false;
     }
   };
 
@@ -318,13 +327,18 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
     setEdit(null);
     setError(null);
   };
+  const busy = useRef(false);
   const run = async (write: () => Promise<unknown>) => {
+    if (busy.current) return;
+    busy.current = true;
     try {
       await write();
       close();
       await reload();
     } catch (e) {
       setError(String(e));
+    } finally {
+      busy.current = false;
     }
   };
   const save = () => edit && edit.title.trim() && void run(() => api.reminderSave(edit));
@@ -353,7 +367,7 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
         return (
           <li key={r.id} className={`rem-row${ticked ? " done" : ""}`}>
             <button className="rem-check" aria-label="Mark done" disabled={ticked} onClick={() => void tick(r.id)} />
-            <button className="card-link card-grow rem-title" onClick={() => { setEdit({ ...r }); setError(null); }}>
+            <button className="card-link card-grow rem-title" onClick={() => { setEdit({ ...r, completed: done.has(r.id) || r.completed }); setError(null); }}>
               {r.title}
             </button>
             {due.text && <span className={due.late ? "rem-due late" : "rem-due"}>{due.text}</span>}
@@ -387,7 +401,7 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
           <input
             type="datetime-local"
             value={edit.due_ms === null ? "" : toInput(edit.due_ms, false)}
-            onChange={(e) => setEdit({ ...edit, due_ms: e.target.value ? fromInput(e.target.value) : null, due_has_time: edit.due_ms === null ? true : edit.due_has_time })}
+            onChange={(e) => setEdit({ ...edit, due_ms: e.target.value ? fromInput(e.target.value) : null, due_has_time: edit.due_ms === null || /T(?!00:00$)/.test(e.target.value) ? true : edit.due_has_time })}
           />
           <label>No time</label>
           <input type="checkbox" checked={!edit.due_has_time} onChange={(e) => setEdit({ ...edit, due_has_time: !e.target.checked })} />
