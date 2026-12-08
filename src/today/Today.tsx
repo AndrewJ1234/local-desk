@@ -8,7 +8,7 @@ import { HabitChips, HabitsGlance, useHabitsToday } from "./HabitsTodayCard";
 import { WeatherCard } from "./WeatherCard";
 import { StocksCard } from "./StocksCard";
 import { NewsCard } from "./NewsCard";
-import { ScheduleCard, useCalendarDay } from "./CalendarCard";
+import { RemindersCard, ScheduleCard, useCalendarDay } from "./CalendarCard";
 import { Card } from "./Card";
 import { dayTimeline } from "./cards";
 import { onThisDay } from "../notes/daily";
@@ -122,6 +122,7 @@ export function Today() {
             )}
           </div>
           <div className="today-col">
+            <RemindersCard {...calendar} />
             <NewsCard />
           </div>
         </div>

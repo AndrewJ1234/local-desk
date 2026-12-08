@@ -187,6 +187,14 @@ export const COMMANDS: Command[] = [
     },
   },
   {
+    id: "calendar-quick-add",
+    label: "Calendar: Quick Add",
+    run: () => {
+      shell.switchWorkspace("today");
+      requestAnimationFrame(() => document.getElementById("calendar-quick-add")?.focus());
+    },
+  },
+  {
     id: "open-todays-page",
     label: "Open today's page",
     run: async () => {
