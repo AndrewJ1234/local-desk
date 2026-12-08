@@ -8,6 +8,7 @@ import { HabitChips, HabitsGlance, useHabitsToday } from "./HabitsTodayCard";
 import { WeatherCard } from "./WeatherCard";
 import { StocksCard } from "./StocksCard";
 import { NewsCard } from "./NewsCard";
+import { ScheduleCard, useCalendarDay } from "./CalendarCard";
 import { Card } from "./Card";
 import { dayTimeline } from "./cards";
 import { onThisDay } from "../notes/daily";
@@ -18,6 +19,7 @@ export function Today() {
   const [notes, setNotes] = useState<api.NoteMeta[]>([]);
   const [now, setNow] = useState(() => new Date());
   const habits = useHabitsToday();
+  const calendar = useCalendarDay();
 
   const refresh = async () => {
     const [c, n] = await Promise.all([api.todayCaptures(), api.listNotes()]);
@@ -85,6 +87,7 @@ export function Today() {
 
         <div className="today-zones">
           <div className="today-col">
+            <ScheduleCard {...calendar} />
             <HabitChips data={habits} />
             <Card title="Your day" meta={day.length ? `${plural(captures.length, "capture")} · ${plural(noteCount, "note")}` : undefined} className="today-day">
               {day.length ? (

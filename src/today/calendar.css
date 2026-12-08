@@ -1,0 +1,68 @@
+/* Schedule: mini day view (layout C). Neutral blocks, accent only for now. */
+.today-sec.sched .card-rows li { margin: 0; padding: 0; min-height: 0; border-radius: 0; }
+
+.today-sec.sched .card-rows li.sched-allday { flex-wrap: wrap; gap: 4px; margin: 0 0 6px 42px; }
+.sched-chip,
+.sched-blk {
+  border-radius: 5px;
+  /* Opaque, so hour lines don't show through. */
+  background: color-mix(in srgb, var(--sidebar), var(--text) 6%);
+  border-left: 2px solid var(--muted);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 16px;
+  text-align: left;
+}
+.sched-chip { padding: 2px 8px; }
+
+.today-sec.sched .card-rows li.sched-hours { display: block; position: relative; margin-left: 42px; border-left: 1px solid var(--border); }
+.sched-hr { position: absolute; left: -42px; right: 0; border-top: 1px solid var(--border); font-size: 11px; line-height: 14px; color: var(--faint); font-variant-numeric: tabular-nums; }
+.sched-hr span { display: inline-block; width: 38px; }
+
+.sched-blk { position: absolute; z-index: 1; min-height: 18px; overflow: hidden; padding: 1px 8px; white-space: nowrap; text-overflow: ellipsis; }
+.sched-blk small { margin-left: 6px; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.sched-blk.past { color: var(--faint); border-left-color: var(--border-strong); }
+.sched-blk.now { border-left-color: var(--accent); }
+.sched-chip:hover, .sched-blk:hover, .sched-chip.sel, .sched-blk.sel { background: linear-gradient(var(--pressed), var(--pressed)), color-mix(in srgb, var(--sidebar), var(--text) 6%); }
+
+.sched-now { position: absolute; z-index: 2; left: -4px; right: 0; border-top: 1px solid var(--accent); pointer-events: none; }
+.sched-now::before { content: ""; position: absolute; left: -3px; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+
+/* Inline editor under the grid: label column + field column. */
+.today-sec.sched .card-rows li.sched-edit {
+  display: grid;
+  grid-template-columns: 70px minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  background: var(--raised);
+  font-size: 12px;
+  color: var(--muted);
+}
+.sched-edit input:not([type="checkbox"]),
+.sched-edit select,
+.sched-edit textarea {
+  min-width: 0;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  outline: none;
+  background: var(--hover);
+  color: var(--text);
+  font: 12px var(--font-ui);
+}
+.sched-edit input:focus, .sched-edit select:focus, .sched-edit textarea:focus { border-color: var(--border-strong); }
+.sched-edit input[type="checkbox"] { justify-self: start; margin: 0; }
+.sched-edit textarea { resize: vertical; }
+.sched-act { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-end; gap: 14px; padding-top: 4px; }
+.sched-act .card-link { color: var(--faint); font-size: 12px; }
+.sched-act kbd { height: 14px; margin-left: 4px; padding: 0 3px; font-size: 10px; line-height: 12px; }
+.sched-err { margin-right: auto; color: var(--danger-text); }
+
+.today-sec.sched .card-rows li.sched-add { display: block; margin-top: 8px; }
+.sched-add .card-input { width: 100%; font-size: 12.5px; }
+.sched-preview { display: block; padding: 4px 10px 0; color: var(--faint); font-size: 12px; }
