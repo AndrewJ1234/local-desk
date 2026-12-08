@@ -191,7 +191,14 @@ export const COMMANDS: Command[] = [
     label: "Calendar: Quick Add",
     run: () => {
       shell.switchWorkspace("today");
-      requestAnimationFrame(() => document.getElementById("calendar-quick-add")?.focus());
+      // Today may not be mounted yet: retry for a few frames.
+      let tries = 10;
+      const focus = () => {
+        const el = document.getElementById("calendar-quick-add");
+        if (el) el.focus();
+        else if (--tries > 0) requestAnimationFrame(focus);
+      };
+      requestAnimationFrame(focus);
     },
   },
   {

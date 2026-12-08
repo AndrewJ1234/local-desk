@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dueLabel } from "./CalendarCard";
+import { dueLabel, remindersLeft } from "./CalendarCard";
 import type { CalReminder } from "../lib/api";
 
 const now = new Date(2026, 11, 7, 10, 0);
@@ -22,5 +22,12 @@ describe("dueLabel", () => {
   });
   it("no due date is empty", () => {
     expect(dueLabel(r(null, false), now)).toEqual({ text: "", late: false });
+  });
+});
+
+describe("remindersLeft", () => {
+  it("ignores done ids that are no longer listed", () => {
+    const list = [r(null, false), { ...r(null, false), id: "2" }];
+    expect(remindersLeft(list, new Set(["1", "gone"]))).toBe(1);
   });
 });

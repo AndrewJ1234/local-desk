@@ -289,6 +289,9 @@ export function dueLabel(r: api.CalReminder, now: Date): { text: string; late: b
   return { text, late: diff < 0 };
 }
 
+/** Reminders not yet ticked; ids in `done` that are no longer listed don't count. */
+export const remindersLeft = (reminders: api.CalReminder[], done: Set<string>) => reminders.filter((r) => !done.has(r.id)).length;
+
 export function RemindersCard({ status, view, sources, reload }: ReturnType<typeof useCalendarDay>) {
   const [now, setNow] = useState(() => new Date());
   const [edit, setEdit] = useState<api.CalReminder | null>(null);
@@ -299,6 +302,13 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
     const t = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(t);
   }, []);
+
+  const listed = view?.reminders;
+  // Forget ticks for reminders a reload has dropped.
+  useEffect(() => {
+    const ids = new Set((listed ?? []).map((r) => r.id));
+    setDone((d) => (Array.from(d).every((id) => ids.has(id)) ? d : new Set(Array.from(d).filter((id) => ids.has(id)))));
+  }, [listed]);
 
   if (calendarView(status) !== "data") return null; // Schedule already shows how to connect
 
@@ -324,14 +334,19 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
     try {
       await api.reminderSetDone(id, true);
       setDone((d) => new Set(d).add(id));
-    } catch {
-      // leave it unticked
+    } catch (e) {
+      setError(String(e));
     }
   };
 
   return (
-    <Card title="Reminders" meta={`${reminders.length - done.size} left`} className="rem">
+    <Card title="Reminders" meta={`${remindersLeft(reminders, done)} left`} className="rem">
       {reminders.length === 0 && <li className="card-faint">Nothing due.</li>}
+      {error && !edit && (
+        <li>
+          <span className="sched-err">{error}</span>
+        </li>
+      )}
       {reminders.map((r) => {
         const due = dueLabel(r, now);
         const ticked = done.has(r.id);
