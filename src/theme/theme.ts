@@ -33,8 +33,13 @@ export function activeBase(): Base8 {
   return loadCustom() ?? findTheme(loadTheme())!.base;
 }
 
-export function loadScene(): boolean {
-  return globalThis.localStorage?.getItem(SCENE) === "on";
+/** How strongly the pixel scene shows: off, a faint backdrop, or full strength. */
+export type SceneLevel = "off" | "subtle" | "full";
+
+export function loadScene(): SceneLevel {
+  const v = globalThis.localStorage?.getItem(SCENE);
+  // "on" is the old on/off switch; it reads as the new faint backdrop.
+  return v === "full" ? "full" : v === "subtle" || v === "on" ? "subtle" : "off";
 }
 
 function apply(): void {
@@ -73,8 +78,8 @@ export function resetCustom(): void {
   changed();
 }
 
-export function setScene(on: boolean): void {
-  if (on) globalThis.localStorage.setItem(SCENE, "on");
+export function setScene(level: SceneLevel): void {
+  if (level !== "off") globalThis.localStorage.setItem(SCENE, level);
   else globalThis.localStorage.removeItem(SCENE);
   changed();
 }

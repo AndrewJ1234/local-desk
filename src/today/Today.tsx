@@ -12,6 +12,7 @@ import { RemindersCard, ScheduleCard, useCalendarDay } from "./CalendarCard";
 import { Card } from "./Card";
 import { dayTimeline } from "./cards";
 import { onThisDay } from "../notes/daily";
+import { SceneBackdrop } from "../theme/SceneBackdrop";
 
 /** Today: a glance strip (weather, habits, stocks), the capture field, then your day (left) and the news (right). */
 export function Today() {
@@ -68,6 +69,7 @@ export function Today() {
 
   return (
     <div className="today">
+      <SceneBackdrop />
       <div className="today-page">
         <header className="today-header">
           <h1>

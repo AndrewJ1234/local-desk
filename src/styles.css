@@ -526,7 +526,8 @@ body.resizing {
   background: var(--bg);
   position: relative;
 }
-.newtab-scene {
+/* Pixel scene behind a page (SceneBackdrop). Subtle: faint, and gone by mid-height so text sits on plain background. */
+.scene-backdrop {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -536,6 +537,11 @@ body.resizing {
   pointer-events: none;
   image-rendering: pixelated;
   z-index: 0;
+}
+.scene-backdrop.subtle {
+  opacity: 0.16;
+  -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 45%);
+  mask-image: linear-gradient(to top, #000 0%, transparent 45%);
 }
 .newtab-list { width: 248px; display: flex; flex-direction: column; gap: 2px; position: relative; z-index: 1; }
 .newtab-row {
@@ -564,9 +570,10 @@ body.resizing {
   flex: 1;
   overflow: auto;
   background: var(--sidebar);
+  position: relative;
 }
 /* Content caps at 1040px and centres, so wide windows keep a calm measure. */
-.today-page { max-width: 1040px; margin: 0 auto; padding: 36px 40px 48px; }
+.today-page { max-width: 1040px; margin: 0 auto; padding: 36px 40px 48px; position: relative; z-index: 1; }
 
 .today-header { margin-bottom: 22px; }
 .today-header h1 {

@@ -71,15 +71,19 @@ describe("themes, custom, scene", () => {
     }
   });
 
-  it("scene flag round-trips", () => {
-    expect(loadScene()).toBe(false);
-    setScene(true);
-    expect(loadScene()).toBe(true);
-    setScene(false);
+  it("scene level round-trips; the old on flag reads as subtle", () => {
+    expect(loadScene()).toBe("off");
+    setScene("full");
+    expect(loadScene()).toBe("full");
+    setScene("subtle");
+    expect(loadScene()).toBe("subtle");
+    setScene("off");
     expect(localStorage.getItem("theme-scene")).toBeNull();
-    expect(loadScene()).toBe(false);
+    expect(loadScene()).toBe("off");
     localStorage.setItem("theme-scene", "on");
-    expect(loadScene()).toBe(true);
+    expect(loadScene()).toBe("subtle");
+    localStorage.setItem("theme-scene", "junk");
+    expect(loadScene()).toBe("off");
   });
 
   it("storage events for custom and scene re-apply and emit", () => {
