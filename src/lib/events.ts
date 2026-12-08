@@ -12,7 +12,8 @@ export type AppEvent =
   | "browser-open" // a pending URL waits in browser/open.ts
   | "browser-new-tab" // ⌘T in the Browser
   | "browser-close-tab" // ⌘W in the Browser
-  | "send-task-to-reminders"; // palette: send the task line under the cursor to Reminders
+  | "send-task-to-reminders" // palette: send the task line under the cursor to Reminders
+  | "share-note"; // palette: open the macOS Share menu for the focused note
 
 const name = (e: AppEvent) => `big-app://${e}`;
 

@@ -57,6 +57,25 @@ const fromInput = (v: string) => {
   return new Date(y, mo - 1, d, h, mi).getTime();
 };
 
+/** Two-step delete: first click arms ("Delete?"), a second within 3 s fires; disarms on timeout or when `key` changes. */
+function useConfirm(act: () => void, key: string | undefined) {
+  const [armed, setArmed] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    setArmed(false);
+    return () => clearTimeout(timer.current);
+  }, [key]);
+  return [
+    armed,
+    () => {
+      clearTimeout(timer.current);
+      if (armed) act();
+      else timer.current = window.setTimeout(() => setArmed(false), 3000);
+      setArmed(!armed);
+    },
+  ] as const;
+}
+
 export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeof useCalendarDay>) {
   const [now, setNow] = useState(() => new Date());
   const [edit, setEdit] = useState<api.CalEvent | null>(null);
@@ -122,6 +141,7 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
   };
   const save = () => edit && void run(() => api.eventSave(edit));
   const remove = () => edit && void run(() => api.eventDelete(edit.id));
+  const [armed, confirmRemove] = useConfirm(remove, edit?.id);
   const meetingNote = async () => {
     if (!edit) return;
     try {
@@ -250,8 +270,8 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
             <button className="card-link" onClick={() => void meetingNote()}>
               Open meeting note
             </button>
-            <button className="card-link" onClick={remove}>
-              Delete
+            <button className="card-link" onClick={confirmRemove}>
+              {armed ? "Delete?" : "Delete"}
             </button>
             <button onClick={save}>
               Save <kbd>↵</kbd>
@@ -343,6 +363,7 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
   };
   const save = () => edit && edit.title.trim() && void run(() => api.reminderSave(edit));
   const remove = () => edit && void run(() => api.reminderDelete(edit.id));
+  const [armed, confirmRemove] = useConfirm(remove, edit?.id);
   // The row stays struck through until the next reload drops it.
   const tick = async (id: string) => {
     try {
@@ -418,8 +439,8 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
           <textarea rows={2} value={edit.notes} onChange={(e) => setEdit({ ...edit, notes: e.target.value })} />
           <div className="sched-act">
             {error && <span className="sched-err">{error}</span>}
-            <button className="card-link" onClick={remove}>
-              Delete
+            <button className="card-link" onClick={confirmRemove}>
+              {armed ? "Delete?" : "Delete"}
             </button>
             <button onClick={save}>
               Save <kbd>↵</kbd>

@@ -21,6 +21,7 @@ pub mod paths;
 pub mod run;
 pub mod search;
 pub mod settings;
+pub mod share;
 pub mod state;
 pub mod terminal;
 pub mod tray;
@@ -155,6 +156,7 @@ pub fn run() {
             notes_table::notes_table,
             meeting_note::meeting_note,
             notes::read_text,
+            share::share_note,
             notes::write_text,
             notes::create_note,
             notes::trash_note,
