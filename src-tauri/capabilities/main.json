@@ -15,6 +15,7 @@
     "allow-list-dir",
     "allow-list-notes",
     "allow-notes-table",
+    "allow-meeting-note",
     "allow-read-text",
     "allow-write-text",
     "allow-create-note",

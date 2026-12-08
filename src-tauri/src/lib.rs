@@ -12,6 +12,7 @@ pub mod habits;
 pub mod index;
 pub mod lsp;
 pub mod markets;
+pub mod meeting_note;
 pub mod money;
 pub mod notes;
 pub mod notes_table;
@@ -152,6 +153,7 @@ pub fn run() {
             notes::list_dir,
             notes::list_notes,
             notes_table::notes_table,
+            meeting_note::meeting_note,
             notes::read_text,
             notes::write_text,
             notes::create_note,
