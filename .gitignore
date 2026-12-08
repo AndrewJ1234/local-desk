@@ -6,3 +6,6 @@ src-tauri/target/
 .claude/
 .serena/
 dist-release/
+
+# Owner planning (specs, plans): local only, never published
+docs/superpowers/
