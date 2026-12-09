@@ -105,7 +105,6 @@ export interface Capture {
   line: number;
 }
 export const capture = (text: string) => invoke<Capture | null>("capture", { text });
-export const todayCaptures = () => invoke<Capture[]>("today_captures");
 export const todayPath = () => invoke<string>("today_path");
 
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";

@@ -128,10 +128,6 @@
   border-color: transparent;
 }
 
-:root[data-theme="pink"] .today .day-kind:not(.note) {
-  background: var(--accent);
-}
-
 :root[data-theme="pink"] .today .today-tabs button[aria-pressed="true"] {
   border-bottom-color: var(--accent);
 }

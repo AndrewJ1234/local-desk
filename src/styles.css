@@ -108,7 +108,7 @@ body {
   user-select: none;
   cursor: default;
 }
-input, textarea, .xterm, .cm-editor, .capture-text {
+input, textarea, .xterm, .cm-editor {
   -webkit-user-select: text;
   user-select: text;
 }
@@ -660,12 +660,6 @@ body.resizing {
   .glance-cell + .glance-cell { border-left: 0; border-top: 1px solid color-mix(in srgb, var(--second), var(--text) 14%); }
 }
 
-/* Your day: time, a dot (filled = capture, ring = note), text. */
-.day-time { flex: none; width: 38px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
-.day-kind { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); }
-.day-kind.note { background: transparent; box-shadow: inset 0 0 0 1.2px var(--faint); }
-.capture-text { white-space: pre-wrap; }
-
 /* Habit pills: the whole pill is the button. */
 .habit-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .habit-chip {
@@ -1167,18 +1161,12 @@ html.capture-root, html.capture-root body { background: transparent; }
 @media (prefers-reduced-motion: no-preference) {
   .palette-backdrop { animation: fade-in 120ms var(--ease); }
   .palette-backdrop > .palette { animation: palette-in 160ms var(--ease); }
-  /* A new capture is the list's new last row: it mounts with a blue flash. */
-  .today-day li.capture:first-child { animation: capture-saved 900ms ease-out; }
 }
 @keyframes fade-in {
   from { opacity: 0; }
 }
 @keyframes palette-in {
   from { opacity: 0; transform: scale(0.98); }
-}
-@keyframes capture-saved {
-  from { background: var(--accent-soft); }
-  to { background: transparent; }
 }
 
 @media (prefers-reduced-transparency: reduce) {
