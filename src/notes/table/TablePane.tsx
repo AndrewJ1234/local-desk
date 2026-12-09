@@ -3,7 +3,7 @@ import { listen } from "@tauri-apps/api/event";
 import * as api from "../../lib/api";
 import { age } from "../../today/cards";
 import { openPane } from "../../shell/panes";
-import { applyView, cell, clampIndex, columns, DEFAULT_VIEW, folders, nextSort, nextUntitled, noteName, previewBlocks, rowTags, rowWords, statusValues, type View } from "./tableModel";
+import { applyView, cell, clampIndex, columns, DEFAULT_VIEW, folders, nextSort, nextUntitled, noteName, previewBlocks, rowMinutes, rowTags, rowWords, statusValues, type View } from "./tableModel";
 import "./table.css";
 
 const ALL = "*all"; // sentinel for "All folders" ("" is the top level)
@@ -60,7 +60,8 @@ export function TablePane() {
   const cols = useMemo(() => columns(rows), [rows]);
   const shown = useMemo(() => applyView(rows, cols, view), [rows, cols, view]);
   const statuses = useMemo(() => statusValues(rows), [rows]);
-  const sel = shown.findIndex((r) => r.path === selPath); // -1 when nothing, or the note is filtered out
+  const found = shown.findIndex((r) => r.path === selPath);
+  const sel = found >= 0 ? found : shown.length ? 0 : -1; // selected note filtered out or deleted → first row
   const cur = sel >= 0 ? shown[sel] : undefined;
   const curPath = cur?.path;
   useEffect(() => {
@@ -189,7 +190,7 @@ export function TablePane() {
                     OPEN
                   </button>
                 </td>
-                <td>{r.folder ? <span className="ntable-folder">{r.folder}</span> : <span className="ntable-folder">Top level</span>}</td>
+                <td><span className="ntable-folder">{r.folder || "Top level"}</span></td>
                 <td>{tagBadges(r)}</td>
                 <td className="r">{WORDS_FMT.format(rowWords(r))}</td>
                 {cols.map((c) => (
@@ -250,7 +251,7 @@ export function TablePane() {
               <div className="row">
                 <span className="k">Words</span>
                 <span>
-                  {WORDS_FMT.format(rowWords(cur))} · {Math.max(1, Math.ceil(rowWords(cur) / 230))} min read
+                  {WORDS_FMT.format(rowWords(cur))} · {rowMinutes(cur)} min read
                 </span>
               </div>
               <div className="row">
