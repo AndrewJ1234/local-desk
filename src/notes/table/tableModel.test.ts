@@ -79,6 +79,9 @@ describe("tags, words, preview", () => {
     expect(rowTags(r)).toEqual(["big", "ideas", "work"]);
     expect(rowTags(withText("b.md", "plain"))).toEqual([]);
   });
+  it("rowTags ignores #values inside frontmatter", () => {
+    expect(rowTags(withText("c.md", "---\ncolor: #ff0000\n---\nbody", [["color", "#ff0000"]]))).toEqual([]);
+  });
   it("rowWords skips frontmatter", () => {
     expect(rowWords(withText("a.md", "---\na: 1\n---\none two three"))).toBe(3);
   });

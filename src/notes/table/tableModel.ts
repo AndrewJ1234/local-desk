@@ -34,13 +34,26 @@ export const cell = (row: TableRow, key: string): string =>
 
 export const noteName = (row: TableRow): string => (row.rel.split("/").pop() ?? row.rel).replace(/\.md$/, "");
 
-/** Frontmatter `tags` (comma list) plus body `#tags`: lowercased, deduped, no `#`. */
-export function rowTags(row: TableRow): string[] {
-  const fm = cell(row, "tags").split(",").map((t) => t.trim().replace(/^#/, "").toLowerCase());
-  return [...new Set([...fm, ...findTags(row.text).map((t) => t.tag.replace(/^#/, ""))].filter(Boolean))];
+const FRONTMATTER = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/;
+
+// Rows are replaced on every reload, so caching per row object never goes stale.
+// ponytail: counts cover the first 64 KB the backend sends; read whole files if long notes matter.
+const derived = new WeakMap<TableRow, { tags: string[]; words: number; minutes: number }>();
+function derive(row: TableRow) {
+  let d = derived.get(row);
+  if (!d) {
+    const fm = cell(row, "tags").split(",").map((t) => t.trim().replace(/^#/, "").toLowerCase());
+    const body = findTags(row.text.replace(FRONTMATTER, "")).map((t) => t.tag.replace(/^#/, ""));
+    d = { tags: [...new Set([...fm, ...body].filter(Boolean))], ...wordStats(row.text) };
+    derived.set(row, d);
+  }
+  return d;
 }
 
-export const rowWords = (row: TableRow): number => wordStats(row.text).words;
+/** Frontmatter `tags` (comma list) plus body `#tags`: lowercased, deduped, no `#`. */
+export const rowTags = (row: TableRow): string[] => derive(row).tags;
+export const rowWords = (row: TableRow): number => derive(row).words;
+export const rowMinutes = (row: TableRow): number => derive(row).minutes;
 
 export type Block =
   | { kind: "heading"; text: string }
@@ -50,7 +63,7 @@ export type Block =
 
 /** The first `maxLines` non-blank lines after the frontmatter, typed for the preview. */
 export function previewBlocks(text: string, maxLines: number): Block[] {
-  const body = text.replace(/^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/, "");
+  const body = text.replace(FRONTMATTER, "");
   const out: Block[] = [];
   for (const line of body.split(/\r?\n/)) {
     if (out.length >= maxLines) break;
