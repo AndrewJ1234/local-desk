@@ -4,7 +4,7 @@ import { DEFAULT_VIEW, applyView, clampIndex, columns, folders, nextSort, noteNa
 
 const row = (rel: string, modified_ms: number, props: [string, string][] = []): TableRow => {
   const i = rel.lastIndexOf("/");
-  return { path: "/d/" + rel, rel, folder: i < 0 ? "" : rel.slice(0, i), modified_ms, props };
+  return { path: "/d/" + rel, rel, folder: i < 0 ? "" : rel.slice(0, i), modified_ms, created_ms: modified_ms, text: "", props };
 };
 
 describe("columns", () => {
