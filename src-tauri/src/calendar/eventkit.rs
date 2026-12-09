@@ -158,6 +158,21 @@ fn combine(events: Access, reminders: Access) -> Access {
     }
 }
 
+/// The System Settings privacy pane to open: Reminders when only Reminders is denied, else Calendars.
+fn settings_pane_for(events: Access, reminders: Access) -> &'static str {
+    if events != Access::Denied && reminders == Access::Denied {
+        "Privacy_Reminders"
+    } else {
+        "Privacy_Calendars"
+    }
+}
+
+pub fn settings_pane() -> &'static str {
+    // SAFETY: class method, no arguments beyond a valid entity type.
+    let status = |t| map_status(unsafe { EKEventStore::authorizationStatusForEntityType(t) });
+    settings_pane_for(status(EKEntityType::Event), status(EKEntityType::Reminder))
+}
+
 fn ms(d: &NSDate) -> i64 {
     (d.timeIntervalSince1970() * 1000.0).round() as i64
 }
@@ -450,6 +465,16 @@ mod tests {
         assert_eq!(combine(Granted, NotDetermined), NotDetermined);
         assert_eq!(combine(NotDetermined, Denied), Denied);
         assert_eq!(combine(Granted, Denied), Denied);
+    }
+
+    #[test]
+    fn settings_pane_points_at_the_denied_list() {
+        use Access::*;
+        assert_eq!(settings_pane_for(Granted, Denied), "Privacy_Reminders");
+        assert_eq!(settings_pane_for(NotDetermined, Denied), "Privacy_Reminders");
+        assert_eq!(settings_pane_for(Denied, Granted), "Privacy_Calendars");
+        assert_eq!(settings_pane_for(Denied, Denied), "Privacy_Calendars");
+        assert_eq!(settings_pane_for(Granted, Granted), "Privacy_Calendars");
     }
 
     #[test]
