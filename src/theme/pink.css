@@ -82,12 +82,12 @@
 }
 
 /* Habits, Finance and Today pages: white, not the darker sidebar pink. */
-:root[data-theme="pink"] :is(.habits, .today) {
+:root[data-theme="pink"] :is(.habits, .today, .ntable) {
   background: var(--bg);
 }
 
 /* Today and Habits pages: three colors. White + pale pink surfaces, teal accent, neutral text. */
-:root[data-theme="pink"] :is(.today, .habits) {
+:root[data-theme="pink"] :is(.today, .habits, .ntable) {
   --raised: #fdeef3;
   --border: #f6d3df;
   --border-strong: #efbfd0;

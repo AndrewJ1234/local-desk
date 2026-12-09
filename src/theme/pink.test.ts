@@ -12,7 +12,7 @@ function block(selector: string): string {
 }
 
 describe("pink theme Today and Habits pages", () => {
-  const today = block(':root[data-theme="pink"] :is(.today, .habits)');
+  const today = block(':root[data-theme="pink"] :is(.today, .habits, .ntable)');
 
   it("gives Today and Habits a teal accent", () => {
     expect(today).toContain("--accent: #1f9e8f;");
