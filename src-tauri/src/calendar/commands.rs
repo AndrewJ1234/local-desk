@@ -36,7 +36,10 @@ pub async fn calendar_request_access(cal: State<'_, Calendar>) -> Result<Access,
 #[tauri::command]
 pub fn calendar_open_settings() -> Result<(), String> {
     std::process::Command::new("/usr/bin/open")
-        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+        .arg(format!(
+            "x-apple.systempreferences:com.apple.preference.security?{}",
+            super::eventkit::settings_pane()
+        ))
         .spawn()
         .map(drop)
         .map_err(|e| e.to_string())
