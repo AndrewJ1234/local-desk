@@ -31,12 +31,13 @@
 .ntable tbody tr.sel td.name { box-shadow: inset 2px 0 0 var(--accent); }
 .ntable-tag, .ntable-folder { display: inline-block; margin-right: 4px; padding: 0 7px; border-radius: 4px; font-size: 12px; font-weight: 500; line-height: 20px; color: var(--text); }
 .ntable-tag { background: var(--raised); }
+.ntable-side .ntable-tag { background: var(--hover); }
 .ntable-folder { background: var(--hover); color: var(--muted); }
 .ntable-foot { display: flex; justify-content: space-between; align-items: center; height: 30px; padding: 0 34px; font-size: 12px; color: var(--faint); }
 .ntable-foot b { margin-left: 4px; font-weight: 500; color: var(--muted); }
 .ntable-split { height: 12px; display: grid; place-items: center; cursor: row-resize; }
 .ntable-split i { width: 40px; height: 4px; border-radius: 2px; background: var(--border-strong); }
-.ntable-prev { flex: none; overflow: auto; padding: 14px 24px 18px; border-top: 1px solid var(--border); background: var(--sidebar); }
+.ntable-prev { flex: none; overflow: auto; padding: 14px 24px 18px; border-top: 1px solid var(--border); background: var(--raised); }
 .ntable-card { display: grid; grid-template-columns: 1fr 240px; min-height: 100%; overflow: hidden; border: 1px solid var(--border); border-radius: 12px; background: var(--bg); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08); }
 .ntable-main { position: relative; padding: 18px 24px; overflow: hidden; }
 .ntable-meta { margin-bottom: 4px; font-size: 12px; color: var(--faint); }
@@ -51,7 +52,7 @@
 .ntable-body .todo.dn .bx { background: var(--accent); border-color: var(--accent); }
 .ntable-body .todo.dn span:last-child { color: var(--faint); text-decoration: line-through; }
 .ntable-fade { position: absolute; left: 0; right: 0; bottom: 0; height: 28px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
-.ntable-side { padding: 18px; font-size: 12px; border-left: 1px solid var(--border); background: var(--sidebar); }
+.ntable-side { padding: 18px; font-size: 12px; border-left: 1px solid var(--border); }
 .ntable-side .row { display: grid; grid-template-columns: 76px 1fr; gap: 6px; margin-bottom: 8px; align-items: center; color: var(--text); }
 .ntable-side .k { color: var(--faint); }
 .ntable-side .bl { text-decoration: underline; text-decoration-color: var(--border-strong); text-underline-offset: 2px; }
