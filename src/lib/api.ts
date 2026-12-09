@@ -454,7 +454,7 @@ export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
 /** Downloads and installs the update; the app restarts on success. */
 export const updateInstall = () => invoke<void>("update_install");
 
-export interface TableRow { path: string; rel: string; folder: string; modified_ms: number; props: [string, string][] }
+export interface TableRow { path: string; rel: string; folder: string; modified_ms: number; created_ms: number; text: string; props: [string, string][] }
 export const notesTable = () => invoke<TableRow[]>("notes_table");
 
 // Mac Calendar + Reminders (EventKit, local only). Fields are snake_case as Rust sends them.

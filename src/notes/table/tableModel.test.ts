@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { TableRow } from "../../lib/api";
-import { DEFAULT_VIEW, applyView, clampIndex, columns, folders, nextSort, noteName, statusValues } from "./tableModel";
+import { DEFAULT_VIEW, applyView, clampIndex, columns, folders, nextSort, noteName, nextUntitled, previewBlocks, rowTags, rowWords, statusValues } from "./tableModel";
 
 const row = (rel: string, modified_ms: number, props: [string, string][] = []): TableRow => {
   const i = rel.lastIndexOf("/");
-  return { path: "/d/" + rel, rel, folder: i < 0 ? "" : rel.slice(0, i), modified_ms, props };
+  return { path: "/d/" + rel, rel, folder: i < 0 ? "" : rel.slice(0, i), modified_ms, created_ms: modified_ms, text: "", props };
 };
 
 describe("columns", () => {
@@ -69,5 +69,53 @@ describe("helpers", () => {
     expect(clampIndex(5, 2)).toBe(1);
     expect(clampIndex(0, 0)).toBe(-1);
     expect(clampIndex(-3, 2)).toBe(0);
+  });
+});
+
+describe("tags, words, preview", () => {
+  const withText = (rel: string, text: string, props: [string, string][] = []): TableRow => ({ ...row(rel, 1, props), text });
+  it("rowTags merges frontmatter and body, lowercased and deduped", () => {
+    const r = withText("a.md", "---\ntags: Big, #ideas\n---\nhi #IDEAS and #work", [["tags", "Big, #ideas"]]);
+    expect(rowTags(r)).toEqual(["big", "ideas", "work"]);
+    expect(rowTags(withText("b.md", "plain"))).toEqual([]);
+  });
+  it("rowTags ignores #values inside frontmatter", () => {
+    expect(rowTags(withText("c.md", "---\ncolor: #ff0000\n---\nbody", [["color", "#ff0000"]]))).toEqual([]);
+  });
+  it("rowWords skips frontmatter", () => {
+    expect(rowWords(withText("a.md", "---\na: 1\n---\none two three"))).toBe(3);
+  });
+  it("previewBlocks strips frontmatter and types lines", () => {
+    const t = "---\na: 1\n---\n# Head\n\nText here\n- item\n- [x] done\n- [ ] open\nlast";
+    expect(previewBlocks(t, 10)).toEqual([
+      { kind: "heading", text: "Head" },
+      { kind: "paragraph", text: "Text here" },
+      { kind: "bullet", text: "item" },
+      { kind: "todo", text: "done", done: true },
+      { kind: "todo", text: "open", done: false },
+      { kind: "paragraph", text: "last" },
+    ]);
+    expect(previewBlocks(t, 2)).toHaveLength(2);
+  });
+  it("tags column replaces a frontmatter tags column", () => {
+    expect(columns([row("a.md", 1, [["tags", "x"], ["b", "1"]])]).map((c) => c.key)).toEqual(["b"]);
+  });
+  it("filter matches tags; sorts by folder, tags, words", () => {
+    const rows = [
+      withText("z/a.md", "one two #beta"),
+      withText("b.md", "one #alpha"),
+      withText("m/c.md", "one two three four"),
+    ];
+    const s = (key: string, desc = false) => applyView(rows, [], { ...DEFAULT_VIEW, sort: { key, desc } }).map((r) => r.rel);
+    expect(applyView(rows, [], { ...DEFAULT_VIEW, text: "alp" }).map((r) => r.rel)).toEqual(["b.md"]);
+    expect(s("folder")).toEqual(["m/c.md", "z/a.md", "b.md"]);
+    expect(s("words")).toEqual(["b.md", "z/a.md", "m/c.md"]);
+    expect(s("words", true)).toEqual(["m/c.md", "z/a.md", "b.md"]);
+    expect(s("tags")).toEqual(["b.md", "z/a.md", "m/c.md"]);
+  });
+  it("nextUntitled picks the first free top-level name", () => {
+    expect(nextUntitled([])).toBe("Untitled");
+    expect(nextUntitled([row("Untitled.md", 1), row("Untitled 2.md", 1), row("x/Untitled 3.md", 1)])).toBe("Untitled 3");
+    expect(nextUntitled([], 1)).toBe("Untitled 2");
   });
 });
