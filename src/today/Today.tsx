@@ -4,21 +4,22 @@ import * as api from "../lib/api";
 import { CaptureInput } from "./CaptureInput";
 import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
-import { HabitChips, HabitsGlance, useHabitsToday } from "./HabitsTodayCard";
-import { WeatherCard } from "./WeatherCard";
-import { StocksCard } from "./StocksCard";
+import { HabitChips, useHabitsToday } from "./HabitsTodayCard";
+import { GlanceLine } from "./GlanceLine";
+import { SetupLine, useSetupMissing } from "./SetupLine";
 import { NewsCard } from "./NewsCard";
-import { RemindersCard, ScheduleCard, useCalendarDay } from "./CalendarCard";
+import { RemindersCard, ScheduleCard, calendarView, useCalendarDay } from "./CalendarCard";
 import { Card } from "./Card";
 import { onThisDay } from "../notes/daily";
 import { SceneBackdrop } from "../theme/SceneBackdrop";
 
-/** Today: a glance strip (weather, habits, stocks), the capture field, then schedule and habits (left) and the news (right). */
+/** Today: a daily page. Main column: header, glance line, setup line, capture. Side column: schedule, habits, on this day, reminders, news. */
 export function Today() {
   const [notes, setNotes] = useState<api.NoteMeta[]>([]);
   const [now, setNow] = useState(() => new Date());
   const habits = useHabitsToday();
   const calendar = useCalendarDay();
+  const missing = useSetupMissing(habits.rows.length === 0, calendarView(calendar.status) === "connect");
 
   const refresh = async () => {
     setNotes(await api.listNotes());
@@ -55,28 +56,43 @@ export function Today() {
   const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
   return (
-    <div className="today">
+    <div
+      className="today"
+      onKeyDown={(e) => {
+        if (e.metaKey && e.key === "Enter") {
+          e.preventDefault();
+          void openToday();
+        }
+      }}
+    >
       <SceneBackdrop />
       <div className="today-page">
-        <header className="today-header">
-          <h1>
-            <button className="today-title" onClick={() => void openToday()} title="Open today's page">
-              {date}
-            </button>
-          </h1>
-        </header>
-
-        <div className="glance">
-          <WeatherCard />
-          <HabitsGlance data={habits} />
-          <StocksCard />
-        </div>
-
-        <CaptureInput onSaved={refresh} autoFocus voice />
-
-        <div className="today-zones">
-          <div className="today-col">
+        <div className="today-grid">
+          <div className="today-main">
+            <header className="today-header">
+              <h1>
+                <button className="today-title" onClick={() => void openToday()}>
+                  {date}
+                </button>
+              </h1>
+              <span className="today-hint">
+                open page <kbd>⌘↵</kbd>
+              </span>
+            </header>
+            <GlanceLine habits={habits} />
+            <SetupLine
+              missing={missing}
+              onConnect={() => void api.calendarRequestAccess().then(calendar.reload, () => {})}
+            />
+            <CaptureInput onSaved={refresh} autoFocus voice />
+            <section className="today-sec">
+              <h2 className="today-label">Today so far</h2>
+              <p className="today-feed-empty">Nothing yet. Capture a thought above.</p>
+            </section>
+          </div>
+          <aside className="today-side">
             <ScheduleCard {...calendar} />
+            <RemindersCard {...calendar} />
             <HabitChips data={habits} />
             {past.length > 0 && (
               <Card title="On this day">
@@ -88,11 +104,8 @@ export function Today() {
                 ))}
               </Card>
             )}
-          </div>
-          <div className="today-col">
-            <RemindersCard {...calendar} />
             <NewsCard />
-          </div>
+          </aside>
         </div>
       </div>
     </div>
