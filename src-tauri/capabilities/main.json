@@ -119,6 +119,7 @@
     "allow-event-save",
     "allow-event-delete",
     "allow-reminder-save",
+    "allow-reminder-list-create",
     "allow-reminder-set-done",
     "allow-reminder-delete",
     "allow-reminders-done"
