@@ -68,6 +68,8 @@ pub trait CalendarStore: Send + Sync {
     fn save_reminder(&self, r: &CalReminder) -> Result<CalReminder, String>;
     fn delete_reminder(&self, id: &str) -> Result<(), String>;
     fn set_done(&self, id: &str, done: bool) -> Result<(), String>;
+    /// A new Reminders list, in the same account as the default list.
+    fn create_list(&self, title: &str) -> Result<CalSource, String>;
     /// The given ids whose reminders are completed. Unknown ids are skipped.
     fn done_ids(&self, ids: &[String]) -> Result<Vec<String>, String>;
 }
@@ -125,6 +127,11 @@ pub fn save_reminder_checked(
     s.save_reminder(&CalReminder { title, ..r.clone() })
 }
 
+pub fn create_list_checked(s: &dyn CalendarStore, title: &str) -> Result<CalSource, String> {
+    require_access(s)?;
+    s.create_list(&clean_title(title)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -177,6 +184,15 @@ mod tests {
         }
         fn done_ids(&self, _: &[String]) -> Result<Vec<String>, String> {
             Ok(vec![])
+        }
+        fn create_list(&self, title: &str) -> Result<CalSource, String> {
+            Ok(CalSource {
+                id: "new".into(),
+                title: title.into(),
+                writable: true,
+                is_default: false,
+                kind: "reminder".into(),
+            })
         }
     }
 
@@ -284,6 +300,21 @@ mod tests {
                 "Calendar access is off"
             );
         }
+    }
+
+    #[test]
+    fn create_list_trims_and_needs_a_name_and_access() {
+        let s = FakeStore::new(Access::Granted);
+        assert_eq!(
+            create_list_checked(&s, "  Groceries ").unwrap().title,
+            "Groceries"
+        );
+        assert_eq!(create_list_checked(&s, "  ").unwrap_err(), "Add a title");
+        let off = FakeStore::new(Access::Denied);
+        assert_eq!(
+            create_list_checked(&off, "x").unwrap_err(),
+            "Calendar access is off"
+        );
     }
 
     #[test]

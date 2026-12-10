@@ -402,6 +402,29 @@ impl CalendarStore for EventKitStore {
         })
     }
 
+    fn create_list(&self, title: &str) -> Result<CalSource, String> {
+        self.with(|s| {
+            // SAFETY: plain reads and setters on a new calendar of this store.
+            unsafe {
+                let source = s
+                    .defaultCalendarForNewReminders()
+                    .and_then(|c| c.source())
+                    .ok_or("No default list")?;
+                let list = EKCalendar::calendarForEntityType_eventStore(EKEntityType::Reminder, s);
+                list.setTitle(&NSString::from_str(title));
+                list.setSource(Some(&source));
+                s.saveCalendar_commit_error(&list, true).map_err(ns_err)?;
+                Ok(CalSource {
+                    id: list.calendarIdentifier().to_string(),
+                    title: title.into(),
+                    writable: true,
+                    is_default: false,
+                    kind: "reminder".into(),
+                })
+            }
+        })
+    }
+
     fn delete_reminder(&self, id: &str) -> Result<(), String> {
         self.with(|s| {
             let rem = Self::reminder(s, id)?;
