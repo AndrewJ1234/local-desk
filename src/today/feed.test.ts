@@ -25,6 +25,10 @@ describe("dayFeed", () => {
     });
     expect(rows).toEqual([{ kind: "Spent", time: "12:30", text: "Lunch · Card", cents: 1450 }]);
   });
+  it("leaves out an empty account", () => {
+    const rows = dayFeed({ ...base, entries: [entry("2026-12-09", "08:00", "Coffee", "", 450)] });
+    expect(rows).toEqual([{ kind: "Spent", time: "08:00", text: "Coffee", cents: 450 }]);
+  });
   it("maps notes edited today, dropping old and the daily note", () => {
     const t = new Date(2026, 11, 9, 14, 5).getTime();
     const rows = dayFeed({

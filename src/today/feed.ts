@@ -29,7 +29,7 @@ export function dayFeed(i: {
     ...i.captures.map((c) => ({ kind: "Thought" as const, time: c.time, text: c.text, line: c.line })),
     ...i.entries
       .filter((e) => e.day === i.today)
-      .map((e) => ({ kind: "Spent" as const, time: e.time, text: `${e.item} · ${e.account}`, cents: e.cents })),
+      .map((e) => ({ kind: "Spent" as const, time: e.time, text: [e.item, e.account].filter(Boolean).join(" · "), cents: e.cents })),
     ...i.notes
       .filter((n) => n.modified_ms >= i.midnightMs && n.path !== i.dailyPath)
       .map((n) => {
