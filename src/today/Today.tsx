@@ -6,6 +6,7 @@ import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
 import { HabitChips, useHabitsToday } from "./HabitsTodayCard";
 import { GlanceLine } from "./GlanceLine";
+import { TodayFeed } from "./TodayFeed";
 import { SetupLine, useSetupMissing } from "./SetupLine";
 import { NewsCard } from "./NewsCard";
 import { RemindersCard, ScheduleCard, calendarView, useCalendarDay } from "./CalendarCard";
@@ -90,7 +91,7 @@ export function Today() {
             <CaptureInput onSaved={refresh} autoFocus voice />
             <section className="today-sec">
               <h2 className="today-label">Today so far</h2>
-              <p className="today-feed-empty">Your day fills in as you work: thoughts, notes, spending, time.</p>
+              <TodayFeed notes={notes} />
             </section>
           </div>
           <aside className="today-side">
