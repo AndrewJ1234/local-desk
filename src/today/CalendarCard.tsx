@@ -282,6 +282,9 @@ export function dueLabel(r: api.CalReminder, now: Date): { text: string; late: b
 /** Reminders not yet ticked; ids in `done` that are no longer listed don't count. */
 export const remindersLeft = (reminders: api.CalReminder[], done: Set<string>) => reminders.filter((r) => !done.has(r.id)).length;
 
+/** The picker's last option: switches it to a name field for a new Reminders list. */
+const NEW_LIST = "\u0000new";
+
 export function RemindersCard({ status, view, sources, reload }: ReturnType<typeof useCalendarDay>) {
   const [now, setNow] = useState(() => new Date());
   const [edit, setEdit] = useState<api.CalReminder | null>(null);
@@ -289,6 +292,7 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
   const [done, setDone] = useState<Set<string>>(new Set());
   const [text, setText] = useState("");
   const [listId, setListId] = useState(""); // "" = the default Reminders list
+  const [newList, setNewList] = useState<string | null>(null); // the name being typed for a new list
   // Hooks stay above the early return below.
   const busy = useRef(false);
   const [armed, confirm] = useConfirm(edit?.id);
@@ -340,6 +344,21 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
       await reload();
     } catch (e) {
       setError(String(e)); // keep the text so nothing is lost
+    } finally {
+      busy.current = false;
+    }
+  };
+  const createList = async () => {
+    if (busy.current || !newList?.trim()) return;
+    busy.current = true;
+    try {
+      const made = await api.reminderListCreate(newList);
+      setNewList(null);
+      setListId(made.id);
+      setError(null);
+      await reload();
+    } catch (e) {
+      setError(String(e));
     } finally {
       busy.current = false;
     }
@@ -444,14 +463,38 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
             }
           }}
         />
-        {lists.length > 1 && (
-          <select className="rem-list" aria-label="Reminder list" value={listId} onChange={(e) => setListId(e.target.value)}>
+        {newList !== null ? (
+          <input
+            className="card-input rem-list"
+            autoFocus
+            value={newList}
+            placeholder="List name"
+            aria-label="New list name"
+            onChange={(e) => setNewList(e.target.value)}
+            onBlur={() => setNewList(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void createList();
+              } else if (e.key === "Escape") {
+                setNewList(null);
+              }
+            }}
+          />
+        ) : (
+          <select
+            className="rem-list"
+            aria-label="Reminder list"
+            value={listId}
+            onChange={(e) => (e.target.value === NEW_LIST ? setNewList("") : setListId(e.target.value))}
+          >
             <option value="">Default list</option>
             {lists.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.title}
               </option>
             ))}
+            <option value={NEW_LIST}>New list…</option>
           </select>
         )}
         {parsed && <span className="sched-preview">{describe(parsed, now)}</span>}
