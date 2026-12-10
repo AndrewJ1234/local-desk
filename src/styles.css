@@ -575,7 +575,6 @@ body.resizing {
 /* Content caps at 1040px and centres, so wide windows keep a calm measure. */
 .today-page { max-width: 1040px; margin: 0 auto; padding: 36px 40px 48px; position: relative; z-index: 1; }
 
-.today-header { margin-bottom: 22px; }
 .today-header h1 {
   margin: 0;
   font-size: var(--fs-display);
@@ -612,52 +611,20 @@ body.resizing {
   transition: background 0.12s var(--ease);
 }
 
-/* Glance strip: three cells in one hairline frame. */
-.glance {
-  display: grid;
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr);
-  margin-bottom: 22px;
-  border: 1px solid color-mix(in srgb, var(--second), var(--text) 14%);
-  border-radius: var(--radius-lg);
-  background: var(--second);
-}
-.glance-cell { min-width: 0; padding: 14px 18px; }
-.glance-cell + .glance-cell { border-left: 1px solid color-mix(in srgb, var(--second), var(--text) 14%); }
-.glance-cell .today-label { margin-bottom: 6px; }
-.glance .card-rows li.glance-big { min-height: 0; padding-top: 0; padding-bottom: 0; font-size: 28px; font-weight: 500; letter-spacing: -0.02em; line-height: 32px; font-variant-numeric: tabular-nums; }
-.glance-big small { margin-left: 6px; color: var(--muted); font-size: 13px; font-weight: 400; letter-spacing: 0; }
-.glance .card-rows li.glance-big.card-faint { color: var(--faint); }
-.glance-add { color: var(--muted); }
-.glance-add:hover { text-decoration: underline; }
-.glance-line kbd { color: var(--faint); font: inherit; font-size: 11.5px; }
-.glance .card-rows li.glance-spark { min-height: 0; padding-top: 0; padding-bottom: 0; margin-top: 10px; }
-.glance-spark svg { display: block; width: 100%; height: 28px; overflow: visible; }
-.glance-spark polyline { fill: none; stroke: var(--muted); stroke-width: 1.4; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-.glance-spark polyline.on { stroke: var(--accent); stroke-width: 1.6; }
-.glance .card-rows li.glance-line { display: block; min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 18px; margin-top: 4px; color: var(--muted); font-size: 12.5px; }
-.glance-line b { color: var(--text); font-weight: 500; }
-.glance .card-rows li.glance-city { display: grid; grid-template-columns: minmax(0, 1fr) 18px 34px 72px; align-items: baseline; gap: 6px; min-height: 0; padding-top: 0; padding-bottom: 0; line-height: 20px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
-.glance .card-rows li.glance-line + li.glance-city { margin-top: 10px; }
-.glance-city-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.glance-city .weather-glyph { font-size: 13px; line-height: 20px; }
-.glance-city .card-link { grid-column: 1 / -1; text-align: left; }
-.glance-city > span.card-faint { text-align: right; }
-.glance-city > span.card-faint:nth-child(2) { grid-column: 3; text-align: left; }
-.glance .card-rows li { min-height: 24px; padding: 2px 8px; }
-
-.today-zones {
-  display: grid;
-  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
-  align-items: start;
-  gap: 40px;
-  margin-top: 28px;
-}
-/* One minmax(0) track: an auto track grows to the longest unwrapped headline and overflows the window. */
-.today-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
+/* Two columns: main (header, glance line, setup, capture) and a narrow side column. */
+.today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 40px; }
+.today-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
+.today-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
+.today-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.today-hint { color: var(--faint); font-size: var(--fs-meta); }
+.today-hint kbd, .setup-line kbd { color: var(--faint); font: inherit; font-size: 11.5px; }
+.glance-line-row { color: var(--muted); font-size: 13px; line-height: 20px; }
+.glance-line-row .stale { color: var(--faint); }
+.setup-line { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.today-feed-empty { margin: 0; color: var(--muted); font-size: 13.5px; }
 @media (max-width: 760px) {
   .today-page { padding: 28px 20px 40px; }
-  .glance, .today-zones { grid-template-columns: minmax(0, 1fr); }
-  .glance-cell + .glance-cell { border-left: 0; border-top: 1px solid color-mix(in srgb, var(--second), var(--text) 14%); }
+  .today-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Habit pills: the whole pill is the button. */
@@ -727,7 +694,7 @@ body.resizing {
 .today .capture-input { margin: 0; }
 .today .capture-field { align-items: center; min-height: 48px; padding: 12px 14px 12px 16px; border-color: var(--border); border-radius: var(--radius-lg); }
 .today .capture-field textarea { font-size: 15px; }
-.today .capture-field:focus-within { border-color: var(--border-strong); }
+.today .capture-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .capture-field {
   display: flex;
   align-items: flex-start;
@@ -942,7 +909,7 @@ html.capture-root, html.capture-root body { background: transparent; }
   letter-spacing: inherit;
   color: inherit;
 }
-.today-title:hover { background: none; color: var(--muted); }
+.today-title:hover { background: none; text-decoration: underline; }
 .today-title:active { background: none; }
 
 /* Backlinks + similar thoughts strip under a note. */
