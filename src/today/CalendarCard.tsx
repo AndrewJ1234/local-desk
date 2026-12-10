@@ -91,21 +91,13 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
   }, []);
 
   const mode = calendarView(status);
-  if (mode === "connect")
-    return (
-      <Card title="Schedule">
-        <li>
-          <span className="card-grow card-faint">Connect your Mac calendar</span>
-          <button onClick={() => void api.calendarRequestAccess().then(reload, () => {})}>Allow</button>
-        </li>
-      </Card>
-    );
+  if (mode === "connect") return null; // the setup line carries "Connect Calendar"
   if (mode === "settings")
     return (
       <Card title="Schedule">
         <li>
           <button className="card-link card-faint" onClick={() => void api.calendarOpenSettings().catch(() => {})}>
-            Calendar access is off — open System Settings
+            Open Settings to allow Calendar
           </button>
         </li>
       </Card>
