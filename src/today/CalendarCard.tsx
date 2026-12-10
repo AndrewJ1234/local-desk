@@ -4,7 +4,6 @@ import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
 import { iso } from "../habits/stats";
 import { describe, parseQuickAdd } from "../calendar/quickAdd";
-import { layout, nowOffset } from "../calendar/dayGrid";
 import { Card, useRefresh } from "./Card";
 import "./calendar.css";
 
@@ -39,12 +38,6 @@ export function useCalendarDay() {
   return { status, view, sources, reload };
 }
 
-const HOUR_PX = 24;
-const hourLabel = (h: number, withSuffix: boolean) => `${h % 12 || 12}${withSuffix ? (h % 24 < 12 ? " am" : " pm") : ""}`;
-const clock = (ms: number) => {
-  const d = new Date(ms);
-  return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
 const pad = (n: number) => String(n).padStart(2, "0");
 /** ms → the value of a datetime-local (or date, when all-day) input, in local time. */
 const toInput = (ms: number, allDay: boolean) => {
@@ -104,10 +97,8 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
     );
 
   const events = view?.events ?? [];
-  const byId = new Map(events.map((e) => [e.id, e]));
-  const { allDay, blocks, range } = layout(events, now);
-  const span = range.endHour - range.startHour;
-  const line = nowOffset(now, range);
+  const allDay = events.filter((e) => e.all_day);
+  const timed = events.filter((e) => !e.all_day).sort((a, b) => a.start_ms - b.start_ms);
   const t = now.getTime();
   const writable = sources.filter((s) => s.kind === "event" && s.writable);
 
@@ -165,51 +156,28 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
     }
   };
 
-  const labels: number[] = [];
-  for (let h = range.startHour; h < range.endHour; h += 2) labels.push(h);
   const state = (e: api.CalEvent) => (e.end_ms <= t ? " past" : e.start_ms <= t ? " now" : "");
 
   return (
-    <Card title="Schedule" meta={`${hourLabel(range.startHour, true)} – ${hourLabel(range.endHour, true)}`} className="sched">
+    <Card title="Schedule" meta="today" className="sched">
       {allDay.length > 0 && (
         <li className="sched-allday">
-          {allDay.map((id) => {
-            const e = byId.get(id)!;
-            return (
-              <button key={id} className={`sched-chip${edit?.id === id ? " sel" : ""}`} onClick={() => open(e)}>
-                {e.title}
-              </button>
-            );
-          })}
+          {allDay.map((e) => (
+            <button key={e.id} className={`sched-chip${edit?.id === e.id ? " sel" : ""}`} onClick={() => open(e)}>
+              {e.title}
+            </button>
+          ))}
         </li>
       )}
-      <li className="sched-hours" style={{ height: span * HOUR_PX }}>
-        {labels.map((h, i) => (
-          <div key={h} className="sched-hr" style={{ top: (h - range.startHour) * HOUR_PX }}>
-            <span>{hourLabel(h, i === 0 || (h >= 12 && labels[i - 1] < 12))}</span>
-          </div>
-        ))}
-        {blocks.map((b) => {
-          const e = byId.get(b.id)!;
-          return (
-            <button
-              key={b.id}
-              className={`sched-blk${state(e)}${edit?.id === b.id ? " sel" : ""}`}
-              style={{
-                top: `${b.top * 100}%`,
-                height: `${b.height * 100}%`,
-                left: `calc(6px + (100% - 10px) * ${b.col / b.cols})`,
-                width: `calc((100% - 10px) / ${b.cols} - 2px)`,
-              }}
-              onClick={() => open(e)}
-            >
-              {e.title}
-              <small>{clock(e.start_ms)}</small>
-            </button>
-          );
-        })}
-        {line !== null && <div className="sched-now" style={{ top: `${line * 100}%` }} />}
-      </li>
+      {timed.map((e) => (
+        <li key={e.id}>
+          <button className={`sched-row${state(e)}${edit?.id === e.id ? " sel" : ""}`} onClick={() => open(e)}>
+            <span className="sched-time">{timeText(new Date(e.start_ms))}</span>
+            <span className="card-grow card-ellipsis">{e.title}</span>
+          </button>
+        </li>
+      ))}
+      {timed.length === 0 && allDay.length === 0 && <li className="card-faint">No events today</li>}
 
       {edit && (
         <li

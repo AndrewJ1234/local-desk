@@ -1,36 +1,22 @@
-/* Schedule: mini day view (layout C). Neutral blocks, accent only for now. */
-.today-sec.sched .card-rows li { margin: 0; padding: 0; min-height: 0; border-radius: 0; }
-
-.today-sec.sched .card-rows li.sched-allday { flex-wrap: wrap; gap: 4px; margin: 0 0 6px 42px; }
-.sched-chip,
-.sched-blk {
-  border-radius: 5px;
-  /* Opaque, so hour lines don't show through. */
-  background: color-mix(in srgb, var(--sidebar), var(--text) 6%);
+/* Schedule: today's events as a short list. Neutral rows, accent only for now. */
+.today-sec.sched .card-rows li.sched-allday { flex-wrap: wrap; gap: 4px; min-height: 0; margin-bottom: 4px; }
+.sched-chip {
+  padding: 2px 8px;
+  border: 0;
   border-left: 2px solid var(--muted);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--sidebar), var(--text) 6%);
   color: var(--text);
   font-size: 12px;
-  font-weight: 400;
   line-height: 16px;
-  text-align: left;
 }
-.sched-chip { padding: 2px 8px; }
+.sched-chip:hover, .sched-chip.sel { background: linear-gradient(var(--pressed), var(--pressed)), color-mix(in srgb, var(--sidebar), var(--text) 6%); }
+.sched-row { display: flex; align-items: baseline; gap: 10px; width: 100%; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.sched-time { width: 52px; flex: none; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.sched-row.past { color: var(--faint); }
+.sched-row.now .sched-time { color: var(--accent); }
+.today-sec.sched .card-rows li:has(.sched-row):hover, .today-sec.sched .card-rows li:has(.sched-row.sel) { background: var(--hover); }
 
-.today-sec.sched .card-rows li.sched-hours { display: block; position: relative; margin-left: 42px; border-left: 1px solid var(--border); }
-.sched-hr { position: absolute; left: -42px; right: 0; border-top: 1px solid var(--border); font-size: 11px; line-height: 14px; color: var(--faint); font-variant-numeric: tabular-nums; }
-.sched-hr span { display: inline-block; width: 38px; }
-
-.sched-blk { position: absolute; z-index: 1; min-height: 18px; overflow: hidden; padding: 1px 8px; white-space: nowrap; text-overflow: ellipsis; }
-.sched-blk small { margin-left: 6px; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
-.sched-blk.past { color: var(--faint); border-left-color: var(--border-strong); }
-.sched-blk.now { border-left-color: var(--accent); }
-.sched-chip:hover, .sched-blk:hover, .sched-chip.sel, .sched-blk.sel { background: linear-gradient(var(--pressed), var(--pressed)), color-mix(in srgb, var(--sidebar), var(--text) 6%); }
-
-/* Under the (opaque) blocks so event text stays readable; shows across empty grid space. */
-.sched-now { position: absolute; z-index: 0; left: -4px; right: 0; border-top: 1px solid var(--accent); pointer-events: none; }
-.sched-now::before { content: ""; position: absolute; left: -3px; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-
-/* Inline editor under the grid: label column + field column. */
 .today-sec.sched .card-rows li.sched-edit,
 .today-sec.rem .card-rows li.sched-edit {
   display: grid;
