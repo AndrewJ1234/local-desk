@@ -7,7 +7,8 @@ export type GlanceItem = { key: "weather" | "habits" | "stocks" | "spent"; text:
 export function weatherGlance(list: api.CityWeather[] | undefined, failed: boolean, unit: Unit): GlanceItem | "error" | null {
   const first = list?.[0];
   if (list && !first) return null;
-  if (!first?.now) return failed ? "error" : null;
+  if (!first) return failed ? "error" : null;
+  if (!first.now) return "error";
   const text = `${deg(first.now.temp_c, unit)}° ${first.city.label.split(",")[0]}`;
   return failed ? { key: "weather", text, stale: true } : { key: "weather", text };
 }

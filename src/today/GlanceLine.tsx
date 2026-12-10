@@ -35,14 +35,20 @@ export function GlanceLine({ habits }: { habits: ReturnType<typeof useHabitsToda
   useRefresh(() => void load(), 30 * 60_000);
   useEffect(() => on("weather-edit", () => setOpen(true)), []);
 
-  useRefresh(() => {
+  const loadMoney = () => {
     const day = iso(new Date());
     void api.moneyData(day, day).then((d) => setSpent(spentToday(d.entries, day)), () => {});
     void api
       .investData()
       .then((d) => setPct(portfolioPct(d.trades, d.prices)))
       .catch(() => {}); // keep the last value
-  }, 30 * 60_000);
+  };
+  useRefresh(loadMoney, 30 * 60_000);
+  // An entry added in Finance shows when the owner comes back to this window.
+  useEffect(() => {
+    window.addEventListener("focus", loadMoney);
+    return () => window.removeEventListener("focus", loadMoney);
+  }, []);
 
   const w = weatherGlance(list, failed, unit);
   const items: (GlanceItem | "error")[] = [];

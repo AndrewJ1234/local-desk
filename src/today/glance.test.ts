@@ -13,6 +13,10 @@ describe("weatherGlance", () => {
   it("is error when failed with no reading", () => {
     expect(weatherGlance(undefined, true, "c")).toBe("error");
   });
+  it("is error when the first city has no reading", () => {
+    const bad = [{ city: { label: "X" }, now: undefined }] as unknown as api.CityWeather[];
+    expect(weatherGlance(bad, false, "c")).toBe("error");
+  });
   it("shows first city, stale when failed", () => {
     expect(weatherGlance(ny, false, "c")).toEqual({ key: "weather", text: "5° New York" });
     expect(weatherGlance(ny, true, "c")).toMatchObject({ text: "5° New York", stale: true });
