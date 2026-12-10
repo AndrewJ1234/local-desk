@@ -53,6 +53,9 @@
 
 .today-sec.sched .card-rows li.sched-add { display: block; margin-top: 8px; }
 .sched-add .card-input { width: 100%; font-size: 12.5px; }
+.today-sec.rem .card-rows li.rem-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; margin-top: 8px; }
+.rem-add .sched-preview { grid-column: 1 / -1; }
+.rem-list { max-width: 96px; border: 0; background: none; color: var(--faint); font: inherit; font-size: 12px; }
 .sched-preview { display: block; padding: 4px 10px 0; color: var(--faint); font-size: 12px; }
 
 .rem-row { display: flex; align-items: center; gap: 8px; }

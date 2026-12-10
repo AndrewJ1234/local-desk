@@ -287,6 +287,8 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
   const [edit, setEdit] = useState<api.CalReminder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Set<string>>(new Set());
+  const [text, setText] = useState("");
+  const [listId, setListId] = useState(""); // "" = the default Reminders list
   // Hooks stay above the early return below.
   const busy = useRef(false);
   const [armed, confirm] = useConfirm(edit?.id);
@@ -326,6 +328,22 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
   };
   const save = () => edit && edit.title.trim() && void run(() => api.reminderSave(edit));
   const remove = () => edit && void run(() => api.reminderDelete(edit.id));
+  // Same parser as the schedule's quick add, read as a reminder: "call mom fri 6pm".
+  const parsed = text.trim() ? parseQuickAdd(`remind me ${text}`, now) : null;
+  const add = async () => {
+    if (busy.current || parsed?.kind !== "reminder") return;
+    busy.current = true;
+    try {
+      await api.reminderSave({ id: "", title: parsed.title, due_ms: parsed.due?.getTime() ?? null, due_has_time: parsed.dueHasTime, completed: false, list_id: listId, list: "", notes: "" });
+      setText("");
+      setError(null);
+      await reload();
+    } catch (e) {
+      setError(String(e)); // keep the text so nothing is lost
+    } finally {
+      busy.current = false;
+    }
+  };
   // The row stays struck through until the next reload drops it.
   const tick = async (id: string) => {
     try {
@@ -410,6 +428,34 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
           </div>
         </li>
       )}
+
+      <li className="sched-add rem-add">
+        <input
+          className="card-input"
+          value={text}
+          placeholder={'New reminder: "call mom fri 6pm"'}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void add();
+            } else if (e.key === "Escape") {
+              setText("");
+            }
+          }}
+        />
+        {lists.length > 1 && (
+          <select className="rem-list" aria-label="Reminder list" value={listId} onChange={(e) => setListId(e.target.value)}>
+            <option value="">Default list</option>
+            {lists.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+              </option>
+            ))}
+          </select>
+        )}
+        {parsed && <span className="sched-preview">{describe(parsed, now)}</span>}
+      </li>
     </Card>
   );
 }
