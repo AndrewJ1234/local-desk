@@ -615,6 +615,7 @@ body.resizing {
 .today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 40px; }
 .today-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .today-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
+.today-main > .today-sec + .today-sec { margin-top: 14px; }
 .today-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 8px; }
 .today-hint { color: var(--faint); font-size: var(--fs-meta); }
 .today-hint kbd, .setup-line kbd { color: var(--faint); font: inherit; font-size: 11.5px; }
