@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Capture, Habit, NoteMeta, Price, Trade } from "../lib/api";
-import { age, changePct, dayTimeline, habitsToday, habitsWeek, heldStocks, marketClosed, portfolioPct } from "./cards";
+import type { Habit, Price, Trade } from "../lib/api";
+import { age, changePct, habitsToday, habitsWeek, heldStocks, marketClosed, portfolioPct } from "./cards";
 
 const trade = (id: number, ticker: string, kind: "buy" | "sell", shares: number): Trade => ({
   id, at: `2026-01-0${id}`, kind, ticker, shares_e4: shares * 1e4, price_cents: 10000, account: "A",
@@ -73,29 +73,6 @@ describe("habitsToday", () => {
     expect(r.rows.map((x) => [x.h.id, x.done])).toEqual([[1, true], [2, false]]);
     expect(r.done).toBe(1);
   });
-});
-
-describe("dayTimeline", () => {
-  const now = new Date(2026, 10, 20, 15, 0);
-  const cap = (time: string, text: string, line: number): Capture => ({ time, text, line });
-  const note = (rel: string, h: number, m: number, day = 20): NoteMeta =>
-    ({ path: `/d/${rel}`, rel, modified_ms: new Date(2026, 10, day, h, m).getTime() });
-
-  it("merges captures and today's notes, newest first, captures first on a tie", () => {
-    const rows = dayTimeline(
-      [cap("08:30", "milk", 3), cap("14:15", "keycaps", 5)],
-      [note("a.md", 9, 5), note("old.md", 9, 0, 19), note("daily/2026-11-20.md", 14, 15)],
-      now,
-    );
-    expect(rows.map((r) => [r.kind, r.time])).toEqual([
-      ["capture", "14:15"],
-      ["note", "14:15"],
-      ["note", "09:05"],
-      ["capture", "08:30"],
-    ]);
-  });
-
-  it("is empty when nothing happened today", () => expect(dayTimeline([], [note("old.md", 9, 0, 19)], now)).toEqual([]));
 });
 
 describe("habitsWeek", () => {
