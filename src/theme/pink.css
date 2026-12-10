@@ -1,6 +1,6 @@
 /* ==========================================================================
    Pink theme: light pink chrome around white panes, a dark icon bar and a
-   hot-pink status bar (copied from the owner's VS Code screenshot).
+   light status bar with a hot-pink accent (copied from the owner's VS Code screenshot).
    Redefines the tokens from styles.css; theme.ts sets <html data-theme>.
    ========================================================================== */
 :root[data-theme="pink"] {
@@ -23,7 +23,7 @@
 
   --text: #3b3b3b;
   --muted: #6b4f59;    /* 5.1:1 on --sidebar */
-  --faint: #7d5f6a;    /* 4.0:1 on --sidebar */
+  --faint: #735660;    /* 4.5:1 on --sidebar, 6.5:1 on --bg */
 
   --accent: #fd4674;
   --accent-hover: #ff6b90;
@@ -60,19 +60,14 @@
   --syn-invalid: #cd3131;
 }
 
-/* Hot-pink status bar with white text. */
+/* Light status bar on the page colors; only the dot and active icon are hot pink. */
 :root[data-theme="pink"] .statusbar {
-  --chrome: #fd4674;
-  --hover: rgba(255, 255, 255, 0.15);
-  --text: #ffffff;
-  --muted: #ffffff;
-  --faint: #ffffff;
-  --accent: #ffffff; /* the open panel's icon: white on a lighter square */
-  --border: transparent;
+  --chrome: var(--bg);
+  --accent: #fd4674;
 }
 
 /* Inside every page the accent is teal, so Pink panes have three colors:
-   white, pale pink, teal. The status bar and sidebar keep the hot pink. */
+   white, pale pink, teal. The status bar is light and the sidebar keeps the hot pink. */
 :root[data-theme="pink"] .workspace {
   --accent: #1f9e8f;
   --accent-hover: #26b3a2;

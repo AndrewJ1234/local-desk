@@ -29,6 +29,7 @@ export function NewsCard() {
   const [lists, setLists] = useState<Partial<Record<Group, api.Headline[]>>>({});
   const [updated, setUpdated] = useState<Date | null>(null);
   const [failed, setFailed] = useState(false);
+  const [all, setAll] = useState(false);
 
   const load = (g: Group) =>
     api.todayNews(g).then(
@@ -43,6 +44,7 @@ export function NewsCard() {
 
   const choose = (g: Group) => {
     setGroup(g);
+    setAll(false);
     try {
       localStorage.setItem("todayNews", g);
     } catch {
@@ -66,7 +68,7 @@ export function NewsCard() {
   return (
     <Card title={switcher} meta={updated ? `updated ${updated.getHours()}:${String(updated.getMinutes()).padStart(2, "0")}` : undefined}>
       {rows?.length ? (
-        rows.map((h, i) => (
+        (all ? rows : rows.slice(0, 3)).map((h, i) => (
           <li key={`${h.link}-${i}`} className="card-pick news-row" title={h.title} onClick={() => openInBrowser(h.link)}>
             <span className="news-title">{h.title}</span>
             <span className="news-src">{[h.source, age(h.published, now)].filter(Boolean).join(" · ")}</span>
@@ -74,6 +76,13 @@ export function NewsCard() {
         ))
       ) : (
         <li className="card-faint">{failed ? "Can't reach the news right now." : rows ? "No headlines." : "Loading…"}</li>
+      )}
+      {!all && rows && rows.length > 3 && (
+        <li>
+          <button className="card-link" onClick={() => setAll(true)}>
+            {rows.length - 3} more
+          </button>
+        </li>
       )}
     </Card>
   );
