@@ -465,7 +465,7 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
         />
         {newList !== null ? (
           <input
-            className="card-input rem-list"
+            className="rem-list"
             autoFocus
             value={newList}
             placeholder="List name"
