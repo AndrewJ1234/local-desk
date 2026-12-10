@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
 import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
+import { Icon } from "../shell/Icon";
 import { iso } from "../habits/stats";
 import { describe, parseQuickAdd } from "../calendar/quickAdd";
 import { Card, useRefresh } from "./Card";
@@ -282,9 +283,6 @@ export function dueLabel(r: api.CalReminder, now: Date): { text: string; late: b
 /** Reminders not yet ticked; ids in `done` that are no longer listed don't count. */
 export const remindersLeft = (reminders: api.CalReminder[], done: Set<string>) => reminders.filter((r) => !done.has(r.id)).length;
 
-/** The picker's last option: switches it to a name field for a new Reminders list. */
-const NEW_LIST = "\u0000new";
-
 export function RemindersCard({ status, view, sources, reload }: ReturnType<typeof useCalendarDay>) {
   const [now, setNow] = useState(() => new Date());
   const [edit, setEdit] = useState<api.CalReminder | null>(null);
@@ -482,20 +480,19 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
             }}
           />
         ) : (
-          <select
-            className="rem-list"
-            aria-label="Reminder list"
-            value={listId}
-            onChange={(e) => (e.target.value === NEW_LIST ? setNewList("") : setListId(e.target.value))}
-          >
-            <option value="">Default list</option>
-            {lists.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.title}
-              </option>
-            ))}
-            <option value={NEW_LIST}>New list…</option>
-          </select>
+          <>
+            <select className="rem-list" aria-label="Reminder list" value={listId} onChange={(e) => setListId(e.target.value)}>
+              <option value="">Default list</option>
+              {lists.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.title}
+                </option>
+              ))}
+            </select>
+            <button className="icon-btn rem-new" title="New list" aria-label="New list" onClick={() => setNewList("")}>
+              <Icon name="plus" size={12} />
+            </button>
+          </>
         )}
         {parsed && <span className="sched-preview">{describe(parsed, now)}</span>}
       </li>
