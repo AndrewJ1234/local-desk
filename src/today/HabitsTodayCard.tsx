@@ -2,9 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import { on, emit } from "../lib/events";
 import { addDays, iso, type Marks } from "../habits/stats";
-import { shell } from "../shell/actions";
-import { Spark } from "./Spark";
-import { Card, useRefresh } from "./Card";
+import { useRefresh } from "./Card";
 import { habitsToday, habitsWeek } from "./cards";
 
 /** Today's marked habits, shared by the glance strip and the habit pills. */
@@ -46,35 +44,6 @@ export function useHabitsToday() {
   return { rows, done, week, toggle, loaded };
 }
 type HabitsToday = ReturnType<typeof useHabitsToday>;
-
-/** Glance strip cell: "2 of 4 today", the current streak, and a 7-day line. */
-export function HabitsGlance({ data: { rows, done, week } }: { data: HabitsToday }) {
-  return (
-    <Card className="glance-cell" title="Habits" meta={rows.length ? "7 days" : undefined}>
-      {rows.length ? (
-        <>
-          <li className="glance-big">
-            {done}
-            <small>of {rows.length} today</small>
-          </li>
-          <li className="glance-line">{week.streak ? `Streak ${week.streak} day${week.streak === 1 ? "" : "s"}` : "No streak yet"}</li>
-          <Spark values={week.days} accent />
-        </>
-      ) : (
-        <>
-          <li className="glance-big card-faint">—</li>
-          <li className="glance-line">No habits yet</li>
-          <li className="glance-line">
-            <button className="card-link glance-add" onClick={() => shell.switchWorkspace("habits")}>
-              Add in Habits
-            </button>{" "}
-            <kbd>⌘5</kbd>
-          </li>
-        </>
-      )}
-    </Card>
-  );
-}
 
 /** One pill per habit; a click marks or unmarks it for today. */
 export function HabitChips({ data: { rows, toggle } }: { data: HabitsToday }) {
