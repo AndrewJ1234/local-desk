@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import * as api from "../lib/api";
 import { useRefresh } from "./Card";
 import { emit } from "../lib/events";
@@ -29,11 +29,15 @@ export function SetupLine({ missing, onConnect }: { missing: Missing; onConnect:
   if (!shown.length) return null;
   return (
     <div className="setup-line">
-      {shown.map(([, label, key, act]) => (
-        <button key={label} className="card-link" onClick={act}>
-          {label}
-          {key && <> <kbd>{key}</kbd></>}
-        </button>
+      <span className="setup-prefix">Set up:</span>
+      {shown.map(([, label, key, act], i) => (
+        <Fragment key={label}>
+          {i > 0 && <span className="setup-prefix">·</span>}
+          <button className="card-link" onClick={act}>
+            {label}
+            {key && <> <kbd>{key}</kbd></>}
+          </button>
+        </Fragment>
       ))}
     </div>
   );

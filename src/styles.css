@@ -620,7 +620,8 @@ body.resizing {
 .today-hint kbd, .setup-line kbd { color: var(--faint); font: inherit; font-size: 11.5px; }
 .glance-line-row { color: var(--muted); font-size: 13px; line-height: 20px; }
 .glance-line-row .stale { color: var(--faint); }
-.setup-line { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+.setup-prefix { color: var(--muted); }
+.setup-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
 .today-feed-empty { margin: 0; color: var(--muted); font-size: 13.5px; }
 @media (max-width: 760px) {
   .today-page { padding: 28px 20px 40px; }

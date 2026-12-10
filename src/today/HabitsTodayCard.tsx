@@ -12,6 +12,7 @@ export function useHabitsToday() {
   const [habits, setHabits] = useState<api.Habit[]>([]);
   const [marks, setMarks] = useState<Marks>(new Set());
   const [today, setToday] = useState(() => new Date());
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     const now = new Date();
@@ -21,6 +22,7 @@ export function useHabitsToday() {
       setHabits(hs);
       setMarks(new Set(d.marks.map(([id, day]) => `${id}:${day}`)));
       setToday(now);
+      setLoaded(true);
     } catch {
       // keep the last data
     }
@@ -41,7 +43,7 @@ export function useHabitsToday() {
     }
   };
 
-  return { rows, done, week, toggle };
+  return { rows, done, week, toggle, loaded };
 }
 type HabitsToday = ReturnType<typeof useHabitsToday>;
 

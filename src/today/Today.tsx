@@ -19,7 +19,7 @@ export function Today() {
   const [now, setNow] = useState(() => new Date());
   const habits = useHabitsToday();
   const calendar = useCalendarDay();
-  const missing = useSetupMissing(habits.rows.length === 0, calendarView(calendar.status) === "connect");
+  const missing = useSetupMissing(habits.loaded && habits.rows.length === 0, calendarView(calendar.status) === "connect");
 
   const refresh = async () => {
     setNotes(await api.listNotes());
@@ -59,6 +59,9 @@ export function Today() {
     <div
       className="today"
       onKeyDown={(e) => {
+        const t = e.target as HTMLElement;
+        // Inputs elsewhere (calendar, weather sheet) already use Enter; only the capture field may open the page.
+        if (e.defaultPrevented || (t.closest("input, textarea, [contenteditable]") && !t.closest(".capture-field"))) return;
         if (e.metaKey && e.key === "Enter") {
           e.preventDefault();
           void openToday();
@@ -87,7 +90,7 @@ export function Today() {
             <CaptureInput onSaved={refresh} autoFocus voice />
             <section className="today-sec">
               <h2 className="today-label">Today so far</h2>
-              <p className="today-feed-empty">Nothing yet. Capture a thought above.</p>
+              <p className="today-feed-empty">Your day fills in as you work: thoughts, notes, spending, time.</p>
             </section>
           </div>
           <aside className="today-side">
