@@ -93,9 +93,10 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
     return () => window.clearInterval(t);
   }, []);
 
+  // Clear only on a view switch: a background reload keeps the old events on screen until the new ones land.
+  useEffect(() => setRange(null), [sv]);
   // Refetch the wider range on a view switch and whenever today's data reloads.
   useEffect(() => {
-    setRange(null);
     if (sv === "day" || status !== "granted") return;
     const days = viewDays(sv, new Date());
     const end = new Date(days[days.length - 1]);
