@@ -119,19 +119,39 @@ export function closeEditors(path: string): void {
   }
 }
 
-/** Open editor tabs in the active Code and Notes docks, one per path per workspace (⌘K "Open tabs"). */
-export function openEditorTabs(): Array<{ ws: "code" | "notes"; path: string }> {
-  const out: Array<{ ws: "code" | "notes"; path: string }> = [];
-  for (const ws of ["code", "notes"] as const) {
+export type OpenTab = { ws: "code" | "notes"; project?: string; id: string; title: string; path?: string };
+
+/** Editor and terminal tabs in every Code project's dock and in Notes, each editor path once per dock (⌘K "Open tabs"). */
+export function openTabs(): OpenTab[] {
+  const docks: Array<{ ws: "code" | "notes"; project?: string; api: DockviewApi }> = [];
+  for (const [k, api] of extras) {
+    const [ws, project] = k.split("\0");
+    if (ws === "code") docks.push({ ws: "code", project, api });
+  }
+  const code = apis.get("code");
+  if (docks.length === 0 && code) docks.push({ ws: "code", api: code }); // no projects: the single Code dock
+  const notes = apis.get("notes");
+  if (notes) docks.push({ ws: "notes", api: notes });
+  const out: OpenTab[] = [];
+  for (const { ws, project, api } of docks) {
     const seen = new Set<string>();
-    for (const p of apis.get(ws)?.panels ?? []) {
+    for (const p of api.panels) {
       const x = p.params as PaneParams | undefined;
-      if (x?.kind !== "editor" || seen.has(x.path)) continue;
-      seen.add(x.path);
-      out.push({ ws, path: x.path });
+      const at = { ws, ...(project ? { project } : {}), id: p.id };
+      if (x?.kind === "terminal") out.push({ ...at, title: p.title || "Terminal" });
+      else if (x?.kind === "editor" && !seen.has(x.path)) {
+        seen.add(x.path);
+        out.push({ ...at, title: basename(x.path), path: x.path });
+      }
     }
   }
   return out;
+}
+
+/** Brings an `openTabs()` tab to the front of its dock (the caller switches project and workspace). */
+export function showTab(t: OpenTab): void {
+  const api = t.project ? extras.get(extraKey(t.ws, t.project)) : apis.get(t.ws);
+  api?.getPanel(t.id)?.api.setActive();
 }
 
 /** Opens a pane in `ws`; with `position`, beside the active pane (split screen). */
