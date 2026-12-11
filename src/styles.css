@@ -646,7 +646,7 @@ body.resizing {
 .habit-chip small { margin-left: auto; color: var(--faint); font-size: 12px; }
 
 /* News group: text tabs with an underline, not a boxed control. */
-.today-tabs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.today-tabs { display: flex; gap: 10px; white-space: nowrap; }
 .today-tabs button {
   padding: 0 0 3px;
   border-bottom: 1.5px solid transparent;
