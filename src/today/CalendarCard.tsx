@@ -6,6 +6,8 @@ import { Icon } from "../shell/Icon";
 import { iso } from "../habits/stats";
 import { describe, parseQuickAdd } from "../calendar/quickAdd";
 import { Card, useRefresh } from "./Card";
+import { ScheduleGrid } from "./ScheduleGrid";
+import { timeText, viewDays, type SchedView } from "./schedule";
 import "./calendar.css";
 
 /** What a calendar section shows for an access state. */
@@ -70,6 +72,8 @@ function useConfirm(key: string | undefined) {
   ] as const;
 }
 
+const VIEW_KEY = "todayScheduleView";
+
 export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeof useCalendarDay>) {
   const [now, setNow] = useState(() => new Date());
   const [edit, setEdit] = useState<api.CalEvent | null>(null);
@@ -78,11 +82,34 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
   // Hooks stay above the early returns below: access can flip to granted after the first render.
   const busy = useRef(false);
   const [armed, confirm] = useConfirm(edit?.id);
+  const [sv, setSv] = useState<SchedView>(() => {
+    const v = localStorage.getItem(VIEW_KEY);
+    return v === "week" || v === "month" ? v : "day";
+  });
+  const [range, setRange] = useState<api.CalEvent[] | null>(null); // week/month events; day uses `view`
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(t);
   }, []);
+
+  // Clear only on a view switch: a background reload keeps the old events on screen until the new ones land.
+  useEffect(() => setRange(null), [sv]);
+  // Refetch the wider range on a view switch and whenever today's data reloads.
+  useEffect(() => {
+    if (sv === "day" || status !== "granted") return;
+    const days = viewDays(sv, new Date());
+    const end = new Date(days[days.length - 1]);
+    end.setDate(end.getDate() + 1);
+    let live = true;
+    api.calendarDay(days[0].getTime(), end.getTime()).then(
+      (v) => live && setRange(v.events),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [sv, view, status]);
 
   const mode = calendarView(status);
   if (mode === "connect") return null; // the setup line carries "Connect Calendar"
@@ -97,10 +124,7 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
       </Card>
     );
 
-  const events = view?.events ?? [];
-  const allDay = events.filter((e) => e.all_day);
-  const timed = events.filter((e) => !e.all_day).sort((a, b) => a.start_ms - b.start_ms);
-  const t = now.getTime();
+  const events = (sv === "day" ? view?.events : range) ?? [];
   const writable = sources.filter((s) => s.kind === "event" && s.writable);
 
   const open = (e: api.CalEvent) => {
@@ -157,28 +181,26 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
     }
   };
 
-  const state = (e: api.CalEvent) => (e.end_ms <= t ? " past" : e.start_ms <= t ? " now" : "");
+  const choose = (v: SchedView) => {
+    setSv(v);
+    localStorage.setItem(VIEW_KEY, v);
+  };
+  const tabs = (
+    <span className="today-tabs" role="group" aria-label="Schedule view">
+      <span className="sched-title">Schedule</span>
+      {(["day", "week", "month"] as const).map((v) => (
+        <button key={v} aria-pressed={sv === v} onClick={() => choose(v)}>
+          {v[0].toUpperCase() + v.slice(1)}
+        </button>
+      ))}
+    </span>
+  );
 
   return (
-    <Card title="Schedule" meta="today" className="sched">
-      {allDay.length > 0 && (
-        <li className="sched-allday">
-          {allDay.map((e) => (
-            <button key={e.id} className={`sched-chip${edit?.id === e.id ? " sel" : ""}`} onClick={() => open(e)}>
-              {e.title}
-            </button>
-          ))}
-        </li>
-      )}
-      {timed.map((e) => (
-        <li key={e.id}>
-          <button className={`sched-row${state(e)}${edit?.id === e.id ? " sel" : ""}`} onClick={() => open(e)}>
-            <span className="sched-time">{timeText(new Date(e.start_ms))}</span>
-            <span className="card-grow card-ellipsis">{e.title}</span>
-          </button>
-        </li>
-      ))}
-      {timed.length === 0 && allDay.length === 0 && <li className="card-faint">No events today</li>}
+    <Card title={tabs} className="sched">
+      <li className="sched-grid">
+        <ScheduleGrid view={sv} days={viewDays(sv, now)} events={events} now={now} selected={edit?.id} onOpen={open} />
+      </li>
 
       {edit && (
         <li
@@ -267,7 +289,6 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const dayDiff = (d: Date, now: Date) =>
   Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
-const timeText = (d: Date) => `${d.getHours() % 12 || 12}${d.getMinutes() ? `:${pad(d.getMinutes())}` : ""} ${d.getHours() < 12 ? "am" : "pm"}`;
 
 /** The short due text for a reminder row, and whether it is overdue. */
 export function dueLabel(r: api.CalReminder, now: Date): { text: string; late: boolean } {

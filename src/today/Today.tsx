@@ -93,10 +93,10 @@ export function Today() {
               <h2 className="today-label">Today so far</h2>
               <TodayFeed notes={notes} />
             </section>
-            <NewsCard />
+            <ScheduleCard {...calendar} />
           </div>
           <aside className="today-side">
-            <ScheduleCard {...calendar} />
+            <HabitChips data={habits} />
             <RemindersCard {...calendar} />
             {past.length > 0 && (
               <Card title="On this day">
@@ -108,7 +108,7 @@ export function Today() {
                 ))}
               </Card>
             )}
-            <HabitChips data={habits} />
+            <NewsCard />
           </aside>
         </div>
       </div>
