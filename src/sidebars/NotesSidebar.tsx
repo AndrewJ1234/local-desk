@@ -131,14 +131,6 @@ export function NotesSidebar() {
         <span>Notes</span>
         <button
           className="icon-btn"
-          aria-label="Open table"
-          title="Open table"
-          onClick={() => openPane("notes", { kind: "table" })}
-        >
-          <Icon name="table" />
-        </button>
-        <button
-          className="icon-btn"
           aria-label="New note"
           title="New note"
           onClick={() => {

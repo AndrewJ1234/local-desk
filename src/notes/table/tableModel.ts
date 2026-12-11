@@ -3,8 +3,26 @@ import { findTags } from "../links";
 import { wordStats } from "../wordCount";
 
 export type Column = { key: string; label: string };
-export type View = { folder: string | null; status: string | null; text: string; sort: { key: string; desc: boolean } };
-export const DEFAULT_VIEW: View = { folder: null, status: null, text: "", sort: { key: "edited", desc: true } };
+// hidden: column keys the owner turned off (Name is always shown).
+export type View = { folder: string | null; status: string | null; text: string; sort: { key: string; desc: boolean }; hidden: string[] };
+export const DEFAULT_VIEW: View = { folder: null, status: null, text: "", sort: { key: "edited", desc: true }, hidden: [] };
+export type SavedView = { name: string; view: View };
+export const VIEWS_KEY = "notesViews";
+
+/** Saved views from localStorage JSON; "All" always first, bad entries dropped. */
+export function parseViews(json: string | null): SavedView[] {
+  let list: unknown;
+  try {
+    list = JSON.parse(json ?? "[]");
+  } catch {
+    list = [];
+  }
+  const ok = (Array.isArray(list) ? list : []).filter(
+    (v): v is SavedView => typeof v?.name === "string" && v.name.trim() !== "" && typeof v.view === "object" && v.view !== null,
+  );
+  const views = ok.map((v) => ({ name: v.name, view: { ...DEFAULT_VIEW, ...v.view, hidden: Array.isArray(v.view.hidden) ? v.view.hidden : [] } }));
+  return views[0]?.name === "All" ? views : [{ name: "All", view: DEFAULT_VIEW }, ...views.filter((v) => v.name !== "All")];
+}
 
 const cmp = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
 
@@ -38,13 +56,13 @@ const FRONTMATTER = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(\r?\n|$)/;
 
 // Rows are replaced on every reload, so caching per row object never goes stale.
 // ponytail: counts cover the first 64 KB the backend sends; read whole files if long notes matter.
-const derived = new WeakMap<TableRow, { tags: string[]; words: number; minutes: number }>();
+const derived = new WeakMap<TableRow, { tags: string[]; words: number }>();
 function derive(row: TableRow) {
   let d = derived.get(row);
   if (!d) {
     const fm = cell(row, "tags").split(",").map((t) => t.trim().replace(/^#/, "").toLowerCase());
     const body = findTags(row.text.replace(FRONTMATTER, "")).map((t) => t.tag.replace(/^#/, ""));
-    d = { tags: [...new Set([...fm, ...body].filter(Boolean))], ...wordStats(row.text) };
+    d = { tags: [...new Set([...fm, ...body].filter(Boolean))], words: wordStats(row.text).words };
     derived.set(row, d);
   }
   return d;
@@ -53,30 +71,6 @@ function derive(row: TableRow) {
 /** Frontmatter `tags` (comma list) plus body `#tags`: lowercased, deduped, no `#`. */
 export const rowTags = (row: TableRow): string[] => derive(row).tags;
 export const rowWords = (row: TableRow): number => derive(row).words;
-export const rowMinutes = (row: TableRow): number => derive(row).minutes;
-
-export type Block =
-  | { kind: "heading"; text: string }
-  | { kind: "bullet"; text: string }
-  | { kind: "todo"; text: string; done: boolean }
-  | { kind: "paragraph"; text: string };
-
-/** The first `maxLines` non-blank lines after the frontmatter, typed for the preview. */
-export function previewBlocks(text: string, maxLines: number): Block[] {
-  const body = text.replace(FRONTMATTER, "");
-  const out: Block[] = [];
-  for (const line of body.split(/\r?\n/)) {
-    if (out.length >= maxLines) break;
-    const t = line.trim();
-    if (!t) continue;
-    let m: RegExpMatchArray | null;
-    if ((m = t.match(/^#{1,6}\s+(.*)$/))) out.push({ kind: "heading", text: m[1] });
-    else if ((m = t.match(/^[-*+]\s+\[([ xX])\]\s+(.*)$/))) out.push({ kind: "todo", text: m[2], done: m[1] !== " " });
-    else if ((m = t.match(/^[-*+]\s+(.*)$/))) out.push({ kind: "bullet", text: m[1] });
-    else out.push({ kind: "paragraph", text: t });
-  }
-  return out;
-}
 
 /** "Untitled", then "Untitled 2", … : the first name no top-level note uses. */
 export function nextUntitled(rows: TableRow[], skip = 0): string {

@@ -88,11 +88,11 @@ describe("openPane settings", () => {
 });
 
 describe("openPane table", () => {
-  it("opens table titled Table", () => {
+  it("opens table titled Notes", () => {
     const added: Array<{ title: string; component: string }> = [];
     registerWorkspaceApi("notes", { panels: [], addPanel: (o: { title: string; component: string }) => void added.push(o) } as unknown as DockviewApi);
     openPane("notes", { kind: "table" });
-    expect(added).toEqual([expect.objectContaining({ component: "table", title: "Table" })]);
+    expect(added).toEqual([expect.objectContaining({ component: "table", title: "Notes" })]);
   });
 
   it("focuses the open table tab instead of adding another", () => {

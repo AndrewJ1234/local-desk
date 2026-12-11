@@ -105,7 +105,7 @@ function paneTitle(p: PaneParams): string {
     case "settings":
       return "Settings";
     case "table":
-      return "Table";
+      return "Notes";
   }
 }
 
