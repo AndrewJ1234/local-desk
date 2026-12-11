@@ -89,3 +89,7 @@ export const onDay = <E extends Timed>(events: E[], day: Date) => {
   const d1 = addDays(day, 1).getTime();
   return events.filter((e) => e.end_ms > d0 && e.start_ms < d1).sort((a, b) => a.start_ms - b.start_ms);
 };
+
+/** "9 am", "2:30 pm". */
+export const timeText = (d: Date) =>
+  `${d.getHours() % 12 || 12}${d.getMinutes() ? `:${String(d.getMinutes()).padStart(2, "0")}` : ""} ${d.getHours() < 12 ? "am" : "pm"}`;
