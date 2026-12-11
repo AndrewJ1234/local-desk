@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { addTerminal, closeEditors, confirmClose, cycleTab, terminalTitle, spawnedTerminalParams, toggleBottomTerminal, isPanelDirty, openEditorTabs, openPane, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
+import { addTerminal, closeEditors, confirmClose, cycleTab, terminalTitle, spawnedTerminalParams, toggleBottomTerminal, isPanelDirty, openTabs, openPane, showTab, registerExtraApi, registerWorkspaceApi, setPanelDirty, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, workspaceOf, type PaneParams } from "./panes";
 import type { DockviewApi, DockviewGroupPanel } from "dockview-react";
 
 describe("closing editor tabs", () => {
@@ -369,19 +369,34 @@ describe("addTerminal (terminal header buttons)", () => {
   });
 });
 
-describe("openEditorTabs", () => {
-  const dock = (params: PaneParams[]) => ({ panels: params.map((p) => ({ params: p })) }) as unknown as DockviewApi;
+describe("openTabs", () => {
+  const dock = (panels: Array<{ id: string; title?: string; params: PaneParams }>) =>
+    ({ panels, getPanel: (id: string) => panels.find((p) => p.id === id) }) as unknown as DockviewApi;
 
-  it("lists each open editor once per workspace, skipping other tabs", () => {
-    registerWorkspaceApi("code", dock([
-      { kind: "editor", path: "/p/a.ts" },
-      { kind: "terminal" },
-      { kind: "editor", path: "/p/a.ts" },
+  it("lists editors once per dock and terminals, from every code project and Notes", () => {
+    registerWorkspaceApi("notes", dock([{ id: "n1", params: { kind: "editor", path: "/n/n.md" } }, { id: "g", params: { kind: "graph" } }]));
+    registerExtraApi("code", "/a", dock([
+      { id: "a1", params: { kind: "editor", path: "/a/x.ts" } },
+      { id: "a2", title: "dev", params: { kind: "terminal" } },
+      { id: "a3", params: { kind: "editor", path: "/a/x.ts" } },
     ]));
-    registerWorkspaceApi("notes", dock([{ kind: "editor", path: "/n/n.md" }, { kind: "graph" }]));
-    expect(openEditorTabs()).toEqual([
-      { ws: "code", path: "/p/a.ts" },
-      { ws: "notes", path: "/n/n.md" },
+    registerExtraApi("code", "/b", dock([{ id: "b1", title: "b", params: { kind: "terminal" } }]));
+    expect(openTabs()).toEqual([
+      { ws: "code", project: "/a", id: "a1", title: "x.ts", path: "/a/x.ts" },
+      { ws: "code", project: "/a", id: "a2", title: "dev" },
+      { ws: "code", project: "/b", id: "b1", title: "b" },
+      { ws: "notes", id: "n1", title: "n.md", path: "/n/n.md" },
     ]);
+    unregisterExtraApi("code", "/a");
+    unregisterExtraApi("code", "/b");
+  });
+
+  it("showTab activates the panel in its project's dock", () => {
+    const setActive = vi.fn();
+    const panels = [{ id: "t", params: { kind: "terminal" }, api: { setActive } }];
+    registerExtraApi("code", "/c", { panels, getPanel: (id: string) => panels.find((p) => p.id === id) } as unknown as DockviewApi);
+    showTab({ ws: "code", project: "/c", id: "t", title: "c" });
+    expect(setActive).toHaveBeenCalled();
+    unregisterExtraApi("code", "/c");
   });
 });
