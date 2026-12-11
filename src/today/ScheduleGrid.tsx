@@ -1,5 +1,5 @@
 import type { CalEvent } from "../lib/api";
-import { dayBlocks, hourSpan, onDay, timeText, type SchedView } from "./schedule";
+import { dayBlocks, dayWindow, hourSpan, onDay, timeText, type SchedView } from "./schedule";
 
 const PX = 34; // one hour, in pixels
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -50,7 +50,10 @@ export function ScheduleGrid({ view, days, events, now, selected, onOpen }: Prop
 
   const timed = events.filter((e) => !e.all_day);
   const allDay = events.filter((e) => e.all_day);
-  const [lo, hi] = hourSpan(timed, days);
+  const [lo, hi] = view === "day" ? dayWindow(now) : hourSpan(timed, days);
+  // Day view hides events after the window; name the next one so nothing is lost.
+  const end = new Date(now).setHours(hi, 0, 0, 0);
+  const later = view === "day" ? timed.filter((e) => e.start_ms >= end && sameDay(new Date(e.start_ms), now)) : [];
   const cols = { gridTemplateColumns: `repeat(${days.length}, minmax(0, 1fr))` };
   const nowH = now.getHours() + now.getMinutes() / 60;
 
@@ -87,7 +90,10 @@ export function ScheduleGrid({ view, days, events, now, selected, onOpen }: Prop
         <div className="sg-cols" style={cols}>
           {days.map((d) => (
             <div key={d.getTime()} className="sg-col">
-              {dayBlocks(timed, d).map((b) => (
+              {dayBlocks(timed, d)
+                .filter((b) => b.end > lo && b.start < hi)
+                .map((b) => ({ ...b, start: Math.max(b.start, lo), end: Math.min(b.end, hi) }))
+                .map((b) => (
                 <button
                   key={b.event.id}
                   className={cls(b.event)}
@@ -114,6 +120,12 @@ export function ScheduleGrid({ view, days, events, now, selected, onOpen }: Prop
           ))}
         </div>
       </div>
+      {later.length > 0 && (
+        <button className="sg-later" onClick={() => onOpen(later[0])}>
+          Later: {timeText(new Date(later[0].start_ms))} {later[0].title}
+          {later.length > 1 && ` +${later.length - 1} more`}
+        </button>
+      )}
     </div>
   );
 }

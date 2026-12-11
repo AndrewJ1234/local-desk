@@ -49,6 +49,8 @@
 .sg-num { padding: 0 2px; color: var(--faint); font-size: 11px; }
 .sg-cell.today .sg-num { justify-self: start; padding: 0 5px; border-radius: 8px; background: var(--text); color: var(--sidebar); font-weight: 600; }
 .sg-more { padding: 0 2px; color: var(--faint); font-size: 11px; }
+.sg-later { margin: 6px 0 0 44px; padding: 0; border: 0; background: none; color: var(--faint); font-size: 12px; text-align: left; cursor: pointer; }
+.sg-later:hover { color: var(--text); }
 
 .today-sec.sched .card-rows li.sched-edit,
 .today-sec.rem .card-rows li.sched-edit {

@@ -42,6 +42,12 @@ export function hourSpan(events: Timed[], days: Date[]): [number, number] {
   return [lo, hi];
 }
 
+/** Hours the day view shows: from this hour, 4 hours tall (so at least 3 ahead), kept inside the day. */
+export function dayWindow(now: Date): [number, number] {
+  const lo = Math.min(now.getHours(), 20);
+  return [lo, lo + 4];
+}
+
 export interface Block<E> {
   event: E;
   /** Hours from the day's midnight, clipped to the day. */

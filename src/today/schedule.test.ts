@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayBlocks, hourSpan, onDay, viewDays } from "./schedule";
+import { dayBlocks, dayWindow, hourSpan, onDay, viewDays } from "./schedule";
 
 const at = (d: number, h: number, m = 0) => new Date(2026, 11, d, h, m).getTime();
 const ev = (d: number, s: number, e: number) => ({ start_ms: at(d, s), end_ms: at(d, e) });
@@ -37,6 +37,16 @@ describe("hourSpan", () => {
   });
   it("ignores events on other days", () => {
     expect(hourSpan([ev(12, 5, 6)], day)).toEqual([8, 18]);
+  });
+});
+
+describe("dayWindow", () => {
+  it("starts at this hour and shows at least 3 hours ahead", () => {
+    expect(dayWindow(fri)).toEqual([13, 17]);
+    expect(dayWindow(new Date(2026, 11, 11, 9, 0))).toEqual([9, 13]);
+  });
+  it("stays 4 hours tall late in the evening", () => {
+    expect(dayWindow(new Date(2026, 11, 11, 22, 40))).toEqual([20, 24]);
   });
 });
 
