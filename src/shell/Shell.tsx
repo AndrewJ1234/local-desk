@@ -296,7 +296,7 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
           defaultTabComponent={GuardedTab}
           rightHeaderActionsComponent={TerminalActions}
           onReady={onReady}
-          watermarkComponent={ws === "code" ? CodeStartPane : undefined}
+          watermarkComponent={ws === "code" ? CodeStartPane : ws === "notes" ? TablePane : undefined}
           className="dockview-theme-dark"
         />
       </TabRoot.Provider>
