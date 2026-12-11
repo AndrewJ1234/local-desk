@@ -58,15 +58,20 @@ export interface Block<E> {
   lanes: number;
 }
 
-/** Timed events on one day, placed in lanes so overlapping events sit side by side. */
-export function dayBlocks<E extends Timed>(events: E[], day: Date): Block<E>[] {
-  const d0 = day.getTime();
-  const d1 = addDays(day, 1).getTime();
-  const hrs = (ms: number) => (Math.min(Math.max(ms, d0), d1) - d0) / 3_600_000;
+/** Timed events on one day between hours `lo` and `hi`, clipped to them and placed in lanes so overlapping events sit side by side. */
+export function dayBlocks<E extends Timed>(events: E[], day: Date, lo = 0, hi = 24): Block<E>[] {
+  const m = day.getTime();
+  const d0 = m + lo * 3_600_000;
+  const d1 = m + hi * 3_600_000;
+  const hrs = (ms: number) => (Math.min(Math.max(ms, d0), d1) - m) / 3_600_000;
   const list = events
     .filter((e) => e.end_ms > d0 && e.start_ms < d1)
     .sort((a, b) => a.start_ms - b.start_ms || b.end_ms - a.end_ms)
-    .map((e) => ({ event: e, start: hrs(e.start_ms), end: Math.max(hrs(e.end_ms), hrs(e.start_ms) + 0.25), lane: 0, lanes: 1 }));
+    .map((e) => {
+      // A visible height of at least 15 minutes, kept inside the window.
+      const start = Math.min(hrs(e.start_ms), hi - 0.25);
+      return { event: e, start, end: Math.max(hrs(e.end_ms), start + 0.25), lane: 0, lanes: 1 };
+    });
 
   // Group events whose times chain together, then give each the first free lane in its group.
   let group: Block<E>[] = [];

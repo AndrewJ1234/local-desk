@@ -71,6 +71,14 @@ describe("dayBlocks", () => {
     const b = dayBlocks([{ start_ms: at(10, 22), end_ms: at(11, 2) }, ev(12, 9, 10)], day);
     expect(b.map((x) => [x.start, x.end])).toEqual([[0, 2]]);
   });
+  it("clips to a window and lays out lanes only among events inside it", () => {
+    const b = dayBlocks([{ start_ms: at(11, 12), end_ms: at(11, 13, 30) }, ev(11, 13, 15)], day, 14, 18);
+    expect(b.map((x) => [x.start, x.end, x.lane, x.lanes])).toEqual([[14, 15, 0, 1]]);
+  });
+  it("keeps a sliver at the window edge visible and inside the window", () => {
+    const b = dayBlocks([{ start_ms: at(11, 16, 58), end_ms: at(11, 18) }], day, 13, 17);
+    expect([b[0].start, b[0].end]).toEqual([16.75, 17]);
+  });
   it("gives zero-length events a visible height", () => {
     expect(dayBlocks([ev(11, 9, 9)], day)[0].end).toBe(9.25);
   });
