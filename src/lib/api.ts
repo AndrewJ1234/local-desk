@@ -472,6 +472,7 @@ export const calendarSources = () => invoke<CalSource[]>("calendar_sources");
 export const eventSave = (event: CalEvent) => invoke<CalEvent>("event_save", { event });
 export const eventDelete = (id: string) => invoke<void>("event_delete", { id });
 export const reminderSave = (reminder: CalReminder) => invoke<CalReminder>("reminder_save", { reminder });
+export const reminderListCreate = (title: string) => invoke<CalSource>("reminder_list_create", { title });
 export const reminderSetDone = (id: string, done: boolean) => invoke<void>("reminder_set_done", { id, done });
 export const reminderDelete = (id: string) => invoke<void>("reminder_delete", { id });
 /** Which of `ids` are completed reminders. */

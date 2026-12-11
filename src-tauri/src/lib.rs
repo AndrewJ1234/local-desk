@@ -271,6 +271,7 @@ pub fn run() {
             calendar::commands::event_save,
             calendar::commands::event_delete,
             calendar::commands::reminder_save,
+            calendar::commands::reminder_list_create,
             calendar::commands::reminder_set_done,
             calendar::commands::reminder_delete,
             calendar::commands::reminders_done,

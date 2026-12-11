@@ -7,7 +7,7 @@ import { saveField, saveNudgeTime, SECTIONS, type SectionId } from "./field";
 import { ThemeSection } from "./ThemeSection";
 import { runCheck, runInstall, updateText, type UpdateState } from "./updates";
 import { getVersion } from "@tauri-apps/api/app";
-import { AccessRows, EditorSection, Group, OpenOnRow, ProjectsSection, Row } from "./sections";
+import { AccessRows, EditorSection, Group, OpenOnRow, ProjectsSection, ReminderListsRow, Row } from "./sections";
 
 export function SettingsPane() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -201,6 +201,7 @@ export function SettingsPane() {
             </Group>
             <Group title="macOS access">
               <AccessRows />
+              <ReminderListsRow />
             </Group>
           </>
         ) : section === "theme" ? (

@@ -115,3 +115,45 @@ export function AccessRows() {
     </>
   );
 }
+
+/** The Mac's Reminders lists, and a field to add one (it lands in the default list's account). */
+export function ReminderListsRow() {
+  const [lists, setLists] = useState<api.CalSource[] | null>(null);
+  const [name, setName] = useState("");
+  const [err, setErr] = useState<string | null>(null);
+  const load = () =>
+    api.calendarSources()
+      .then((s) => setLists(s.filter((c) => c.kind === "reminder")))
+      .catch(() => setLists(null));
+  useEffect(() => void load(), []);
+  if (!lists) return null; // access is off; the row above opens System Settings
+  const create = async () => {
+    try {
+      await api.reminderListCreate(name);
+      setName("");
+      setErr(null);
+      await load();
+    } catch (e) {
+      setErr(String(e));
+    }
+  };
+  return (
+    <Row
+      label="Reminder lists"
+      hint={lists.map((l) => l.title).join(", ") || "None yet"}
+      below={err && <div className="settings-error">{err}</div>}
+    >
+      <input
+        className="note-filter settings-input settings-input-short"
+        value={name}
+        placeholder="New list"
+        aria-label="New reminder list"
+        onChange={(e) => setName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && name.trim()) void create();
+          else if (e.key === "Escape") setName("");
+        }}
+      />
+    </Row>
+  );
+}
