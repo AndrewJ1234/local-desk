@@ -96,7 +96,7 @@ export function Today() {
             <ScheduleCard {...calendar} />
           </div>
           <aside className="today-side">
-            <NewsCard />
+            <HabitChips data={habits} />
             <RemindersCard {...calendar} />
             {past.length > 0 && (
               <Card title="On this day">
@@ -108,7 +108,7 @@ export function Today() {
                 ))}
               </Card>
             )}
-            <HabitChips data={habits} />
+            <NewsCard />
           </aside>
         </div>
       </div>
