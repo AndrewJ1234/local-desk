@@ -4,17 +4,15 @@ import { useRefresh } from "./Card";
 import { emit } from "../lib/events";
 import { shell } from "../shell/actions";
 
-export type Missing = { city: boolean; habits: boolean; calendar: boolean; holdings: boolean };
+export type Missing = { city: boolean; habits: boolean; calendar: boolean };
 
-/** City and holdings are checked with the same calls GlanceLine makes; habits and calendar come from Today. */
+/** City is checked with the same call WeekStrip makes; habits and calendar come from Today. */
 export function useSetupMissing(habits: boolean, calendar: boolean): Missing {
   const [city, setCity] = useState(false);
-  const [holdings, setHoldings] = useState(false);
   useRefresh(() => {
     void api.todayWeather().then((l) => setCity(l.length === 0), () => {});
-    void api.investData().then((d) => setHoldings(d.trades.length === 0), () => {});
   }, 30 * 60_000);
-  return { city, habits, calendar, holdings };
+  return { city, habits, calendar };
 }
 
 /** One quiet line of things still to set up; renders nothing once all are done. */
@@ -23,7 +21,6 @@ export function SetupLine({ missing, onConnect }: { missing: Missing; onConnect:
     [missing.city, "Add a city", null, () => emit("weather-edit")],
     [missing.habits, "Add habits", "⌘5", () => shell.switchWorkspace("habits")],
     [missing.calendar, "Connect Calendar", null, onConnect],
-    [missing.holdings, "Add holdings", "⌘6", () => shell.switchWorkspace("finance")],
   ];
   const shown = items.filter(([m]) => m);
   if (!shown.length) return null;

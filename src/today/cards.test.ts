@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Habit, Price, Trade } from "../lib/api";
-import { age, changePct, habitsToday, habitsWeek, heldStocks, marketClosed, portfolioPct } from "./cards";
+import { age, changePct, habitsToday, habitsWeek, heldStocks, marketClosed } from "./cards";
 
 const trade = (id: number, ticker: string, kind: "buy" | "sell", shares: number): Trade => ({
   id, at: `2026-01-0${id}`, kind, ticker, shares_e4: shares * 1e4, price_cents: 10000, account: "A",
@@ -28,18 +28,6 @@ describe("age", () => {
     expect(age(ago(3600), now)).toBe("1h");
     expect(age(ago(2 * 86400), now)).toBe("2d");
     expect(age(null, now)).toBe("");
-  });
-});
-
-describe("portfolioPct", () => {
-  it("weights each holding by its value and skips ones without a previous close", () => {
-    // VOO 2 × $101.50 (was $100), AAPL 1 × $5 (was $10), NVDA has no previous close.
-    const trades = [trade(1, "VOO", "buy", 2), trade(2, "AAPL", "buy", 1), trade(3, "NVDA", "buy", 1)];
-    const prices = [price("VOO", 10150, 10000), price("AAPL", 500, 1000), price("NVDA", 700, null)];
-    expect(portfolioPct(trades, prices)).toBeCloseTo(((20300 + 500 - 21000) / 21000) * 100);
-  });
-  it("is null with nothing priced", () => {
-    expect(portfolioPct([trade(1, "VOO", "buy", 1)], [price("VOO", 100, null)])).toBeNull();
   });
 });
 
