@@ -6,7 +6,6 @@ import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
 import { HabitChips, useHabitsToday } from "./HabitsTodayCard";
 import { GlanceLine } from "./GlanceLine";
-import { TodayFeed } from "./TodayFeed";
 import { SetupLine, useSetupMissing } from "./SetupLine";
 import { NewsCard } from "./NewsCard";
 import { RemindersCard, ScheduleCard, calendarView, useCalendarDay } from "./CalendarCard";
@@ -14,7 +13,7 @@ import { Card } from "./Card";
 import { onThisDay } from "../notes/daily";
 import { SceneBackdrop } from "../theme/SceneBackdrop";
 
-/** Today: a daily page. Main column: header, glance line, setup line, capture. Side column: schedule, habits, on this day, reminders, news. */
+/** Today: a daily page. Main column: header (date + glance line), setup line, capture, schedule. Side column: schedule, habits, on this day, reminders, news. */
 export function Today() {
   const [notes, setNotes] = useState<api.NoteMeta[]>([]);
   const [now, setNow] = useState(() => new Date());
@@ -57,18 +56,7 @@ export function Today() {
   const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
   return (
-    <div
-      className="today"
-      onKeyDown={(e) => {
-        const t = e.target as HTMLElement;
-        // Inputs elsewhere (calendar, weather sheet) already use Enter; only the capture field may open the page.
-        if (e.defaultPrevented || (t.closest("input, textarea, [contenteditable]") && !t.closest(".capture-field"))) return;
-        if (e.metaKey && e.key === "Enter") {
-          e.preventDefault();
-          void openToday();
-        }
-      }}
-    >
+    <div className="today">
       <SceneBackdrop />
       <div className="today-page">
         <div className="today-grid">
@@ -79,20 +67,13 @@ export function Today() {
                   {date}
                 </button>
               </h1>
-              <span className="today-hint">
-                open page <kbd>⌘↵</kbd>
-              </span>
+              <GlanceLine habits={habits} />
             </header>
-            <GlanceLine habits={habits} />
             <SetupLine
               missing={missing}
               onConnect={() => void api.calendarRequestAccess().then(calendar.reload, () => {})}
             />
             <CaptureInput onSaved={refresh} autoFocus voice />
-            <section className="today-sec">
-              <h2 className="today-label">Today so far</h2>
-              <TodayFeed notes={notes} />
-            </section>
             <ScheduleCard {...calendar} />
           </div>
           <aside className="today-side">
