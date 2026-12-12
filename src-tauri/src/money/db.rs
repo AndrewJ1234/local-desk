@@ -14,6 +14,8 @@ pub struct Entry {
     pub item: String,
     pub cents: i64,
     pub account: String,
+    /// Who owes the owner this money; "" = nobody.
+    pub owed_by: String,
 }
 
 #[derive(Deserialize, Clone, Debug)]
@@ -22,6 +24,8 @@ pub struct NewEntry {
     pub item: String,
     pub cents: i64,
     pub account: String,
+    #[serde(default)]
+    pub owed_by: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
@@ -95,6 +99,11 @@ ALTER TABLE prices ADD COLUMN prev_cents INTEGER;
 PRAGMA user_version = 3;
 ";
 
+const SCHEMA_V4: &str = "
+ALTER TABLE entries ADD COLUMN owed_by TEXT NOT NULL DEFAULT '';
+PRAGMA user_version = 4;
+";
+
 /// 10,000,000 shares, in 1/10,000ths.
 pub const MAX_SHARES_E4: i64 = 100_000_000_000;
 
@@ -116,6 +125,9 @@ pub fn check(e: &NewEntry, today: NaiveDate) -> R<NaiveDate> {
     }
     if e.account.chars().count() > 100 {
         return Err("account name too long".into());
+    }
+    if e.owed_by.chars().count() > 100 {
+        return Err("name of who owes too long".into());
     }
     Ok(day)
 }
@@ -184,6 +196,9 @@ impl MoneyDb {
         if version < 3 {
             conn.execute_batch(SCHEMA_V3).map_err(err)?;
         }
+        if version < 4 {
+            conn.execute_batch(SCHEMA_V4).map_err(err)?;
+        }
         Ok(MoneyDb { conn })
     }
 
@@ -195,8 +210,8 @@ impl MoneyDb {
         let tx = self.conn.transaction().map_err(err)?;
         for e in rows {
             tx.execute(
-                "INSERT INTO entries(day, time, item, cents, account) VALUES (?1, ?2, ?3, ?4, ?5)",
-                rusqlite::params![e.day, time, e.item.trim(), e.cents, e.account.trim()],
+                "INSERT INTO entries(day, time, item, cents, account, owed_by) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                rusqlite::params![e.day, time, e.item.trim(), e.cents, e.account.trim(), e.owed_by.trim()],
             )
             .map_err(err)?;
         }
@@ -214,7 +229,7 @@ impl MoneyDb {
         let mut st = self
             .conn
             .prepare(
-                "SELECT id, day, time, item, cents, account FROM entries
+                "SELECT id, day, time, item, cents, account, owed_by FROM entries
                  WHERE day BETWEEN ?1 AND ?2 ORDER BY day DESC, time DESC, id DESC",
             )
             .map_err(err)?;
@@ -226,6 +241,7 @@ impl MoneyDb {
                 item: r.get(3)?,
                 cents: r.get(4)?,
                 account: r.get(5)?,
+                owed_by: r.get(6)?,
             })
         })
         .map_err(err)?
@@ -439,6 +455,7 @@ mod tests {
             item: item.into(),
             cents,
             account: account.into(),
+            owed_by: String::new(),
         }
     }
     const TODAY: &str = "2026-11-08";
@@ -472,6 +489,42 @@ mod tests {
             db.entries(d("2026-11-01"), d("2026-11-30")).unwrap().len(),
             1
         );
+    }
+
+    #[test]
+    fn owed_by_round_trips_and_old_files_gain_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("money.sqlite");
+        let c = rusqlite::Connection::open(&path).unwrap();
+        for s in [SCHEMA, SCHEMA_V2, SCHEMA_V3] {
+            c.execute_batch(s).unwrap();
+        }
+        c.execute(
+            "INSERT INTO entries(day, time, item, cents) VALUES ('2026-11-01', '09:00', 'Old', 100)",
+            [],
+        )
+        .unwrap();
+        drop(c);
+        let mut db = MoneyDb::open(&path).unwrap();
+        db.add(
+            &[NewEntry {
+                owed_by: " Sam ".into(),
+                ..row("2026-11-02", "Lunch", 2400, "")
+            }],
+            d(TODAY),
+            "12:00",
+        )
+        .unwrap();
+        let es = db.entries(d("2026-11-01"), d("2026-11-30")).unwrap();
+        assert_eq!(
+            es.iter().map(|e| e.owed_by.as_str()).collect::<Vec<_>>(),
+            ["Sam", ""]
+        );
+        let long = NewEntry {
+            owed_by: "x".repeat(101),
+            ..row(TODAY, "Lunch", 100, "")
+        };
+        assert!(db.add(&[long], d(TODAY), "12:00").is_err());
     }
 
     #[test]
@@ -627,7 +680,7 @@ mod tests {
             .conn
             .query_row("PRAGMA user_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(v, 3);
+        assert_eq!(v, 4);
         db.set_price(&Price {
             prev_cents: Some(53000),
             ..p.clone()

@@ -170,7 +170,7 @@ export function SettingsPane() {
                 onBlur={() => void saveCapture()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
             </Row>
             <Row label="Dictation" hint="Hold to talk, release to type" below={dictationErr && <div className="settings-error">{dictationErr}</div>}>
-              <input className="note-filter settings-input settings-input-short" value={dictation} aria-label="Dictation shortcut" placeholder="Alt+Space"
+              <input className="note-filter settings-input settings-input-short" value={dictation} aria-label="Dictation shortcut" placeholder="RightAlt"
                 onChange={(e) => { setDictation(e.target.value); setDictationErr(null); }}
                 onBlur={() => void saveDictation()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
             </Row>

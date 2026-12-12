@@ -20,6 +20,7 @@ const GLYPHS: [string[], string][] = [
 
 // "CmdOrCtrl+Shift+F" -> "⌘⇧F" (modifiers in the order ⌃⌥⌘⇧, then the key; matches the menu's existing labels).
 export function keyLabel(accel: string): string {
+  if (accel === "RightAlt") return "double-tap right ⌥";
   const parts = accel.split("+");
   const key = parts.pop() ?? "";
   const known = GLYPHS.flatMap(([names]) => names);
