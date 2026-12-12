@@ -30,17 +30,6 @@ export function heldStocks(trades: Trade[], prices: Price[]) {
     .sort((a, b) => a.ticker.localeCompare(b.ticker));
 }
 
-/** Day change of everything held, weighted by value; null when no holding has a previous close. */
-export function portfolioPct(trades: Trade[], prices: Price[]): number | null {
-  const now = Object.fromEntries(prices.map((p) => [p.ticker, p.cents]));
-  const prev = Object.fromEntries(prices.flatMap((p) => (p.prev_cents ? [[p.ticker, p.prev_cents]] : [])));
-  const held = holdings(trades, now).rows.filter((h) => h.shares > 0 && h.valueCents && prev[h.ticker]);
-  if (!held.length) return null;
-  const value = held.reduce((s, h) => s + h.valueCents!, 0);
-  const before = held.reduce((s, h) => s + (h.valueCents! * prev[h.ticker]) / now[h.ticker], 0);
-  return changePct(value, before);
-}
-
 /** US stock market closed: weekend or outside 9:30-16:00 New York time. Holidays are not known. */
 export function marketClosed(date: Date): boolean {
   const parts = Object.fromEntries(
