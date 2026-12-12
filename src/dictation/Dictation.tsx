@@ -238,7 +238,7 @@ export function DictationButton() {
     <button
       className={`statusbar-mic${on ? " on" : ""}`}
       aria-label={on ? "Stop dictation" : "Start dictation"}
-      title={on ? "Stop dictation" : "Start dictation (⌥Space)"}
+      title={on ? "Stop dictation" : "Start dictation (hold right ⌥)"}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => void (on ? stopDictation() : startDictation())}
     >
@@ -287,7 +287,7 @@ export function DictationBar() {
       api.onNudgeOpen(() => void journalNow()),
       api.onModelProgress((done, total) => setBar({ status: "downloading", pct: Math.floor((done / total) * 100) })),
       api.onModelDone((ok, error) =>
-        setBar({ status: "idle", note: ok ? "Dictation model ready. Press ⌥Space to talk." : error }),
+        setBar({ status: "idle", note: ok ? "Dictation model ready. Hold right ⌥ to talk." : error }),
       ),
     ];
     return () => offs.forEach((p) => void p.then((off) => off()));
