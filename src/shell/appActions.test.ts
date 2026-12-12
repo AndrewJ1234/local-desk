@@ -4,6 +4,7 @@ import { APP_ACTIONS, keyFor, keyLabel, runAppAction } from "./appActions";
 describe("keyLabel", () => {
   it("turns accelerators into mac glyphs", () => {
     expect(keyLabel("CmdOrCtrl+Shift+F")).toBe("⌘⇧F");
+    expect(keyLabel("RightAlt")).toBe("right ⌥");
     expect(keyLabel("Ctrl+`")).toBe("⌃`");
     expect(keyLabel("Ctrl+Shift+G")).toBe("⌃⇧G");
     expect(keyLabel("CmdOrCtrl+Shift+]")).toBe("⌘⇧]");

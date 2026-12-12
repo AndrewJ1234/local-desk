@@ -37,7 +37,7 @@ Replay the tour: ${keyFor("palette")} → Help: Start Tour.
 
 // Returns the Welcome note's path, writing it if missing or empty. Never overwrites user content.
 export async function openWelcome(): Promise<string> {
-  const text = welcomeText(keyLabel((await api.getSettings()).dictation_shortcut || "Alt+Space"));
+  const text = welcomeText(keyLabel((await api.getSettings()).dictation_shortcut || "RightAlt"));
   let path: string;
   try {
     path = await api.createNote("Welcome");
