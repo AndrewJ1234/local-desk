@@ -87,10 +87,12 @@ const OWED = new RegExp(
   "i",
 );
 
+const NOT_NAMES = new Set(["he", "she", "they", "it", "you", "someone", "somebody", "everyone", "this", "that", "who"]);
+
 function takeOwedBy(s: string): [string, string] {
   const m = s.match(OWED);
-  if (!m) return ["", s];
-  const name = m[1] ?? m[2] ?? m[3];
+  const name = m && (m[1] ?? m[2] ?? m[3]);
+  if (!m || !name || NOT_NAMES.has(name.toLowerCase())) return ["", s];
   return [name.charAt(0).toUpperCase() + name.slice(1), s.replace(m[0], " ")];
 }
 

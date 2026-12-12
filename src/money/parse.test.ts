@@ -46,6 +46,7 @@ describe("parseEntries", () => {
       owed_by: "Jo",
     });
     expect(p("coffee $5")[0].owed_by).toBe("");
+    expect(p("lunch $20 he owes me")[0].owed_by).toBe("");
   });
   it("days: weekday is the most recent one, today included; future dates mean last year", () => {
     expect(p("gas $40 on Friday")[0].day).toBe("2026-11-06");
