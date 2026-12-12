@@ -52,7 +52,7 @@ export function WeekStrip() {
   return (
     <>
       {days.length > 0 ? (
-        <div>
+        <div className="week">
           <div className="week-strip">
             {days.map((d, i) => (
               <button

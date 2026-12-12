@@ -544,17 +544,18 @@ body.resizing {
   mask-image: linear-gradient(to top, #000 0%, transparent 45%);
 }
 /* Full-strength scene on Today: each section sits on a frosted panel so text stays readable. */
-.scene-backdrop.full ~ .today-page :is(.today-header, .setup-line, .today-sec, .capture-field) {
+.scene-backdrop.full ~ .today-page :is(.today-header, .setup-line, .week, .today-main > .week-error, .today-sec, .capture-field, .capture-error) {
   background: rgba(var(--glass), 0.72);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
   backdrop-filter: blur(12px) saturate(140%);
 }
 /* The capture field keeps its own border so its focus ring still shows. */
-.scene-backdrop.full ~ .today-page :is(.today-header, .setup-line, .today-sec) {
+.scene-backdrop.full ~ .today-page :is(.today-header, .setup-line, .week, .today-main > .week-error, .today-sec) {
   padding: 14px 16px;
   border: 1px solid rgba(var(--tint), 0.08);
   border-radius: var(--radius-lg);
 }
+.scene-backdrop.full ~ .today-page .capture-error { padding: 4px 10px; border-radius: var(--radius); }
 .newtab-list { width: 248px; display: flex; flex-direction: column; gap: 2px; position: relative; z-index: 1; }
 .newtab-row {
   display: flex;
@@ -1169,7 +1170,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 
 @media (prefers-reduced-transparency: reduce) {
   .palette { background: var(--popover); -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .scene-backdrop.full ~ .today-page :is(.today-header, .setup-line, .today-sec, .capture-field) { background: var(--popover); -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .scene-backdrop.full ~ .today-page :is(.today-header, .setup-line, .week, .today-main > .week-error, .today-sec, .capture-field, .capture-error) { background: var(--popover); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 @media (prefers-contrast: more) {
   :root:not([data-theme="pink"]) {
