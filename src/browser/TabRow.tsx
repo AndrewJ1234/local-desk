@@ -38,8 +38,8 @@ export function TabRow({ tabs, visible, fresh, awake, onPick, onClose, onNew, on
       {tabs.map((t) => {
         const title = t.title || "New Tab";
         const priv = isPrivate(t.id);
-        // A private tab is never shown hollow: it has no stored state to sleep from.
-        const asleep = !priv && !awake.has(t.id);
+        // A private tab is never shown hollow: it has no stored state to sleep from; nor is the one you're on.
+        const asleep = t.id !== visible && !priv && !awake.has(t.id);
         return (
           <div
             key={t.id}
