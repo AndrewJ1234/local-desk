@@ -145,16 +145,19 @@ async function journalNow(): Promise<void> {
   }
 }
 
-function onKeyDown(e: KeyboardEvent, accel: string): void {
+export function onKeyDown(e: KeyboardEvent, accel: string): void {
   if (e.key === "Escape" && bar.status === "listening") {
     e.preventDefault();
     keys = IDLE;
     void stopDictation();
     return;
   }
-  if (!matchesShortcut(e, accel)) return;
+  // Repeats of the held key lose ⌥ once Option is let go first; swallow them or Space scrolls the page.
+  const held = e.repeat && e.code === heldCode;
+  if (!held && !matchesShortcut(e, accel)) return;
   e.preventDefault();
   e.stopPropagation();
+  if (held) return;
   const r = ptt(keys, { type: "down", t: e.timeStamp, repeat: e.repeat });
   keys = r.state;
   if (r.action === "start") {
