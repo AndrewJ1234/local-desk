@@ -186,7 +186,6 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
   };
   const tabs = (
     <span className="today-tabs" role="group" aria-label="Schedule view">
-      <span className="sched-title">Schedule</span>
       {(["day", "week", "month"] as const).map((v) => (
         <button key={v} aria-pressed={sv === v} onClick={() => choose(v)}>
           {v[0].toUpperCase() + v.slice(1)}

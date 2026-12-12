@@ -1,7 +1,6 @@
 /* Schedule: an hour grid (day, week) or month cells. Neutral blocks, accent only for the now line. */
 .today-sec.sched .card-rows li.sched-grid { display: block; min-height: 0; padding: 0; }
 .today-sec.sched .card-rows li.sched-grid:hover { background: none; }
-.sched-title { margin-right: 6px; color: var(--muted); font-weight: 600; }
 .sg-ev {
   display: block;
   overflow: hidden;
