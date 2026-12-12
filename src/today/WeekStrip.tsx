@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
 import { useRefresh } from "./Card";
-import { clock, dayName, deg, linePath, loadUnit, saveUnit, sky, wind, type Unit } from "./weather";
+import { areaPath, clock, dayName, deg, linePath, loadUnit, saveUnit, sky, wind, type Unit } from "./weather";
 import { WeatherSheet } from "./WeatherSheet";
 import { WxIcon } from "./WxIcon";
 import { emit, on } from "../lib/events";
 
-/** The first city's week as day tiles; a click opens that day's detail. Owns the weather sheet (cities, unit). */
+/** The first city's week as day tiles; today's detail starts open, a click opens another day. Owns the weather sheet (cities, unit). */
 export function WeekStrip() {
   const [list, setList] = useState<api.CityWeather[] | undefined>(undefined);
   const [failed, setFailed] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [unit, setUnit] = useState<Unit>(loadUnit);
-  const [pick, setPick] = useState<number | null>(null);
+  const [pick, setPick] = useState<number | null>(0);
 
   // Only the newest load may write: an older, slower one must not bring back an old city list.
   const seq = useRef(0);
@@ -137,7 +137,7 @@ function DayDetail(p: { day: api.Day; name: string; unit: Unit; city: string; on
       {known.length > 1 && (
         <>
           <svg className="day-chart" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={`Hourly temperature ${deg(lo, unit)}° to ${deg(hi, unit)}°`}>
-            <path className="day-chart-rain" d={linePath(day.hour_rain, W, H, (v) => 1 - v / 100)} />
+            <path className="day-chart-rain" d={areaPath(day.hour_rain, W, H, (v) => 1 - v / 100)} />
             <path className="day-chart-temp" d={linePath(temps, W, H, (v) => 0.1 + ((hi - v) / (hi - lo || 1)) * 0.8)} />
           </svg>
           <div className="day-hours">

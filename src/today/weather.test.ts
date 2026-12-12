@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { clock, dayName, deg, linePath, loadUnit, moveUp, saveUnit, sky, wind } from "./weather";
+import { areaPath, clock, dayName, deg, linePath, loadUnit, moveUp, saveUnit, sky, wind } from "./weather";
 
 describe("weather view helpers", () => {
   beforeEach(() => {
@@ -48,6 +48,12 @@ describe("weather view helpers", () => {
     expect(linePath([0, 10, 5], 100, 50, (v) => 1 - v / 10)).toBe("M0.0 50.0 L50.0 0.0 L100.0 25.0");
     expect(linePath([1, null, 1], 10, 10, () => 0)).toBe("M0.0 0.0 M10.0 0.0");
     expect(linePath([], 10, 10, () => 0)).toBe("");
+  });
+
+  it("closes each unbroken run of values down to the bottom edge", () => {
+    expect(areaPath([0, 10, 5], 100, 50, (v) => 1 - v / 10)).toBe("M0.0 50.0 L0.0 50.0 L50.0 0.0 L100.0 25.0 L100.0 50.0 Z");
+    expect(areaPath([1, null, 1, 1], 30, 10, () => 0)).toBe("M0.0 10.0 L0.0 0.0 L0.0 10.0 Z M20.0 10.0 L20.0 0.0 L30.0 0.0 L30.0 10.0 Z");
+    expect(areaPath([], 10, 10, () => 0)).toBe("");
   });
 
   it("moves an item up, leaving the first in place", () => {
