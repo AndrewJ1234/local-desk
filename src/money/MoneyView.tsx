@@ -133,7 +133,7 @@ export function MoneyView(props: { tabs: ReactNode }) {
         <input
           ref={field}
           value={text}
-          placeholder="Lunch $24 on Amex, Sam owes me · click here, hold right ⌥, say it"
+          placeholder="Lunch $24 on Amex, Sam owes me · click here, double-tap right ⌥, say it"
           aria-label="Purchases to log"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {

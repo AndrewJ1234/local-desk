@@ -63,7 +63,7 @@ export function CaptureInput(props: {
           <button
             className="capture-voice"
             aria-label="Dictate"
-            title="Dictate (hold right ⌥)"
+            title="Dictate (double-tap right ⌥)"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               ref.current?.focus();

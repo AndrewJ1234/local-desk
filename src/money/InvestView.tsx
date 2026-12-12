@@ -148,7 +148,7 @@ export function InvestView(props: { active: boolean; tabs: ReactNode }) {
       <div className="habits-card money-entry">
         <input
           value={text}
-          placeholder="Bought 3 Apple at 190 on Robinhood · click here, hold right ⌥, say it"
+          placeholder="Bought 3 Apple at 190 on Robinhood · click here, double-tap right ⌥, say it"
           aria-label="Trades to log"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
