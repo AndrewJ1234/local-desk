@@ -6,7 +6,7 @@ import { shell } from "../shell/actions";
 
 export type Missing = { city: boolean; habits: boolean; calendar: boolean; holdings: boolean };
 
-/** City and holdings are checked with the same calls GlanceLine makes; habits and calendar come from Today. */
+/** City and holdings are checked with the same calls WeekStrip and Finance make; habits and calendar come from Today. */
 export function useSetupMissing(habits: boolean, calendar: boolean): Missing {
   const [city, setCity] = useState(false);
   const [holdings, setHoldings] = useState(false);
