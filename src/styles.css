@@ -1469,18 +1469,21 @@ html.capture-root, html.capture-root body { background: transparent; }
 .browser-page { flex: 1; min-height: 0; display: grid; place-items: center; background: var(--bg); }
 .browser-note { margin: 0; max-width: 420px; color: var(--faint); font-size: var(--fs-body); text-align: center; }
 
-/* Browser tabs sit in the toolbar row; the visible tab is the address field and takes the room. */
+/* Browser tabs get their own row above the toolbar (like Chrome): they start at the left, + after the last. */
 .browser-tabs {
-  flex: 1;
+  flex: 0 0 36px;
   min-width: 0;
-  height: 30px;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 2px;
+  padding: 0 12px;
   overflow: hidden;
+  background: var(--second);
+  box-shadow: inset 0 -1px 0 var(--border);
 }
-.browser-tabs > .browser-address { flex: 1; }
+.browser-toolbar > .browser-address { flex: 1; min-width: 0; }
 .browser-tab {
+  height: 28px;
   flex: 0 1 180px;
   min-width: 26px;
   display: flex;
@@ -1497,8 +1500,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 .browser-tab.fresh { animation: browser-tab-in 220ms var(--ease); }
 @keyframes browser-tab-in { from { flex-basis: 0; opacity: 0; } }
 .browser-tab:not(.on):hover { background: var(--hover); }
-.browser-tab.on { flex: 1 1 360px; min-width: 200px; padding: 0; color: var(--text); }
-.browser-tab.on .browser-address { flex: 1; min-width: 0; }
+.browser-tab.on { background: var(--hover); color: var(--text); }
 .browser-tile {
   width: 14px;
   height: 14px;
@@ -1537,7 +1539,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 .browser-tab-x { flex: none; width: 16px; height: 16px; border-radius: var(--radius-xs); opacity: 0; }
 .browser-tab:hover .browser-tab-x { opacity: 1; }
 .browser-tab-x:hover { background: var(--pressed); color: var(--text); }
-.browser-tab-plus { flex: none; width: 26px; border-radius: var(--radius); }
+.browser-tab-plus { flex: none; width: 26px; height: 28px; border-radius: var(--radius); }
 .browser-tab-plus:hover { background: var(--hover); color: var(--text); }
 .browser-tab-x:active,
 .browser-tab-plus:active { transform: scale(0.95); }
