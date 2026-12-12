@@ -814,7 +814,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     );
   };
   const currentSpace = data?.spaces.find((s) => s.id === visibleSpace);
-  // The visible tab is the address field (one toolbar row, like Safari's compact tabs).
+  // Tabs get their own row above the toolbar (like Chrome): they always start at the left.
   const address = (
     <div className="browser-address" title={tab?.title}>
       {visPrivate && <span className="browser-private">Private</span>}
@@ -871,6 +871,19 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   );
   return (
     <div className="browser">
+      {view && tab && (
+        <TabRow
+          tabs={view.tabs.filter((t) => t.space === tab.space)}
+          visible={visible}
+          fresh={fresh}
+          awake={new Set([...openIds, ...data.tabs.filter((t) => t.keep_awake).map((t) => t.id)])}
+          onPick={pick}
+          onClose={closeTab}
+          onNew={() => addTab("")}
+          onNewPrivate={newPrivateTab}
+          onMenu={(id) => void onTabMenu(id)}
+        />
+      )}
       <div className="browser-toolbar">
         <div className="browser-nav">
           {data && currentSpace && (
@@ -894,22 +907,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           <Chevron d="M10 3L5 8l5 5" label="Back" onClick={() => nav("back")} disabled={!live} />
           <Chevron d="M6 3l5 5-5 5" label="Forward" onClick={() => nav("forward")} disabled={!live} />
         </div>
-        {view && tab ? (
-          <TabRow
-            tabs={view.tabs.filter((t) => t.space === tab.space)}
-            visible={visible}
-            fresh={fresh}
-            awake={new Set([...openIds, ...data.tabs.filter((t) => t.keep_awake).map((t) => t.id)])}
-            address={address}
-            onPick={pick}
-            onClose={closeTab}
-            onNew={() => addTab("")}
-            onNewPrivate={newPrivateTab}
-            onMenu={(id) => void onTabMenu(id)}
-          />
-        ) : (
-          <div className="browser-tabs">{address}</div>
-        )}
+        {address}
         <div className="browser-nav">
           <button className="browser-icon browser-save" title="Save to Folder (⌘S)" onClick={openSave} disabled={!live || visPrivate}>
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
