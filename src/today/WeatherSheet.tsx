@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import * as api from "../lib/api";
-import { MAX_CITIES, dayName, deg, glyph, moveUp, type Unit } from "./weather";
+import { MAX_CITIES, dayName, deg, moveUp, sky, type Unit } from "./weather";
+import { WxIcon } from "./WxIcon";
 
 /** Every city with its 7-day row; add, remove and reorder cities; °F/°C switch. */
 export function WeatherSheet(props: {
@@ -102,7 +103,7 @@ export function WeatherSheet(props: {
                 {now.days.map((d, j) => (
                   <div key={d.date} className="weather-day" title={d.condition}>
                     <span className="weather-day-name">{dayName(d.date, j)}</span>
-                    <span className="weather-glyph">{glyph(d.code)}</span>
+                    <span className="weather-glyph"><WxIcon sky={sky(d.code)} /></span>
                     <span>{deg(d.high_c, unit)}°</span>
                     <span className="card-faint">{deg(d.low_c, unit)}°</span>
                     <span className="weather-rain">{d.rain_pct !== null && d.rain_pct >= 30 ? `${d.rain_pct}%` : ""}</span>
