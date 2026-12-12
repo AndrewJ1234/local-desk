@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { dayName, deg, glyph, loadUnit, moveUp, saveUnit } from "./weather";
+import { clock, dayName, deg, linePath, loadUnit, moveUp, saveUnit, sky, wind } from "./weather";
 
 describe("weather view helpers", () => {
   beforeEach(() => {
@@ -30,8 +30,24 @@ describe("weather view helpers", () => {
     expect(dayName("2026-11-22", 1)).toBe(sunday);
   });
 
-  it("maps weather codes to glyphs", () => {
-    expect([0, 3, 45, 61, 73, 95].map(glyph)).toEqual(["☀︎", "☁︎", "≋", "☂︎", "❄︎", "ϟ"]);
+  it("maps weather codes to icons", () => {
+    expect([0, 2, 3, 45, 61, 81, 73, 95].map(sky)).toEqual(["sun", "partly", "cloud", "fog", "rain", "rain", "snow", "storm"]);
+  });
+
+  it("shows wind in mph with °F, km/h with °C", () => {
+    expect(wind(18.3, "c")).toBe("18 km/h");
+    expect(wind(18.3, "f")).toBe("11 mph");
+  });
+
+  it("reads HH:MM as a local clock", () => {
+    const ref = new Date(2000, 0, 1, 7, 5).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+    expect(clock("07:05")).toBe(ref);
+  });
+
+  it("draws a line through values, breaking at gaps", () => {
+    expect(linePath([0, 10, 5], 100, 50, (v) => 1 - v / 10)).toBe("M0.0 50.0 L50.0 0.0 L100.0 25.0");
+    expect(linePath([1, null, 1], 10, 10, () => 0)).toBe("M0.0 0.0 M10.0 0.0");
+    expect(linePath([], 10, 10, () => 0)).toBe("");
   });
 
   it("moves an item up, leaving the first in place", () => {
