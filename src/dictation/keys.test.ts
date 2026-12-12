@@ -35,47 +35,47 @@ describe("Alt+Space", () => {
   });
 });
 
+const tap = (t: number) => {
+  d.onKeyDown(ev("AltRight", t, { alt: true }), "RightAlt");
+  d.onKeyUp(ev("AltRight", t + 80));
+};
+
 describe("right Option alone", () => {
-  it("hold talks until release", () => {
-    d.onKeyDown(ev("AltRight", 0, { alt: true }), "RightAlt");
-    vi.advanceTimersByTime(200);
+  it("double-tap starts, one tap stops", () => {
+    tap(0);
+    expect(api.dictationStart).not.toHaveBeenCalled();
+    tap(200);
     expect(api.dictationStart).toHaveBeenCalledOnce();
-    d.onKeyUp(ev("AltRight", 900));
+    tap(3000);
     expect(api.dictationStop).toHaveBeenCalledOnce();
   });
 
-  it("tap starts, next tap stops", () => {
-    d.onKeyDown(ev("AltRight", 0, { alt: true }), "RightAlt");
-    d.onKeyUp(ev("AltRight", 100));
-    expect(api.dictationStart).toHaveBeenCalledOnce();
-    expect(api.dictationStop).not.toHaveBeenCalled();
-    d.onKeyDown(ev("AltRight", 2000, { alt: true }), "RightAlt");
-    d.onKeyUp(ev("AltRight", 2100));
-    expect(api.dictationStop).toHaveBeenCalledOnce();
-  });
-
-  it("right Option + a letter types, never dictates", () => {
-    d.onKeyDown(ev("AltRight", 0, { alt: true }), "RightAlt");
-    d.onKeyDown(ev("KeyE", 50, { alt: true }), "RightAlt");
-    vi.advanceTimersByTime(1000);
-    d.onKeyUp(ev("AltRight", 1100));
+  it("two taps far apart do nothing", () => {
+    tap(0);
+    tap(1000);
     expect(api.dictationStart).not.toHaveBeenCalled();
   });
 
-  it("right Option held, then a letter: the started session is cancelled", () => {
-    d.onKeyDown(ev("AltRight", 0, { alt: true }), "RightAlt");
-    vi.advanceTimersByTime(250);
-    expect(api.dictationStart).toHaveBeenCalledOnce();
-    d.onKeyDown(ev("KeyE", 250, { alt: true }), "RightAlt");
-    expect(api.dictationStop).toHaveBeenCalledOnce();
-    d.onKeyUp(ev("AltRight", 400));
-    expect(api.dictationStop).toHaveBeenCalledOnce();
+  it("a hold is not a tap", () => {
+    tap(0);
+    d.onKeyDown(ev("AltRight", 200, { alt: true }), "RightAlt");
+    d.onKeyUp(ev("AltRight", 900));
+    expect(api.dictationStart).not.toHaveBeenCalled();
+  });
+
+  it("right Option + a letter types, never dictates", () => {
+    tap(0);
+    d.onKeyDown(ev("AltRight", 200, { alt: true }), "RightAlt");
+    d.onKeyDown(ev("KeyE", 230, { alt: true }), "RightAlt");
+    d.onKeyUp(ev("AltRight", 260));
+    expect(api.dictationStart).not.toHaveBeenCalled();
   });
 
   it("left Option does nothing", () => {
-    d.onKeyDown(ev("AltLeft", 0, { alt: true }), "RightAlt");
-    vi.advanceTimersByTime(1000);
-    d.onKeyUp(ev("AltLeft", 1100));
+    for (const t of [0, 200]) {
+      d.onKeyDown(ev("AltLeft", t, { alt: true }), "RightAlt");
+      d.onKeyUp(ev("AltLeft", t + 80));
+    }
     expect(api.dictationStart).not.toHaveBeenCalled();
   });
 });

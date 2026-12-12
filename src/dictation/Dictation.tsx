@@ -145,26 +145,37 @@ async function journalNow(): Promise<void> {
   }
 }
 
-// "RightAlt": hold or tap right ⌥ on its own. It only counts once it is clearly alone (held
-// SOLO_WAIT_MS, or let go with no other key between), so right-⌥ combos still type.
+// "RightAlt": double-tap right ⌥ to start, one tap stops. A tap is right ⌥ down and up alone
+// within TAP_MS; two taps count as double within DOUBLE_MS. Any other key in between makes it
+// a combo, so right-⌥ combos still type.
 const SOLO = "AltRight";
-const SOLO_WAIT_MS = 200;
-let solo: { t: number; timer: ReturnType<typeof setTimeout> } | null = null;
-let discard = false; // a right-⌥ combo cancelled the session: drop what it heard
+const TAP_MS = 300;
+const DOUBLE_MS = 400;
+let soloDown: number | null = null; // when right ⌥ went down, while it may still be a tap
+let lastTap: number | null = null;
 const isSolo = (accel: string) => accel.trim().toLowerCase() === "rightalt";
 
-function cancelSolo(): void {
-  if (solo) clearTimeout(solo.timer);
-  solo = null;
+function onSoloDown(e: KeyboardEvent): void {
+  if (e.code !== SOLO || e.metaKey || e.ctrlKey || e.shiftKey) {
+    soloDown = lastTap = null; // a combo
+    return;
+  }
+  if (!e.repeat) soloDown = e.timeStamp;
 }
 
-function press(t: number, code: string): void {
-  const r = ptt(keys, { type: "down", t, repeat: false });
-  keys = r.state;
-  if (r.action === "start") {
-    heldCode = code;
+function onSoloUp(e: KeyboardEvent): void {
+  if (e.code !== SOLO || soloDown === null) return;
+  const t = e.timeStamp;
+  const tap = t - soloDown <= TAP_MS;
+  soloDown = null;
+  if (!tap) return void (lastTap = null);
+  if (bar.status === "listening" || bar.status === "starting") {
+    lastTap = null;
+    void stopDictation();
+  } else if (lastTap !== null && t - lastTap <= DOUBLE_MS) {
+    lastTap = null;
     void startDictation();
-  } else if (r.action === "stop") void stopDictation();
+  } else lastTap = t;
 }
 
 export function onKeyDown(e: KeyboardEvent, accel: string): void {
@@ -174,38 +185,23 @@ export function onKeyDown(e: KeyboardEvent, accel: string): void {
     void stopDictation();
     return;
   }
-  if (isSolo(accel)) {
-    if (e.code !== SOLO || e.metaKey || e.ctrlKey || e.shiftKey) {
-      // A combo. Held past SOLO_WAIT_MS it already started: cancel that session too.
-      cancelSolo();
-      if (heldCode === SOLO && keys.downAt !== null) {
-        heldCode = null;
-        keys = IDLE;
-        discard = true;
-        void stopDictation();
-      }
-      return;
-    }
-    if (e.repeat || solo) return;
-    const t = e.timeStamp;
-    solo = { t, timer: setTimeout(() => ((solo = null), press(t, SOLO)), SOLO_WAIT_MS) };
-    return;
-  }
+  if (isSolo(accel)) return onSoloDown(e);
   // Repeats of the held key lose ⌥ once Option is let go first; swallow them or Space scrolls the page.
   const held = e.repeat && e.code === heldCode;
   if (!held && !matchesShortcut(e, accel)) return;
   e.preventDefault();
   e.stopPropagation();
-  if (held || e.repeat) return;
-  press(e.timeStamp, e.code);
+  if (held) return;
+  const r = ptt(keys, { type: "down", t: e.timeStamp, repeat: e.repeat });
+  keys = r.state;
+  if (r.action === "start") {
+    heldCode = e.code;
+    void startDictation();
+  } else if (r.action === "stop") void stopDictation();
 }
 
 export function onKeyUp(e: KeyboardEvent): void {
-  if (solo && e.code === SOLO) {
-    const t = solo.t;
-    cancelSolo();
-    press(t, SOLO); // a quick tap, alone: toggles
-  }
+  onSoloUp(e);
   // Match the main key only: the modifier is often released first.
   if (e.code !== heldCode) return;
   heldCode = null;
@@ -249,7 +245,7 @@ export function DictationButton() {
     <button
       className={`statusbar-mic${on ? " on" : ""}`}
       aria-label={on ? "Stop dictation" : "Start dictation"}
-      title={on ? "Stop dictation" : "Start dictation (hold right ⌥)"}
+      title={on ? "Stop dictation" : "Start dictation (double-tap right ⌥)"}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => void (on ? stopDictation() : startDictation())}
     >
@@ -286,12 +282,11 @@ export function DictationBar() {
 
   useEffect(() => {
     const offs = [
-      api.onDictationFinal((t) => discard || void insert(t)),
+      api.onDictationFinal((t) => void insert(t)),
       api.onDictationPartial((t) => bar.status === "listening" && setBar({ ...bar, partial: t })),
       api.onDictationStopped((s) => {
         keys = IDLE;
         heldCode = null;
-        discard = false;
         const note =
           s.reason === "error" ? s.message : s.reason === "silence" ? "Stopped after a minute of silence." : null;
         setBar({ status: "idle", note });
@@ -299,7 +294,7 @@ export function DictationBar() {
       api.onNudgeOpen(() => void journalNow()),
       api.onModelProgress((done, total) => setBar({ status: "downloading", pct: Math.floor((done / total) * 100) })),
       api.onModelDone((ok, error) =>
-        setBar({ status: "idle", note: ok ? "Dictation model ready. Hold right ⌥ to talk." : error }),
+        setBar({ status: "idle", note: ok ? "Dictation model ready. Double-tap right ⌥ to talk." : error }),
       ),
     ];
     return () => offs.forEach((p) => void p.then((off) => off()));
