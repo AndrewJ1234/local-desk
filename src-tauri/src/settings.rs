@@ -9,7 +9,7 @@ pub struct Settings {
     pub project_dir: Option<PathBuf>,
     pub capture_shortcut: String,
     pub launch_at_login: bool,
-    /// In-app (not global) shortcut, e.g. `RightAlt` (right ⌥ alone) or `Alt+Space`.
+    /// In-app (not global) shortcut, e.g. `RightAlt` (double-tap right ⌥) or `Alt+Space`.
     pub dictation_shortcut: String,
     /// True once the old default `Alt+Space` was moved to `RightAlt`; a later `Alt+Space` is the owner's choice.
     #[serde(default)]
@@ -67,7 +67,7 @@ pub fn load_settings(file: &Path) -> Settings {
     {
         s.weather_cities.push(c);
     }
-    // The old default moves to the new one once: holding one key is simpler than two.
+    // The old default moves to the new one once: one key is simpler than two.
     if !s.dictation_key_moved {
         if s.dictation_shortcut == "Alt+Space" {
             s.dictation_shortcut = "RightAlt".to_string();
