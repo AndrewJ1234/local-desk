@@ -145,6 +145,27 @@ async function journalNow(): Promise<void> {
   }
 }
 
+// "RightAlt": hold or tap right ⌥ on its own. It only counts once it is clearly alone (held
+// SOLO_WAIT_MS, or let go with no other key between), so right-⌥ combos still type.
+const SOLO = "AltRight";
+const SOLO_WAIT_MS = 200;
+let solo: { t: number; timer: ReturnType<typeof setTimeout> } | null = null;
+const isSolo = (accel: string) => accel.trim().toLowerCase() === "rightalt";
+
+function cancelSolo(): void {
+  if (solo) clearTimeout(solo.timer);
+  solo = null;
+}
+
+function press(t: number, code: string): void {
+  const r = ptt(keys, { type: "down", t, repeat: false });
+  keys = r.state;
+  if (r.action === "start") {
+    heldCode = code;
+    void startDictation();
+  } else if (r.action === "stop") void stopDictation();
+}
+
 export function onKeyDown(e: KeyboardEvent, accel: string): void {
   if (e.key === "Escape" && bar.status === "listening") {
     e.preventDefault();
@@ -152,21 +173,28 @@ export function onKeyDown(e: KeyboardEvent, accel: string): void {
     void stopDictation();
     return;
   }
+  if (isSolo(accel)) {
+    if (e.code !== SOLO || e.metaKey || e.ctrlKey || e.shiftKey) return cancelSolo(); // a combo
+    if (e.repeat || solo) return;
+    const t = e.timeStamp;
+    solo = { t, timer: setTimeout(() => ((solo = null), press(t, SOLO)), SOLO_WAIT_MS) };
+    return;
+  }
   // Repeats of the held key lose ⌥ once Option is let go first; swallow them or Space scrolls the page.
   const held = e.repeat && e.code === heldCode;
   if (!held && !matchesShortcut(e, accel)) return;
   e.preventDefault();
   e.stopPropagation();
-  if (held) return;
-  const r = ptt(keys, { type: "down", t: e.timeStamp, repeat: e.repeat });
-  keys = r.state;
-  if (r.action === "start") {
-    heldCode = e.code;
-    void startDictation();
-  } else if (r.action === "stop") void stopDictation();
+  if (held || e.repeat) return;
+  press(e.timeStamp, e.code);
 }
 
-function onKeyUp(e: KeyboardEvent): void {
+export function onKeyUp(e: KeyboardEvent): void {
+  if (solo && e.code === SOLO) {
+    const t = solo.t;
+    cancelSolo();
+    press(t, SOLO); // a quick tap, alone: toggles
+  }
   // Match the main key only: the modifier is often released first.
   if (e.code !== heldCode) return;
   heldCode = null;
@@ -222,7 +250,7 @@ export function DictationButton() {
 export function DictationBar() {
   const b = useBar();
   const [, tick] = useState(0);
-  const [accel, setAccel] = useState("Alt+Space");
+  const [accel, setAccel] = useState("RightAlt");
 
   useEffect(() => {
     const load = () => void api.getSettings().then((s) => setAccel(s.dictation_shortcut));

@@ -9,7 +9,7 @@ pub struct Settings {
     pub project_dir: Option<PathBuf>,
     pub capture_shortcut: String,
     pub launch_at_login: bool,
-    /// In-app (not global) shortcut, e.g. `Alt+Space`.
+    /// In-app (not global) shortcut, e.g. `RightAlt` (right ⌥ alone) or `Alt+Space`.
     pub dictation_shortcut: String,
     pub nudge_enabled: bool,
     /// `HH:MM`, 24-hour, local time.
@@ -33,7 +33,7 @@ impl Default for Settings {
             project_dir: None,
             capture_shortcut: "CmdOrCtrl+Shift+N".to_string(),
             launch_at_login: false,
-            dictation_shortcut: "Alt+Space".to_string(),
+            dictation_shortcut: "RightAlt".to_string(),
             nudge_enabled: true,
             nudge_time: "21:00".to_string(),
             screen_time_paused: false,
@@ -62,6 +62,10 @@ pub fn load_settings(file: &Path) -> Settings {
         && s.weather_cities.is_empty()
     {
         s.weather_cities.push(c);
+    }
+    // The old default moves to the new one: holding one key is simpler than two.
+    if s.dictation_shortcut == "Alt+Space" {
+        s.dictation_shortcut = "RightAlt".to_string();
     }
     s
 }
@@ -125,7 +129,7 @@ mod tests {
         let s = load_settings(&t.path().join("settings.json"));
         assert_eq!(s, Settings { onboarded: false, ..Settings::default() });
         assert_eq!(s.capture_shortcut, "CmdOrCtrl+Shift+N");
-        assert_eq!(s.dictation_shortcut, "Alt+Space");
+        assert_eq!(s.dictation_shortcut, "RightAlt");
         assert!(s.nudge_enabled);
         assert_eq!(s.nudge_time, "21:00");
         assert!(!s.screen_time_paused);
@@ -144,6 +148,16 @@ mod tests {
         let f = t.path().join("settings.json");
         std::fs::write(&f, r#"{"ai_command":"claude"}"#).unwrap();
         assert!(load_settings(&f).onboarded);
+    }
+
+    #[test]
+    fn old_default_dictation_key_moves_to_right_option() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("settings.json");
+        std::fs::write(&f, r#"{"dictation_shortcut":"Alt+Space"}"#).unwrap();
+        assert_eq!(load_settings(&f).dictation_shortcut, "RightAlt");
+        std::fs::write(&f, r#"{"dictation_shortcut":"CmdOrCtrl+D"}"#).unwrap();
+        assert_eq!(load_settings(&f).dictation_shortcut, "CmdOrCtrl+D");
     }
 
     #[test]
