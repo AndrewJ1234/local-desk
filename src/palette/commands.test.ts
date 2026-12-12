@@ -42,7 +42,7 @@ describe("palette text-input commands", () => {
 
 describe("notes table command", () => {
   it("is labelled Notes: Open Table", () => {
-    expect(byId("notes-table").label).toBe("Notes: Open Table");
+    expect(byId("notes-table").label).toBe("Notes: Home");
   });
 });
 

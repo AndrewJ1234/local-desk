@@ -6,7 +6,7 @@ import { openInBrowser } from "../browser/open";
 import { HIDDEN, paletteScore } from "./score";
 import { shell } from "../shell/actions";
 import { projectName } from "../code/projects";
-import { basename, openEditorTabs, openPane } from "../shell/panes";
+import { openTabs, showTab as showPaneTab, type OpenTab } from "../shell/panes";
 import { tabHints } from "../code/tabOrder";
 import { APP_ACTIONS, keyLabel, runAppAction } from "../shell/appActions";
 
@@ -46,8 +46,18 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
 
   const { list: projects, active: activeProject } = shell.projects();
   const entries = browserStore.entries();
-  const tabs = openEditorTabs();
-  const hints = tabHints(tabs.map((t) => t.path));
+  const tabs = openTabs();
+  const hints = tabHints(tabs.flatMap((t) => (t.path ? [t.path] : [])));
+  // Folder hint for files; project name for terminals and for files in another project.
+  const tabHint = (t: OpenTab) => {
+    const other = t.project && (t.project !== activeProject || !t.path) ? projectName(t.project) : "";
+    return [other, t.path ? hints.get(t.path) : ""].filter(Boolean).join(" · ");
+  };
+  const goToTab = async (t: OpenTab) => {
+    if (t.project && t.project !== activeProject) await shell.switchProject(t.project);
+    shell.switchWorkspace(t.ws);
+    showPaneTab(t);
+  };
   const showTab = (id: number) => {
     shell.switchWorkspace("browser");
     requestAnimationFrame(() => browserStore.show(id));
@@ -141,17 +151,16 @@ export function Palette(props: { open: boolean; onClose: () => void }) {
                 <Command.Group heading="Open tabs">
                   {tabs.map((t) => (
                     <Command.Item
-                      key={`${t.ws}-${t.path}`}
-                      value={`${basename(t.path)}${HIDDEN}${t.ws}${t.path}`}
+                      key={`${t.ws}-${t.project ?? ""}-${t.id}`}
+                      value={`${t.title}${HIDDEN}${t.ws}${t.project ?? ""}${t.path ?? " terminal"}`}
                       onSelect={() => {
                         props.onClose();
-                        shell.switchWorkspace(t.ws);
-                        openPane(t.ws, { kind: "editor", path: t.path });
+                        void goToTab(t);
                       }}
                     >
                       <span className="file-row">
-                        <span className="file-name">{basename(t.path)}</span>
-                        <span className="file-dir">&nbsp;{hints.get(t.path)}</span>
+                        <span className="file-name">{t.title}</span>
+                        <span className="file-dir">&nbsp;{tabHint(t)}</span>
                       </span>
                     </Command.Item>
                   ))}

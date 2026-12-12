@@ -145,16 +145,53 @@ async function journalNow(): Promise<void> {
   }
 }
 
-function onKeyDown(e: KeyboardEvent, accel: string): void {
+// "RightAlt": double-tap right ⌥ to start, one tap stops. A tap is right ⌥ down and up alone
+// within TAP_MS; two taps count as double within DOUBLE_MS. Any other key in between makes it
+// a combo, so right-⌥ combos still type.
+const SOLO = "AltRight";
+const TAP_MS = 300;
+const DOUBLE_MS = 400;
+let soloDown: number | null = null; // when right ⌥ went down, while it may still be a tap
+let lastTap: number | null = null;
+const isSolo = (accel: string) => accel.trim().toLowerCase() === "rightalt";
+
+function onSoloDown(e: KeyboardEvent): void {
+  if (e.code !== SOLO || e.metaKey || e.ctrlKey || e.shiftKey) {
+    soloDown = lastTap = null; // a combo
+    return;
+  }
+  if (!e.repeat) soloDown = e.timeStamp;
+}
+
+function onSoloUp(e: KeyboardEvent): void {
+  if (e.code !== SOLO || soloDown === null) return;
+  const t = e.timeStamp;
+  const tap = t - soloDown <= TAP_MS;
+  soloDown = null;
+  if (!tap) return void (lastTap = null);
+  if (bar.status === "listening" || bar.status === "starting") {
+    lastTap = null;
+    void stopDictation();
+  } else if (lastTap !== null && t - lastTap <= DOUBLE_MS) {
+    lastTap = null;
+    void startDictation();
+  } else lastTap = t;
+}
+
+export function onKeyDown(e: KeyboardEvent, accel: string): void {
   if (e.key === "Escape" && bar.status === "listening") {
     e.preventDefault();
     keys = IDLE;
     void stopDictation();
     return;
   }
-  if (!matchesShortcut(e, accel)) return;
+  if (isSolo(accel)) return onSoloDown(e);
+  // Repeats of the held key lose ⌥ once Option is let go first; swallow them or Space scrolls the page.
+  const held = e.repeat && e.code === heldCode;
+  if (!held && !matchesShortcut(e, accel)) return;
   e.preventDefault();
   e.stopPropagation();
+  if (held) return;
   const r = ptt(keys, { type: "down", t: e.timeStamp, repeat: e.repeat });
   keys = r.state;
   if (r.action === "start") {
@@ -163,7 +200,8 @@ function onKeyDown(e: KeyboardEvent, accel: string): void {
   } else if (r.action === "stop") void stopDictation();
 }
 
-function onKeyUp(e: KeyboardEvent): void {
+export function onKeyUp(e: KeyboardEvent): void {
+  onSoloUp(e);
   // Match the main key only: the modifier is often released first.
   if (e.code !== heldCode) return;
   heldCode = null;
@@ -207,7 +245,7 @@ export function DictationButton() {
     <button
       className={`statusbar-mic${on ? " on" : ""}`}
       aria-label={on ? "Stop dictation" : "Start dictation"}
-      title={on ? "Stop dictation" : "Start dictation (⌥Space)"}
+      title={on ? "Stop dictation" : "Start dictation (double-tap right ⌥)"}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => void (on ? stopDictation() : startDictation())}
     >
@@ -219,7 +257,7 @@ export function DictationButton() {
 export function DictationBar() {
   const b = useBar();
   const [, tick] = useState(0);
-  const [accel, setAccel] = useState("Alt+Space");
+  const [accel, setAccel] = useState("RightAlt");
 
   useEffect(() => {
     const load = () => void api.getSettings().then((s) => setAccel(s.dictation_shortcut));
@@ -256,7 +294,7 @@ export function DictationBar() {
       api.onNudgeOpen(() => void journalNow()),
       api.onModelProgress((done, total) => setBar({ status: "downloading", pct: Math.floor((done / total) * 100) })),
       api.onModelDone((ok, error) =>
-        setBar({ status: "idle", note: ok ? "Dictation model ready. Press ⌥Space to talk." : error }),
+        setBar({ status: "idle", note: ok ? "Dictation model ready. Double-tap right ⌥ to talk." : error }),
       ),
     ];
     return () => offs.forEach((p) => void p.then((off) => off()));

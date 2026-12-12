@@ -2,8 +2,8 @@
 //! thread; the checks live in the plain fns in `mod.rs`.
 use super::eventkit::EventKitStore;
 use super::{
-    Access, CalEvent, CalReminder, CalSource, CalendarStore, DayView, day_view, require_access,
-    save_event_checked, save_reminder_checked,
+    Access, CalEvent, CalReminder, CalSource, CalendarStore, DayView, create_list_checked,
+    day_view, require_access, save_event_checked, save_reminder_checked,
 };
 use std::sync::{Arc, OnceLock};
 use tauri::State;
@@ -36,7 +36,10 @@ pub async fn calendar_request_access(cal: State<'_, Calendar>) -> Result<Access,
 #[tauri::command]
 pub fn calendar_open_settings() -> Result<(), String> {
     std::process::Command::new("/usr/bin/open")
-        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
+        .arg(format!(
+            "x-apple.systempreferences:com.apple.preference.security?{}",
+            super::eventkit::settings_pane()
+        ))
         .spawn()
         .map(drop)
         .map_err(|e| e.to_string())
@@ -80,6 +83,14 @@ pub async fn reminder_save(
     reminder: CalReminder,
 ) -> Result<CalReminder, String> {
     run(cal, move |s| save_reminder_checked(s, &reminder)).await
+}
+
+#[tauri::command]
+pub async fn reminder_list_create(
+    cal: State<'_, Calendar>,
+    title: String,
+) -> Result<CalSource, String> {
+    run(cal, move |s| create_list_checked(s, &title)).await
 }
 
 #[tauri::command]

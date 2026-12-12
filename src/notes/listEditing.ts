@@ -1,6 +1,7 @@
 // List keys for Markdown notes: Enter continues a bullet or to-do and ends the list on an
-// empty item, Backspace removes the marker, and typing "[]" or "[ " at a line start makes a to-do.
-import { Prec, type Extension } from "@codemirror/state";
+// empty item, Backspace removes the marker, Tab / Shift+Tab indent and outdent a list item,
+// and typing "[]" or "[ " at a line start makes a to-do.
+import { Prec, type Extension, type StateCommand } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import { deleteMarkupBackward, insertNewlineContinueMarkupCommand, markdown } from "@codemirror/lang-markdown";
 
@@ -27,6 +28,25 @@ export function checkboxOnInput(text: string, before: string, next: string): str
   if (text === " " && next === "]" && before.endsWith("[")) return checkboxFrom(before);
   return null;
 }
+
+const LIST_ITEM = /^\s*(?:[-*+]|\d+[.)])\s/;
+
+/** Moves the list item under the cursor two spaces in (`by` 2) or out (`by` -2); false off a list item. */
+const shiftList =
+  (by: 2 | -2): StateCommand =>
+  ({ state, dispatch }) => {
+    const line = state.doc.lineAt(state.selection.main.head);
+    if (!LIST_ITEM.test(line.text)) return false;
+    const lead = /^ */.exec(line.text)![0].length;
+    const change = by > 0 ? { from: line.from, insert: "  " } : { from: line.from, to: line.from + Math.min(2, lead) };
+    dispatch(state.update({ changes: change, userEvent: by > 0 ? "input.indent" : "delete.dedent" }));
+    return true;
+  };
+
+/** Tab on a list item indents it; elsewhere Tab is left alone (focus moves on, as before). */
+export const indentList = shiftList(2);
+/** Shift+Tab on a list item outdents it. */
+export const outdentList = shiftList(-2);
 
 // High precedence: closeBrackets would otherwise take the "]" and only step over its own "]".
 const checkboxShortcut = Prec.high(
@@ -55,6 +75,8 @@ export function notesMarkdown(): Extension {
     Prec.high(keymap.of([
       { key: "Enter", run: continueList },
       { key: "Backspace", run: deleteMarkupBackward },
+      { key: "Tab", run: indentList },
+      { key: "Shift-Tab", run: outdentList },
     ])),
     checkboxShortcut,
   ];

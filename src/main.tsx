@@ -5,8 +5,10 @@ import { CaptureWindow } from "./capture/CaptureWindow";
 import "./styles.css";
 import "./theme/pink.css";
 import { initTheme } from "./theme/theme";
+import { applyPrefs } from "./settings/prefs";
 
 initTheme();
+applyPrefs();
 
 const label = "__TAURI_INTERNALS__" in globalThis ? getCurrentWindow().label : "main";
 // The capture window is transparent (tauri.conf.json): its page background must be too.

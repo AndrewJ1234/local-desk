@@ -133,7 +133,7 @@ export function MoneyView(props: { tabs: ReactNode }) {
         <input
           ref={field}
           value={text}
-          placeholder="Coffee $4.50 on Amex yesterday · click here, press ⌥Space, say it"
+          placeholder="Lunch $24 on Amex, Sam owes me · click here, double-tap right ⌥, say it"
           aria-label="Purchases to log"
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
@@ -148,6 +148,7 @@ export function MoneyView(props: { tabs: ReactNode }) {
                 <span className="money-day">{dayLabel(d.day)}</span>
                 <span className={d.item ? "money-item" : "money-item needs"}>{d.item || "Needs a product"}</span>
                 <span className="habits-note">{d.account}</span>
+                {d.owed_by && <span className="habits-note">owed by {d.owed_by}</span>}
                 <span className={d.cents ? "habits-value" : "habits-value needs"}>
                   {d.cents ? formatCents(d.cents) : "Needs a price"}
                 </span>
@@ -184,6 +185,7 @@ export function MoneyView(props: { tabs: ReactNode }) {
                   <span className="money-time">{e.time}</span>
                   <span className="money-item">{e.item}</span>
                   <span className="habits-note">{e.account}</span>
+                  {e.owed_by && <span className="habits-note">owed by {e.owed_by}</span>}
                   <span className="habits-value">{formatCents(e.cents)}</span>
                   <button className="money-delete" aria-label={`Delete ${e.item}`} onClick={() => void remove(e.id)}>
                     Delete

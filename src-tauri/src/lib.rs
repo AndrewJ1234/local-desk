@@ -196,6 +196,7 @@ pub fn run() {
             dictation::model_delete,
             dictation::set_dictation_shortcut,
             dictation::set_nudge,
+            dictation::mic_open_settings,
             // Microphone on/off for dictation; only text comes back to the window.
             dictation::dictation_start,
             dictation::dictation_stop,
@@ -270,6 +271,7 @@ pub fn run() {
             calendar::commands::event_save,
             calendar::commands::event_delete,
             calendar::commands::reminder_save,
+            calendar::commands::reminder_list_create,
             calendar::commands::reminder_set_done,
             calendar::commands::reminder_delete,
             calendar::commands::reminders_done,

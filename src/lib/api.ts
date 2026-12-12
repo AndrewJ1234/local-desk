@@ -106,7 +106,7 @@ export interface Capture {
 }
 export const capture = (text: string) => invoke<Capture | null>("capture", { text });
 export const todayCaptures = () => invoke<Capture[]>("today_captures");
-export const todayPath = () => invoke<string>("today_path");
+export const todayPath =() => invoke<string>("today_path");
 
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
@@ -190,6 +190,7 @@ export const setAiCommand = (command: string) => invoke<void>("set_ai_command", 
 export const setOnboarded = () => invoke<void>("set_onboarded");
 export const setLaunchAtLogin = (enabled: boolean) => invoke<void>("set_launch_at_login", { enabled });
 export const setNudge = (enabled: boolean, time: string) => invoke<void>("set_nudge", { enabled, time });
+export const micOpenSettings = () => invoke<void>("mic_open_settings");
 
 // Dictation sessions. Audio stays in Rust; only text arrives here.
 export const dictationStart = () => invoke<void>("dictation_start");
@@ -258,12 +259,15 @@ export interface MoneyEntry {
   item: string;
   cents: number;
   account: string;
+  /** Who owes the owner this money; "" = nobody. */
+  owed_by: string;
 }
 export interface NewMoneyEntry {
   day: string;
   item: string;
   cents: number;
   account: string;
+  owed_by: string;
 }
 export interface MoneyData {
   entries: MoneyEntry[];
@@ -453,7 +457,7 @@ export const updateCheck = () => invoke<UpdateInfo | null>("update_check");
 /** Downloads and installs the update; the app restarts on success. */
 export const updateInstall = () => invoke<void>("update_install");
 
-export interface TableRow { path: string; rel: string; folder: string; modified_ms: number; props: [string, string][] }
+export interface TableRow { path: string; rel: string; folder: string; modified_ms: number; created_ms: number; text: string; props: [string, string][] }
 export const notesTable = () => invoke<TableRow[]>("notes_table");
 
 // Mac Calendar + Reminders (EventKit, local only). Fields are snake_case as Rust sends them.
@@ -471,6 +475,7 @@ export const calendarSources = () => invoke<CalSource[]>("calendar_sources");
 export const eventSave = (event: CalEvent) => invoke<CalEvent>("event_save", { event });
 export const eventDelete = (id: string) => invoke<void>("event_delete", { id });
 export const reminderSave = (reminder: CalReminder) => invoke<CalReminder>("reminder_save", { reminder });
+export const reminderListCreate = (title: string) => invoke<CalSource>("reminder_list_create", { title });
 export const reminderSetDone = (id: string, done: boolean) => invoke<void>("reminder_set_done", { id, done });
 export const reminderDelete = (id: string) => invoke<void>("reminder_delete", { id });
 /** Which of `ids` are completed reminders. */

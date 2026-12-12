@@ -4,8 +4,9 @@ import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
 import { iso } from "../habits/stats";
 import { describe, parseQuickAdd } from "../calendar/quickAdd";
-import { layout, nowOffset } from "../calendar/dayGrid";
 import { Card, useRefresh } from "./Card";
+import { ScheduleGrid } from "./ScheduleGrid";
+import { timeText, viewDays, type SchedView } from "./schedule";
 import "./calendar.css";
 
 /** What a calendar section shows for an access state. */
@@ -39,12 +40,6 @@ export function useCalendarDay() {
   return { status, view, sources, reload };
 }
 
-const HOUR_PX = 24;
-const hourLabel = (h: number, withSuffix: boolean) => `${h % 12 || 12}${withSuffix ? (h % 24 < 12 ? " am" : " pm") : ""}`;
-const clock = (ms: number) => {
-  const d = new Date(ms);
-  return `${d.getHours() % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")}`;
-};
 const pad = (n: number) => String(n).padStart(2, "0");
 /** ms → the value of a datetime-local (or date, when all-day) input, in local time. */
 const toInput = (ms: number, allDay: boolean) => {
@@ -76,6 +71,8 @@ function useConfirm(key: string | undefined) {
   ] as const;
 }
 
+const VIEW_KEY = "todayScheduleView";
+
 export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeof useCalendarDay>) {
   const [now, setNow] = useState(() => new Date());
   const [edit, setEdit] = useState<api.CalEvent | null>(null);
@@ -84,39 +81,49 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
   // Hooks stay above the early returns below: access can flip to granted after the first render.
   const busy = useRef(false);
   const [armed, confirm] = useConfirm(edit?.id);
+  const [sv, setSv] = useState<SchedView>(() => {
+    const v = localStorage.getItem(VIEW_KEY);
+    return v === "week" || v === "month" ? v : "day";
+  });
+  const [range, setRange] = useState<api.CalEvent[] | null>(null); // week/month events; day uses `view`
 
   useEffect(() => {
     const t = window.setInterval(() => setNow(new Date()), 60_000);
     return () => window.clearInterval(t);
   }, []);
 
-  const mode = calendarView(status);
-  if (mode === "connect")
-    return (
-      <Card title="Schedule">
-        <li>
-          <span className="card-grow card-faint">Connect your Mac calendar</span>
-          <button onClick={() => void api.calendarRequestAccess().then(reload, () => {})}>Allow</button>
-        </li>
-      </Card>
+  // Clear only on a view switch: a background reload keeps the old events on screen until the new ones land.
+  useEffect(() => setRange(null), [sv]);
+  // Refetch the wider range on a view switch and whenever today's data reloads.
+  useEffect(() => {
+    if (sv === "day" || status !== "granted") return;
+    const days = viewDays(sv, new Date());
+    const end = new Date(days[days.length - 1]);
+    end.setDate(end.getDate() + 1);
+    let live = true;
+    api.calendarDay(days[0].getTime(), end.getTime()).then(
+      (v) => live && setRange(v.events),
+      () => {},
     );
+    return () => {
+      live = false;
+    };
+  }, [sv, view, status]);
+
+  const mode = calendarView(status);
+  if (mode === "connect") return null; // the setup line carries "Connect Calendar"
   if (mode === "settings")
     return (
       <Card title="Schedule">
         <li>
           <button className="card-link card-faint" onClick={() => void api.calendarOpenSettings().catch(() => {})}>
-            Calendar access is off — open System Settings
+            Open Settings to allow Calendar
           </button>
         </li>
       </Card>
     );
 
-  const events = view?.events ?? [];
-  const byId = new Map(events.map((e) => [e.id, e]));
-  const { allDay, blocks, range } = layout(events, now);
-  const span = range.endHour - range.startHour;
-  const line = nowOffset(now, range);
-  const t = now.getTime();
+  const events = (sv === "day" ? view?.events : range) ?? [];
   const writable = sources.filter((s) => s.kind === "event" && s.writable);
 
   const open = (e: api.CalEvent) => {
@@ -173,50 +180,24 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
     }
   };
 
-  const labels: number[] = [];
-  for (let h = range.startHour; h < range.endHour; h += 2) labels.push(h);
-  const state = (e: api.CalEvent) => (e.end_ms <= t ? " past" : e.start_ms <= t ? " now" : "");
+  const choose = (v: SchedView) => {
+    setSv(v);
+    localStorage.setItem(VIEW_KEY, v);
+  };
+  const tabs = (
+    <span className="today-tabs" role="group" aria-label="Schedule view">
+      {(["day", "week", "month"] as const).map((v) => (
+        <button key={v} aria-pressed={sv === v} onClick={() => choose(v)}>
+          {v[0].toUpperCase() + v.slice(1)}
+        </button>
+      ))}
+    </span>
+  );
 
   return (
-    <Card title="Schedule" meta={`${hourLabel(range.startHour, true)} – ${hourLabel(range.endHour, true)}`} className="sched">
-      {allDay.length > 0 && (
-        <li className="sched-allday">
-          {allDay.map((id) => {
-            const e = byId.get(id)!;
-            return (
-              <button key={id} className={`sched-chip${edit?.id === id ? " sel" : ""}`} onClick={() => open(e)}>
-                {e.title}
-              </button>
-            );
-          })}
-        </li>
-      )}
-      <li className="sched-hours" style={{ height: span * HOUR_PX }}>
-        {labels.map((h, i) => (
-          <div key={h} className="sched-hr" style={{ top: (h - range.startHour) * HOUR_PX }}>
-            <span>{hourLabel(h, i === 0 || (h >= 12 && labels[i - 1] < 12))}</span>
-          </div>
-        ))}
-        {blocks.map((b) => {
-          const e = byId.get(b.id)!;
-          return (
-            <button
-              key={b.id}
-              className={`sched-blk${state(e)}${edit?.id === b.id ? " sel" : ""}`}
-              style={{
-                top: `${b.top * 100}%`,
-                height: `${b.height * 100}%`,
-                left: `calc(6px + (100% - 10px) * ${b.col / b.cols})`,
-                width: `calc((100% - 10px) / ${b.cols} - 2px)`,
-              }}
-              onClick={() => open(e)}
-            >
-              {e.title}
-              <small>{clock(e.start_ms)}</small>
-            </button>
-          );
-        })}
-        {line !== null && <div className="sched-now" style={{ top: `${line * 100}%` }} />}
+    <Card title={tabs} className="sched">
+      <li className="sched-grid">
+        <ScheduleGrid view={sv} days={viewDays(sv, now)} events={events} now={now} selected={edit?.id} onOpen={open} />
       </li>
 
       {edit && (
@@ -306,7 +287,6 @@ export function ScheduleCard({ status, view, sources, reload }: ReturnType<typeo
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 const dayDiff = (d: Date, now: Date) =>
   Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000);
-const timeText = (d: Date) => `${d.getHours() % 12 || 12}${d.getMinutes() ? `:${pad(d.getMinutes())}` : ""} ${d.getHours() < 12 ? "am" : "pm"}`;
 
 /** The short due text for a reminder row, and whether it is overdue. */
 export function dueLabel(r: api.CalReminder, now: Date): { text: string; late: boolean } {
@@ -322,11 +302,17 @@ export function dueLabel(r: api.CalReminder, now: Date): { text: string; late: b
 /** Reminders not yet ticked; ids in `done` that are no longer listed don't count. */
 export const remindersLeft = (reminders: api.CalReminder[], done: Set<string>) => reminders.filter((r) => !done.has(r.id)).length;
 
+/** Select value that turns the list picker into a "new list" name field. */
+const NEW_LIST = "\u0000new";
+
 export function RemindersCard({ status, view, sources, reload }: ReturnType<typeof useCalendarDay>) {
   const [now, setNow] = useState(() => new Date());
   const [edit, setEdit] = useState<api.CalReminder | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Set<string>>(new Set());
+  const [text, setText] = useState("");
+  const [listId, setListId] = useState(""); // "" = the default Reminders list
+  const [newList, setNewList] = useState<string | null>(null); // the name being typed for a new list
   // Hooks stay above the early return below.
   const busy = useRef(false);
   const [armed, confirm] = useConfirm(edit?.id);
@@ -366,6 +352,37 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
   };
   const save = () => edit && edit.title.trim() && void run(() => api.reminderSave(edit));
   const remove = () => edit && void run(() => api.reminderDelete(edit.id));
+  // Same parser as the schedule's quick add, read as a reminder: "call mom fri 6pm".
+  const parsed = text.trim() ? parseQuickAdd(`remind me ${text}`, now) : null;
+  const add = async () => {
+    if (busy.current || parsed?.kind !== "reminder") return;
+    busy.current = true;
+    try {
+      await api.reminderSave({ id: "", title: parsed.title, due_ms: parsed.due?.getTime() ?? null, due_has_time: parsed.dueHasTime, completed: false, list_id: listId, list: "", notes: "" });
+      setText("");
+      setError(null);
+      await reload();
+    } catch (e) {
+      setError(String(e)); // keep the text so nothing is lost
+    } finally {
+      busy.current = false;
+    }
+  };
+  const createList = async () => {
+    if (busy.current || !newList?.trim()) return;
+    busy.current = true;
+    try {
+      const made = await api.reminderListCreate(newList);
+      setNewList(null);
+      setListId(made.id);
+      setError(null);
+      await reload();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      busy.current = false;
+    }
+  };
   // The row stays struck through until the next reload drops it.
   const tick = async (id: string) => {
     try {
@@ -450,6 +467,58 @@ export function RemindersCard({ status, view, sources, reload }: ReturnType<type
           </div>
         </li>
       )}
+
+      <li className="sched-add rem-add">
+        <input
+          className="card-input"
+          value={text}
+          placeholder={'New reminder: "call mom fri 6pm"'}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              void add();
+            } else if (e.key === "Escape") {
+              setText("");
+            }
+          }}
+        />
+        {newList !== null ? (
+          <input
+            className="rem-list"
+            autoFocus
+            value={newList}
+            placeholder="List name"
+            aria-label="New list name"
+            onChange={(e) => setNewList(e.target.value)}
+            onBlur={() => setNewList(null)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                void createList();
+              } else if (e.key === "Escape") {
+                setNewList(null);
+              }
+            }}
+          />
+        ) : (
+          <select
+            className="rem-list"
+            aria-label="Reminder list"
+            value={listId}
+            onChange={(e) => (e.target.value === NEW_LIST ? setNewList("") : setListId(e.target.value))}
+          >
+            <option value="">Default list</option>
+            {lists.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.title}
+              </option>
+            ))}
+            <option value={NEW_LIST}>New list…</option>
+          </select>
+        )}
+        {parsed && <span className="sched-preview">{describe(parsed, now)}</span>}
+      </li>
     </Card>
   );
 }

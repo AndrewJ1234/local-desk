@@ -86,6 +86,16 @@ pub fn model_delete(app: AppHandle) -> Result<(), String> {
     model::delete(&app_data(&app)?).map_err(|e| e.to_string())
 }
 
+/// Settings → Privacy & access: opens System Settings at Microphone (a fixed local URL; no network).
+#[tauri::command]
+pub fn mic_open_settings() -> Result<(), String> {
+    std::process::Command::new("/usr/bin/open")
+        .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
+        .spawn()
+        .map(drop)
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub fn set_dictation_shortcut(state: State<AppState>, accel: String) -> Result<(), String> {
     if accel.trim().is_empty() {

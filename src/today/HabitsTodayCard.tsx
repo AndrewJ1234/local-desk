@@ -1,23 +1,26 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import * as api from "../lib/api";
 import { on, emit } from "../lib/events";
-import { iso, type Marks } from "../habits/stats";
-import { Card, useRefresh } from "./Card";
-import { habitsToday } from "./cards";
+import { addDays, iso, type Marks } from "../habits/stats";
+import { useRefresh } from "./Card";
+import { habitsToday, habitsWeek } from "./cards";
 
 /** Today's marked habits, shared by the glance strip and the habit pills. */
 export function useHabitsToday() {
   const [habits, setHabits] = useState<api.Habit[]>([]);
   const [marks, setMarks] = useState<Marks>(new Set());
   const [today, setToday] = useState(() => new Date());
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async () => {
     const now = new Date();
     try {
-      const [hs, d] = await Promise.all([api.habitsList(), api.habitsData(iso(now), iso(now))]);
+      // ponytail: 60 days of marks, so a longer streak shows as 60; widen if that matters.
+      const [hs, d] = await Promise.all([api.habitsList(), api.habitsData(iso(addDays(now, -59)), iso(now))]);
       setHabits(hs);
       setMarks(new Set(d.marks.map(([id, day]) => `${id}:${day}`)));
       setToday(now);
+      setLoaded(true);
     } catch {
       // keep the last data
     }
@@ -26,6 +29,7 @@ export function useHabitsToday() {
   useEffect(() => on("habits-changed", () => void load()), [load]);
 
   const { rows, done } = useMemo(() => habitsToday(habits, marks, today), [habits, marks, today]);
+  const week = useMemo(() => habitsWeek(habits, marks, today), [habits, marks, today]);
 
   const toggle = async (h: api.Habit, isDone: boolean) => {
     try {
@@ -37,32 +41,9 @@ export function useHabitsToday() {
     }
   };
 
-  return { rows, done, toggle };
+  return { rows, done, week, toggle, loaded };
 }
 type HabitsToday = ReturnType<typeof useHabitsToday>;
-
-/** Glance strip cell: "2 of 4" and one bar segment per habit. */
-export function HabitsGlance({ data: { rows, done } }: { data: HabitsToday }) {
-  return (
-    <Card className="glance-cell" title="Habits">
-      {rows.length ? (
-        <>
-          <li className="glance-big">
-            {done}
-            <span className="glance-of"> of {rows.length}</span>
-          </li>
-          <li className="glance-meter" aria-hidden>
-            {rows.map(({ h }, i) => (
-              <i key={h.id} className={i < done ? "on" : undefined} />
-            ))}
-          </li>
-        </>
-      ) : (
-        <li className="card-faint">No habits yet.</li>
-      )}
-    </Card>
-  );
-}
 
 /** One pill per habit; a click marks or unmarks it for today. */
 export function HabitChips({ data: { rows, toggle } }: { data: HabitsToday }) {

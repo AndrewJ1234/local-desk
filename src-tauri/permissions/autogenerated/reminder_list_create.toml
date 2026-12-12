@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-reminder-list-create"
+description = "Enables the reminder_list_create command without any pre-configured scope."
+commands.allow = ["reminder_list_create"]
+
+[[permission]]
+identifier = "deny-reminder-list-create"
+description = "Denies the reminder_list_create command without any pre-configured scope."
+commands.deny = ["reminder_list_create"]

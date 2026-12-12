@@ -9,7 +9,6 @@ import {
 import "dockview-react/dist/styles/dockview.css";
 import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import {
-  loadActiveWorkspace,
   codeLayoutKey,
   loadLayout,
   loadLayoutKey,
@@ -25,7 +24,7 @@ import {
   sidebarLiveWidth,
 } from "./layoutStore";
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
-import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi } from "./panes";
+import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, type PaneParams } from "./panes";
 import { appActionHandlers } from "./appActionHandlers";
 import { keyFor, registerAppActions, runAppAction } from "./appActions";
 import { emit } from "../lib/events";
@@ -67,6 +66,7 @@ type SearchProps = {
 import { GitSidebar } from "../sidebars/GitSidebar";
 import { GitHubStatus } from "../github/GitHubStatus";
 import { TerminalActions } from "./TerminalActions";
+import { NotesPlus } from "./NotesPlus";
 import { Icon } from "./Icon";
 import { IconBar } from "./IconBar";
 import { iconBarClick, iconsFor, type SidebarPanel } from "./iconBarClick";
@@ -100,6 +100,8 @@ import { TabRoot } from "./tabRoot";
 import { Tour } from "../onboarding/TourPopover";
 import { startTour } from "../onboarding/tour";
 import { openWelcomePane } from "../onboarding/welcome";
+import { CodeStartPane } from "../code/CodeStartPane";
+import { startWorkspace } from "../settings/prefs";
 import { firstLaunch } from "../onboarding/firstLaunch";
 import { setOnboarded } from "../lib/api";
 
@@ -252,14 +254,12 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
         restored = false;
       }
     }
-    if (!restored && ws === "code") {
-      api.addPanel({
-        id: "terminal-code-default",
-        component: "terminal",
-        title: "Terminal",
-        params: { kind: "terminal", cwd: defaultCwd },
-      });
-      api.addGroup({ direction: "right" });
+    // Code opens on the file tree and the start screen: terminals are not restored at launch
+    // (each would be a fresh shell anyway); ⌃` opens one.
+    if (restored && ws === "code") {
+      for (const p of api.panels.filter((p) => (p.params as PaneParams | undefined)?.kind === "terminal")) {
+        api.removePanel(p);
+      }
     }
     api.onDidLayoutChange(() => {
       window.clearTimeout(timer.current);
@@ -296,7 +296,9 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
           components={COMPONENTS}
           defaultTabComponent={GuardedTab}
           rightHeaderActionsComponent={TerminalActions}
+          leftHeaderActionsComponent={ws === "notes" ? NotesPlus : undefined}
           onReady={onReady}
+          watermarkComponent={ws === "code" ? CodeStartPane : ws === "notes" ? TablePane : undefined}
           className="dockview-theme-dark"
         />
       </TabRoot.Provider>
@@ -336,7 +338,7 @@ function Sidebar({ ws, panel, search }: { ws: WorkspaceId; panel?: SidebarPanel;
 }
 
 export function Shell() {
-  const [active, setActive] = useState<WorkspaceId>(loadActiveWorkspace);
+  const [active, setActive] = useState<WorkspaceId>(startWorkspace);
   const [sidebars, setSidebars] = useState(
     () => Object.fromEntries(WORKSPACES.map((w) => [w.id, loadSidebar(w.id)])) as Record<WorkspaceId, boolean>,
   );

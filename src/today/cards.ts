@@ -1,7 +1,7 @@
 // Pure helpers for the Today cards.
-import type { Capture, Habit, NoteMeta, Price, Trade } from "../lib/api";
+import type { Habit, Price, Trade } from "../lib/api";
 import { holdings } from "../money/holdings";
-import { markedRow, type Marks } from "../habits/stats";
+import { addDays, iso, markedRow, streak, type Marks } from "../habits/stats";
 
 /** Percent change from the previous close; null when there is no usable previous close. */
 export function changePct(cents: number, prev: number | null): number | null {
@@ -30,6 +30,17 @@ export function heldStocks(trades: Trade[], prices: Price[]) {
     .sort((a, b) => a.ticker.localeCompare(b.ticker));
 }
 
+/** Day change of everything held, weighted by value; null when no holding has a previous close. */
+export function portfolioPct(trades: Trade[], prices: Price[]): number | null {
+  const now = Object.fromEntries(prices.map((p) => [p.ticker, p.cents]));
+  const prev = Object.fromEntries(prices.flatMap((p) => (p.prev_cents ? [[p.ticker, p.prev_cents]] : [])));
+  const held = holdings(trades, now).rows.filter((h) => h.shares > 0 && h.valueCents && prev[h.ticker]);
+  if (!held.length) return null;
+  const value = held.reduce((s, h) => s + h.valueCents!, 0);
+  const before = held.reduce((s, h) => s + (h.valueCents! * prev[h.ticker]) / now[h.ticker], 0);
+  return changePct(value, before);
+}
+
 /** US stock market closed: weekend or outside 9:30-16:00 New York time. Holidays are not known. */
 export function marketClosed(date: Date): boolean {
   const parts = Object.fromEntries(
@@ -55,19 +66,13 @@ export function habitsToday(habits: Habit[], marks: Marks, today: Date) {
   return { rows, done: rows.filter((r) => r.done).length };
 }
 
-export type DayRow = { kind: "capture"; time: string; c: Capture } | { kind: "note"; time: string; n: NoteMeta };
-
-const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-
-/** "Your day": today's captures and today's changed notes in one list, newest first. On the same minute a capture comes first. */
-export function dayTimeline(captures: Capture[], notes: NoteMeta[], now: Date): DayRow[] {
-  const day = now.toDateString();
-  const rows: DayRow[] = [
-    ...captures.map((c) => ({ kind: "capture" as const, time: c.time, c })),
-    ...notes
-      .filter((n) => new Date(n.modified_ms).toDateString() === day)
-      .map((n) => ({ kind: "note" as const, time: hhmm(new Date(n.modified_ms)), n })),
-  ];
-  // Stable sort: captures stay before notes, and in file order, when the minute is the same.
-  return rows.reverse().sort((a, b) => b.time.localeCompare(a.time) || (a.kind === b.kind ? 0 : a.kind === "capture" ? -1 : 1));
+/** Habits done on each of the last 7 days (oldest first) and the longest current streak. */
+export function habitsWeek(habits: Habit[], marks: Marks, today: Date) {
+  const active = habits.filter((h) => h.kind === "marked" && !h.archived);
+  const days = [6, 5, 4, 3, 2, 1, 0].map((n) => {
+    const day = iso(addDays(today, -n));
+    return active.filter((h) => marks.has(`${h.id}:${day}`)).length;
+  });
+  return { days, streak: Math.max(0, ...active.map((h) => streak(h, marks, today))) };
 }
+

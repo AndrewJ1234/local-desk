@@ -45,7 +45,7 @@ export function CaptureInput(props: {
           placeholder={props.placeholder ?? "Capture a thought"}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
+            if (e.key === "Enter" && !e.shiftKey && !e.metaKey) {
               e.preventDefault();
               void save();
             } else if (e.key === "Escape") {
@@ -63,7 +63,7 @@ export function CaptureInput(props: {
           <button
             className="capture-voice"
             aria-label="Dictate"
-            title="Dictate (⌥Space)"
+            title="Dictate (double-tap right ⌥)"
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
               ref.current?.focus();

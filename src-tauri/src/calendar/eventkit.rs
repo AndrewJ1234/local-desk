@@ -158,6 +158,21 @@ fn combine(events: Access, reminders: Access) -> Access {
     }
 }
 
+/// The System Settings privacy pane to open: Reminders when only Reminders is denied, else Calendars.
+fn settings_pane_for(events: Access, reminders: Access) -> &'static str {
+    if events != Access::Denied && reminders == Access::Denied {
+        "Privacy_Reminders"
+    } else {
+        "Privacy_Calendars"
+    }
+}
+
+pub fn settings_pane() -> &'static str {
+    // SAFETY: class method, no arguments beyond a valid entity type.
+    let status = |t| map_status(unsafe { EKEventStore::authorizationStatusForEntityType(t) });
+    settings_pane_for(status(EKEntityType::Event), status(EKEntityType::Reminder))
+}
+
 fn ms(d: &NSDate) -> i64 {
     (d.timeIntervalSince1970() * 1000.0).round() as i64
 }
@@ -387,6 +402,29 @@ impl CalendarStore for EventKitStore {
         })
     }
 
+    fn create_list(&self, title: &str) -> Result<CalSource, String> {
+        self.with(|s| {
+            // SAFETY: plain reads and setters on a new calendar of this store.
+            unsafe {
+                let source = s
+                    .defaultCalendarForNewReminders()
+                    .and_then(|c| c.source())
+                    .ok_or("No default list")?;
+                let list = EKCalendar::calendarForEntityType_eventStore(EKEntityType::Reminder, s);
+                list.setTitle(&NSString::from_str(title));
+                list.setSource(Some(&source));
+                s.saveCalendar_commit_error(&list, true).map_err(ns_err)?;
+                Ok(CalSource {
+                    id: list.calendarIdentifier().to_string(),
+                    title: title.into(),
+                    writable: true,
+                    is_default: false,
+                    kind: "reminder".into(),
+                })
+            }
+        })
+    }
+
     fn delete_reminder(&self, id: &str) -> Result<(), String> {
         self.with(|s| {
             let rem = Self::reminder(s, id)?;
@@ -450,6 +488,16 @@ mod tests {
         assert_eq!(combine(Granted, NotDetermined), NotDetermined);
         assert_eq!(combine(NotDetermined, Denied), Denied);
         assert_eq!(combine(Granted, Denied), Denied);
+    }
+
+    #[test]
+    fn settings_pane_points_at_the_denied_list() {
+        use Access::*;
+        assert_eq!(settings_pane_for(Granted, Denied), "Privacy_Reminders");
+        assert_eq!(settings_pane_for(NotDetermined, Denied), "Privacy_Reminders");
+        assert_eq!(settings_pane_for(Denied, Granted), "Privacy_Calendars");
+        assert_eq!(settings_pane_for(Denied, Denied), "Privacy_Calendars");
+        assert_eq!(settings_pane_for(Granted, Granted), "Privacy_Calendars");
     }
 
     #[test]

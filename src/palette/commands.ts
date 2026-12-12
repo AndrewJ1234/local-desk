@@ -170,7 +170,7 @@ export const COMMANDS: Command[] = [
   { id: "open-thought-map", label: "Open thought map", run: () => openPane(paneWorkspace(), { kind: "graph" }) },
   {
     id: "notes-table",
-    label: "Notes: Open Table",
+    label: "Notes: Home",
     run: () => {
       shell.switchWorkspace("notes");
       openPane("notes", { kind: "table" });
@@ -236,7 +236,7 @@ export const COMMANDS: Command[] = [
     id: "dictation-shortcut",
     label: "Change dictation shortcut…",
     input: {
-      placeholder: "Dictation shortcut inside big-app, e.g. Alt+Space",
+      placeholder: "Dictation shortcut inside big-app, e.g. RightAlt (double-tap right ⌥) or Alt+Space",
       initial: async () => (await api.getSettings()).dictation_shortcut,
       submit: changeDictationShortcut,
     },

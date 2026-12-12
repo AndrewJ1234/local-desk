@@ -17,6 +17,8 @@ pub struct TableRow {
     pub rel: String,
     pub folder: String,
     pub modified_ms: u64,
+    pub created_ms: u64,
+    pub text: String,
     pub props: Vec<(String, String)>,
 }
 
@@ -108,14 +110,22 @@ fn read_head(p: &Path) -> Option<String> {
 pub fn notes_table_in(notes: &Path) -> Result<Vec<TableRow>, PathError> {
     Ok(list_notes_in(notes)?
         .into_iter()
-        .map(|n| TableRow {
-            props: read_head(Path::new(&n.path))
-                .map(|t| parse_frontmatter(&t))
-                .unwrap_or_default(),
-            folder: n.rel.rsplit_once('/').map_or("", |(d, _)| d).to_string(),
-            path: n.path,
-            rel: n.rel,
-            modified_ms: n.modified_ms,
+        .map(|n| {
+            let text = read_head(Path::new(&n.path)).unwrap_or_default();
+            let created_ms = std::fs::metadata(&n.path)
+                .and_then(|m| m.created())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .map_or(n.modified_ms, |d| d.as_millis() as u64);
+            TableRow {
+                props: parse_frontmatter(&text),
+                folder: n.rel.rsplit_once('/').map_or("", |(d, _)| d).to_string(),
+                path: n.path,
+                rel: n.rel,
+                modified_ms: n.modified_ms,
+                created_ms,
+                text,
+            }
         })
         .collect())
 }
@@ -189,6 +199,10 @@ mod tests {
         assert!(rows[1].props.is_empty());
         assert_eq!(rows[2].folder, "sub");
         assert!(rows.iter().all(|r| !r.path.contains("outside/")));
+        assert_eq!(rows[0].text, "---\nstatus: x\n---");
+        assert_eq!(rows[2].text, "no fm");
+        assert_eq!(rows[1].text, "\u{fffd}\u{fffd}");
+        assert!(rows.iter().all(|r| r.created_ms > 0));
     }
 
     #[test]
@@ -201,5 +215,6 @@ mod tests {
         .unwrap();
         let rows = notes_table_in(t.path()).unwrap();
         assert!(rows[0].props.is_empty());
+        assert_eq!(rows[0].text.len(), 64 * 1024);
     }
 }

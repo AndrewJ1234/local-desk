@@ -9,8 +9,11 @@ pub struct Settings {
     pub project_dir: Option<PathBuf>,
     pub capture_shortcut: String,
     pub launch_at_login: bool,
-    /// In-app (not global) shortcut, e.g. `Alt+Space`.
+    /// In-app (not global) shortcut, e.g. `RightAlt` (double-tap right ⌥) or `Alt+Space`.
     pub dictation_shortcut: String,
+    /// True once the old default `Alt+Space` was moved to `RightAlt`; a later `Alt+Space` is the owner's choice.
+    #[serde(default)]
+    pub dictation_key_moved: bool,
     pub nudge_enabled: bool,
     /// `HH:MM`, 24-hour, local time.
     pub nudge_time: String,
@@ -33,7 +36,8 @@ impl Default for Settings {
             project_dir: None,
             capture_shortcut: "CmdOrCtrl+Shift+N".to_string(),
             launch_at_login: false,
-            dictation_shortcut: "Alt+Space".to_string(),
+            dictation_shortcut: "RightAlt".to_string(),
+            dictation_key_moved: true,
             nudge_enabled: true,
             nudge_time: "21:00".to_string(),
             screen_time_paused: false,
@@ -62,6 +66,13 @@ pub fn load_settings(file: &Path) -> Settings {
         && s.weather_cities.is_empty()
     {
         s.weather_cities.push(c);
+    }
+    // The old default moves to the new one once: one key is simpler than two.
+    if !s.dictation_key_moved {
+        if s.dictation_shortcut == "Alt+Space" {
+            s.dictation_shortcut = "RightAlt".to_string();
+        }
+        s.dictation_key_moved = true;
     }
     s
 }
@@ -125,7 +136,7 @@ mod tests {
         let s = load_settings(&t.path().join("settings.json"));
         assert_eq!(s, Settings { onboarded: false, ..Settings::default() });
         assert_eq!(s.capture_shortcut, "CmdOrCtrl+Shift+N");
-        assert_eq!(s.dictation_shortcut, "Alt+Space");
+        assert_eq!(s.dictation_shortcut, "RightAlt");
         assert!(s.nudge_enabled);
         assert_eq!(s.nudge_time, "21:00");
         assert!(!s.screen_time_paused);
@@ -144,6 +155,21 @@ mod tests {
         let f = t.path().join("settings.json");
         std::fs::write(&f, r#"{"ai_command":"claude"}"#).unwrap();
         assert!(load_settings(&f).onboarded);
+    }
+
+    #[test]
+    fn old_default_dictation_key_moves_to_right_option() {
+        let t = tempfile::tempdir().unwrap();
+        let f = t.path().join("settings.json");
+        std::fs::write(&f, r#"{"dictation_shortcut":"Alt+Space"}"#).unwrap();
+        assert_eq!(load_settings(&f).dictation_shortcut, "RightAlt");
+        std::fs::write(&f, r#"{"dictation_shortcut":"CmdOrCtrl+D"}"#).unwrap();
+        assert_eq!(load_settings(&f).dictation_shortcut, "CmdOrCtrl+D");
+        // Chosen again after the move: kept.
+        let mut s = load_settings(&f);
+        s.dictation_shortcut = "Alt+Space".into();
+        save_settings(&f, &s).unwrap();
+        assert_eq!(load_settings(&f).dictation_shortcut, "Alt+Space");
     }
 
     #[test]
@@ -224,6 +250,7 @@ mod tests {
             capture_shortcut: "Alt+X".into(),
             launch_at_login: true,
             dictation_shortcut: "CmdOrCtrl+Shift+D".into(),
+            dictation_key_moved: true,
             nudge_enabled: false,
             nudge_time: "07:30".into(),
             screen_time_paused: true,
