@@ -563,7 +563,7 @@ body.resizing {
 .newtab-error { padding: 2px 10px 6px; color: var(--danger-text); font-size: var(--fs-meta); }
 
 /* ==========================================================================
-   Today: a daily page. Main column (header with glance line, setup,
+   Today: a daily page. Main column (date, week strip, setup,
    capture, schedule) and a narrow side column. Flat sections, no tiles.
    ========================================================================== */
 .today {
@@ -611,16 +611,46 @@ body.resizing {
   transition: background 0.12s var(--ease);
 }
 
-/* Two columns: main (header, glance line, setup, capture) and a narrow side column. */
+/* Two columns: main (date, week strip, setup, capture) and a narrow side column. */
 .today-grid { display: grid; grid-template-columns: minmax(0, 1fr) 250px; align-items: start; gap: 40px; }
 .today-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; min-width: 0; }
 .today-side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; min-width: 0; }
 .today-main > .today-sec + .today-sec { margin-top: 14px; }
 .today-header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 8px; }
-.today-header .glance-line-row { margin-left: auto; }
 .setup-line kbd { color: var(--faint); font: inherit; font-size: 11.5px; }
-.glance-line-row { color: var(--muted); font-size: 13px; line-height: 20px; }
-.glance-line-row .stale { color: var(--faint); }
+/* Week strip: seven two-line day tiles; grey fill on hover and on the open day. */
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; font-variant-numeric: tabular-nums; }
+.week-strip button { display: flex; flex-direction: column; align-items: center; min-width: 0; overflow: hidden; padding: 5px 2px 4px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: inherit; font-size: 13px; transition: background 0.12s var(--ease); }
+.week-strip button:hover, .week-strip button[aria-pressed="true"] { background: var(--hover); }
+.week-day { color: var(--muted); font-size: 11.5px; }
+/* Narrow tiles wrap the low under the high instead of running into the next day. */
+.week-temps { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; white-space: nowrap; }
+.week-error { margin-top: 4px; font-size: 12px; }
+.day-detail { margin-top: 6px; padding: 10px 12px 8px; border-radius: var(--radius-md); background: var(--hover); }
+.day-detail-head { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
+.day-detail-head b { font-weight: 600; }
+.day-detail-city { margin-left: auto; }
+.day-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 4px; color: var(--faint); font-size: 12px; }
+.day-facts b { color: var(--muted); font-weight: 500; }
+.day-chart { display: block; width: 100%; height: 64px; margin-top: 8px; overflow: visible; }
+.day-chart path { fill: none; vector-effect: non-scaling-stroke; }
+.day-chart-temp { stroke: var(--text); stroke-width: 1.5; }
+.day-chart-rain { stroke: var(--wx-rain); stroke-width: 1.2; stroke-dasharray: 3 3; }
+.day-hours { display: flex; justify-content: space-between; margin-top: 2px; color: var(--faint); font-size: 11px; }
+.day-key { margin-top: 2px; color: var(--faint); font-size: 11px; }
+.day-key i { display: inline-block; width: 14px; border-top: 1.5px solid var(--text); vertical-align: middle; margin-right: 4px; }
+.day-key i.rain { border-top: 1.5px dashed var(--wx-rain); margin-left: 10px; }
+
+/* Weather icons: colored so the sky reads at a glance. */
+:root { --wx-sun: #f5c542; --wx-rain: #5fa8f5; }
+.wx { display: block; flex: none; }
+.wx-cloud { fill: var(--muted); }
+.wx-sun { fill: var(--wx-sun); }
+.wx-sun-ray { stroke: var(--wx-sun); stroke-width: 1.3; stroke-linecap: round; fill: none; }
+.wx-drop { stroke: var(--wx-rain); stroke-width: 1.8; stroke-linecap: round; fill: none; }
+.wx-fog { stroke: var(--muted); stroke-width: 1.3; stroke-linecap: round; fill: none; }
+.wx-snow { fill: var(--wx-rain); }
+.wx-bolt { fill: var(--wx-sun); }
 .setup-prefix { color: var(--muted); }
 .setup-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
 @media (max-width: 760px) {
@@ -1764,7 +1794,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 .invest-news li.summary-line { display: flex; gap: 8px; padding: 2px 0 4px; }
 .ai-mark { flex: none; align-self: center; padding: 0 4px; border-radius: var(--radius-xs); background: var(--hover); color: var(--faint); font: 600 9.5px/15px var(--font-ui); letter-spacing: 0.04em; }
 
-/* Weather sheet: every city with its week (the Today glance line opens it). */
+/* Weather sheet: every city with its week (opened from the day detail's city, Add a city, or Settings). */
 .sheet.weather-sheet { width: min(560px, calc(100vw - 32px)); max-height: 76vh; overflow: auto; gap: 16px; }
 .weather-head { display: flex; align-items: center; justify-content: space-between; }
 .weather-head h2 { margin: 0; }
@@ -1778,7 +1808,7 @@ html.capture-root, html.capture-root body { background: transparent; }
 .weather-day { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 0; border-radius: var(--radius-md); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .weather-day:first-child { background: var(--hover); }
 .weather-day-name { color: var(--muted); font-size: 11.5px; }
-.weather-glyph { color: var(--muted); font-size: 15px; line-height: 20px; }
+.weather-glyph { height: 20px; display: flex; align-items: center; }
 .weather-rain { min-height: 15px; color: var(--muted); font-size: 11px; }
 .weather-add { display: flex; flex-direction: column; gap: 4px; }
 .weather-add .card-input { flex: none; }

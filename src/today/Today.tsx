@@ -5,7 +5,7 @@ import { CaptureInput } from "./CaptureInput";
 import { openPane } from "../shell/panes";
 import { shell } from "../shell/actions";
 import { HabitChips, useHabitsToday } from "./HabitsTodayCard";
-import { GlanceLine } from "./GlanceLine";
+import { WeekStrip } from "./WeekStrip";
 import { SetupLine, useSetupMissing } from "./SetupLine";
 import { NewsCard } from "./NewsCard";
 import { RemindersCard, ScheduleCard, calendarView, useCalendarDay } from "./CalendarCard";
@@ -13,7 +13,7 @@ import { Card } from "./Card";
 import { onThisDay } from "../notes/daily";
 import { SceneBackdrop } from "../theme/SceneBackdrop";
 
-/** Today: a daily page. Main column: header (date + glance line), setup line, capture, schedule. Side column: schedule, habits, on this day, reminders, news. */
+/** Today: a daily page. Main column: date, week strip, setup line, capture, schedule. Side column: schedule, habits, on this day, reminders, news. */
 export function Today() {
   const [notes, setNotes] = useState<api.NoteMeta[]>([]);
   const [now, setNow] = useState(() => new Date());
@@ -67,8 +67,8 @@ export function Today() {
                   {date}
                 </button>
               </h1>
-              <GlanceLine habits={habits} />
             </header>
+            <WeekStrip />
             <SetupLine
               missing={missing}
               onConnect={() => void api.calendarRequestAccess().then(calendar.reload, () => {})}

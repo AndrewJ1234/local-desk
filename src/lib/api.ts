@@ -323,6 +323,15 @@ export interface Day {
   condition: string;
   /** Highest hourly rain chance that day, in percent. */
   rain_pct: number | null;
+  /** Highest "feels like" temperature, °C. */
+  feels_c: number | null;
+  wind_kmh: number | null;
+  /** `HH:MM` in the city's own time. */
+  sunrise: string | null;
+  sunset: string | null;
+  /** 24 hourly values (°C, %); shorter if the answer was. */
+  hour_temps_c: (number | null)[];
+  hour_rain: (number | null)[];
 }
 export interface Weather {
   temp_c: number;

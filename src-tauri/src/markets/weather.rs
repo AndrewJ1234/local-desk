@@ -34,6 +34,16 @@ pub struct Day {
     pub condition: String,
     /// Highest hourly rain chance that day, in percent.
     pub rain_pct: Option<i64>,
+    /// Highest "feels like" temperature, °C.
+    pub feels_c: Option<f64>,
+    /// Strongest wind, km/h.
+    pub wind_kmh: Option<f64>,
+    /// `HH:MM` in the city's own time.
+    pub sunrise: Option<String>,
+    pub sunset: Option<String>,
+    /// The day's 24 hourly temperatures (°C) and rain chances (%); shorter if the answer was.
+    pub hour_temps_c: Vec<Option<f64>>,
+    pub hour_rain: Vec<Option<i64>>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -93,8 +103,9 @@ pub fn geocode_url(name: &str) -> Option<String> {
 pub fn forecast_url(c: &City) -> String {
     format!(
         "{FORECAST}?latitude={}&longitude={}&current=temperature_2m,weather_code\
-         &daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max\
-         &hourly=precipitation_probability&timezone=auto&forecast_days={DAYS}",
+         &daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,\
+         apparent_temperature_max,wind_speed_10m_max,sunrise,sunset\
+         &hourly=precipitation_probability,temperature_2m&timezone=auto&forecast_days={DAYS}",
         round1(c.lat),
         round1(c.lon)
     )
@@ -178,6 +189,13 @@ pub fn parse_forecast(body: &str) -> Option<Weather> {
             .find(|(_, x)| x.as_f64().is_some_and(|x| x >= 50.0))
             .map(|(h, _)| format!("Rain after {}", hour_words(h)))
     });
+    let hour_temps = v["hourly"]["temperature_2m"].as_array();
+    // Day `i` owns hourly values 24*i .. 24*i+24.
+    let day_hours = |a: Option<&Vec<serde_json::Value>>, i: usize| -> Vec<serde_json::Value> {
+        a.map(|a| a.iter().skip(24 * i).take(24).cloned().collect()).unwrap_or_default()
+    };
+    // "2026-11-15T07:16" -> "07:16"
+    let clock = |x: &serde_json::Value| x.as_str().and_then(|s| s.get(11..16)).map(str::to_string);
     let d = &v["daily"];
     let days: Vec<Day> = d["time"]
         .as_array()?
@@ -194,6 +212,15 @@ pub fn parse_forecast(body: &str) -> Option<Weather> {
                 rain_pct: d["precipitation_probability_max"][i]
                     .as_f64()
                     .map(|x| x.round() as i64),
+                feels_c: temp(&d["apparent_temperature_max"][i]),
+                wind_kmh: temp(&d["wind_speed_10m_max"][i]),
+                sunrise: clock(&d["sunrise"][i]),
+                sunset: clock(&d["sunset"][i]),
+                hour_temps_c: day_hours(hour_temps, i).iter().map(temp).collect(),
+                hour_rain: day_hours(probs, i)
+                    .iter()
+                    .map(|x| x.as_f64().map(|x| x.round() as i64))
+                    .collect(),
             })
         })
         .take(DAYS)
@@ -342,8 +369,11 @@ mod tests {
         format!(
             r#"{{"current":{{"time":"2026-11-15T{hour:02}:45","temperature_2m":13.14,"weather_code":2}},
             "daily":{{"time":["2026-11-15","2026-11-16"],"temperature_2m_max":[16.36,9.0],
-              "temperature_2m_min":[8.6,1.0],"weather_code":[2,61],"precipitation_probability_max":[90,null]}},
-            "hourly":{{"precipitation_probability":{probs}}}}}"#
+              "temperature_2m_min":[8.6,1.0],"weather_code":[2,61],"precipitation_probability_max":[90,null],
+              "apparent_temperature_max":[14.04,null],"wind_speed_10m_max":[18.26,9.0],
+              "sunrise":["2026-11-15T06:40","2026-11-16T06:41"],"sunset":["2026-11-15T16:35",null]}},
+            "hourly":{{"precipitation_probability":{probs},"temperature_2m":[{temps}]}}}}"#,
+            temps = (0..48).map(|h| format!("{h}.04")).collect::<Vec<_>>().join(",")
         )
     }
 
@@ -373,7 +403,9 @@ mod tests {
         for part in [
             "latitude=40.7&longitude=-74&",
             "forecast_days=7",
-            "daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max",
+            "daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max,\
+             apparent_temperature_max,wind_speed_10m_max,sunrise,sunset&",
+            "hourly=precipitation_probability,temperature_2m&",
         ] {
             assert!(u.contains(part), "{part}");
         }
@@ -408,21 +440,20 @@ mod tests {
         assert_eq!((w.temp_c, w.code), (13.1, 2));
         assert_eq!(w.condition, "Partly cloudy");
         assert_eq!(w.days.len(), 2);
+        let d0 = &w.days[0];
         assert_eq!(
-            w.days[0],
-            Day {
-                date: "2026-11-15".into(),
-                high_c: 16.4,
-                low_c: 8.6,
-                code: 2,
-                condition: "Partly cloudy".into(),
-                rain_pct: Some(90),
-            }
+            (d0.date.as_str(), d0.high_c, d0.low_c, d0.code, d0.condition.as_str(), d0.rain_pct),
+            ("2026-11-15", 16.4, 8.6, 2, "Partly cloudy", Some(90))
         );
-        assert_eq!(
-            (w.days[1].condition.as_str(), w.days[1].rain_pct),
-            ("Rain", None)
-        );
+        assert_eq!((d0.feels_c, d0.wind_kmh), (Some(14.0), Some(18.3)));
+        assert_eq!((d0.sunrise.as_deref(), d0.sunset.as_deref()), (Some("06:40"), Some("16:35")));
+        // Each day gets its own 24 hours.
+        assert_eq!(d0.hour_temps_c.len(), 24);
+        assert_eq!((d0.hour_temps_c[0], d0.hour_temps_c[23]), (Some(0.0), Some(23.0)));
+        assert_eq!((d0.hour_rain[18], d0.hour_rain[20]), (Some(70), Some(90)));
+        let d1 = &w.days[1];
+        assert_eq!((d1.condition.as_str(), d1.rain_pct, d1.feels_c), ("Rain", None, None));
+        assert_eq!((d1.sunset.as_deref(), d1.hour_temps_c[0], d1.hour_rain[6]), (None, Some(24.0), Some(95)));
         assert_eq!(w.rain.as_deref(), Some("Rain after 6 pm"));
         // The 6 pm hour has passed: the next one is 8 pm.
         assert_eq!(at(19).unwrap().rain.as_deref(), Some("Rain after 8 pm"));
