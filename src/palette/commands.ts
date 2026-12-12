@@ -236,7 +236,7 @@ export const COMMANDS: Command[] = [
     id: "dictation-shortcut",
     label: "Change dictation shortcut…",
     input: {
-      placeholder: "Dictation shortcut inside big-app, e.g. Alt+Space",
+      placeholder: "Dictation shortcut inside big-app, e.g. RightAlt (right ⌥ alone) or Alt+Space",
       initial: async () => (await api.getSettings()).dictation_shortcut,
       submit: changeDictationShortcut,
     },
