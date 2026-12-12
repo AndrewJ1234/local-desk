@@ -11,7 +11,12 @@ export interface Draft {
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 const WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
-const FILLER = new Set(["i", "spent", "paid", "bought", "for", "on", "at", "with", "my", "from", "using", "and"]);
+const FILLER = new Set([
+  "i", "spent", "paid", "bought", "got", "grabbed", "had", "for", "on", "at", "with", "my", "from", "using", "and",
+  "a", "an", "the", "some",
+]);
+// Words said while thinking, dropped anywhere (with a comma after them) before parsing.
+const SPOKEN = /\b(?:u+m+|u+h+|uhm|hmm+|like|so|okay|basically|actually|literally|just|you know|i mean|kind of|sort of)\b,?/gi;
 
 // "$4.50" | "4 dollars and 50 cents" | "7.99"
 const PRICE =
@@ -91,7 +96,7 @@ function parsePiece(text: string, accounts: string[], today: Date): Draft {
 export function parseEntries(text: string, accounts: string[], today: Date): Draft[] {
   const pieces: string[] = [];
   let pending = "";
-  for (const piece of text.split(SPLIT).filter((x) => x.trim())) {
+  for (const piece of text.replace(SPOKEN, " ").split(SPLIT).filter((x) => x.trim())) {
     const d = parsePiece(piece, accounts, today);
     if (d.cents) {
       pieces.push(`${pending} ${piece}`);

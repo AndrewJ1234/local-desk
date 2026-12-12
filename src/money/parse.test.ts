@@ -24,6 +24,16 @@ describe("parseEntries", () => {
     expect(p("I spent $1,250 on rent")[0]).toMatchObject({ cents: 125000, item: "Rent" });
     expect(p("parking 6")[0].cents).toBe(600);
   });
+  it("drops words said while thinking", () => {
+    expect(p("Um, so I got, like, a coffee for, uh, $5 on Amex")).toEqual([
+      { day: "2026-11-08", item: "Coffee", cents: 500, account: "Amex Gold" },
+    ]);
+    expect(p("okay so basically I just bought the groceries you know 42 dollars")[0]).toMatchObject({
+      item: "Groceries",
+      cents: 4200,
+    });
+    expect(p("ummm hmm lunch at Sushi Place $30")[0].item).toBe("Lunch at Sushi Place");
+  });
   it("days: weekday is the most recent one, today included; future dates mean last year", () => {
     expect(p("gas $40 on Friday")[0].day).toBe("2026-11-06");
     expect(p("gas $40 Sunday")[0].day).toBe("2026-11-08");
