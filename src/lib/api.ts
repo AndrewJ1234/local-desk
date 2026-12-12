@@ -259,12 +259,15 @@ export interface MoneyEntry {
   item: string;
   cents: number;
   account: string;
+  /** Who owes the owner this money; "" = nobody. */
+  owed_by: string;
 }
 export interface NewMoneyEntry {
   day: string;
   item: string;
   cents: number;
   account: string;
+  owed_by: string;
 }
 export interface MoneyData {
   entries: MoneyEntry[];

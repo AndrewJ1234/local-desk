@@ -7,6 +7,8 @@ export interface Draft {
   /** 0 = no price found; the view blocks saving. */
   cents: number;
   account: string;
+  /** Who owes the owner this money; "" = nobody. */
+  owed_by: string;
 }
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
@@ -78,6 +80,20 @@ export function takeAccount(s: string, accounts: string[]): [string, string] {
   return ["", s];
 }
 
+// "Sam owes me" | "owed by Sam" | "Sam will pay me back"
+const NAME = "([A-Za-z][\\w'-]*)";
+const OWED = new RegExp(
+  `\\bowed\\s+by\\s+${NAME}|\\b${NAME}\\s+owes(?:\\s+me)?\\b|\\b${NAME}\\s+(?:will\\s+|'ll\\s+)?pays?\\s+me\\s+back\\b`,
+  "i",
+);
+
+function takeOwedBy(s: string): [string, string] {
+  const m = s.match(OWED);
+  if (!m) return ["", s];
+  const name = m[1] ?? m[2] ?? m[3];
+  return [name.charAt(0).toUpperCase() + name.slice(1), s.replace(m[0], " ")];
+}
+
 function cleanItem(s: string): string {
   const words = s.replace(/[^\p{L}\p{N}\s'&-]/gu, " ").split(/\s+/).filter(Boolean);
   while (words.length && FILLER.has(words[0].toLowerCase())) words.shift();
@@ -87,10 +103,11 @@ function cleanItem(s: string): string {
 }
 
 function parsePiece(text: string, accounts: string[], today: Date): Draft {
-  const [day, a] = takeDay(text, today);
+  const [owed_by, o] = takeOwedBy(text);
+  const [day, a] = takeDay(o, today);
   const [account, b] = takeAccount(a, accounts);
   const [cents, c] = takePrice(b);
-  return { day, item: cleanItem(c), cents, account };
+  return { day, item: cleanItem(c), cents, account, owed_by };
 }
 
 export function parseEntries(text: string, accounts: string[], today: Date): Draft[] {

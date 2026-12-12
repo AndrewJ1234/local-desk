@@ -8,13 +8,13 @@ const p = (text: string) => parseEntries(text, ACCOUNTS, TODAY);
 describe("parseEntries", () => {
   it("the spec example: two purchases, dates and cards", () => {
     expect(p("Target $23.40 on Chase November 3rd, Uber $18 on Amex yesterday")).toEqual([
-      { day: "2026-11-03", item: "Target", cents: 2340, account: "Chase checking" },
-      { day: "2026-11-07", item: "Uber", cents: 1800, account: "Amex Gold" },
+      { day: "2026-11-03", item: "Target", cents: 2340, account: "Chase checking", owed_by: "" },
+      { day: "2026-11-07", item: "Uber", cents: 1800, account: "Amex Gold", owed_by: "" },
     ]);
   });
   it("a piece with no price joins the next one", () => {
     expect(p("Coffee, $4.50, Amex Gold card.")).toEqual([
-      { day: "2026-11-08", item: "Coffee", cents: 450, account: "Amex Gold" },
+      { day: "2026-11-08", item: "Coffee", cents: 450, account: "Amex Gold", owed_by: "" },
     ]);
   });
   it("spoken prices", () => {
@@ -26,13 +26,26 @@ describe("parseEntries", () => {
   });
   it("drops words said while thinking", () => {
     expect(p("Um, so I got, like, a coffee for, uh, $5 on Amex")).toEqual([
-      { day: "2026-11-08", item: "Coffee", cents: 500, account: "Amex Gold" },
+      { day: "2026-11-08", item: "Coffee", cents: 500, account: "Amex Gold", owed_by: "" },
     ]);
     expect(p("okay so basically I just bought the groceries you know 42 dollars")[0]).toMatchObject({
       item: "Groceries",
       cents: 4200,
     });
     expect(p("ummm hmm lunch at Sushi Place $30")[0].item).toBe("Lunch at Sushi Place");
+  });
+  it("who owes the money", () => {
+    expect(p("lunch $24, Sam owes me")).toEqual([
+      { day: "2026-11-08", item: "Lunch", cents: 2400, account: "", owed_by: "Sam" },
+    ]);
+    expect(p("concert tickets 80 dollars owed by maria")[0]).toMatchObject({ item: "Concert tickets", owed_by: "Maria" });
+    expect(p("um so dinner $60 on Amex and Jo will pay me back")[0]).toMatchObject({
+      item: "Dinner",
+      cents: 6000,
+      account: "Amex Gold",
+      owed_by: "Jo",
+    });
+    expect(p("coffee $5")[0].owed_by).toBe("");
   });
   it("days: weekday is the most recent one, today included; future dates mean last year", () => {
     expect(p("gas $40 on Friday")[0].day).toBe("2026-11-06");
@@ -54,7 +67,7 @@ describe("parseEntries", () => {
   it("no product or no price is reported, not guessed", () => {
     expect(p("$12 on Chase")[0].item).toBe("");
     expect(p("coffee on Amex")).toEqual([
-      { day: "2026-11-08", item: "Coffee", cents: 0, account: "Amex Gold" },
+      { day: "2026-11-08", item: "Coffee", cents: 0, account: "Amex Gold", owed_by: "" },
     ]);
     expect(p("   ")).toEqual([]);
   });

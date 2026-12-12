@@ -9,6 +9,7 @@ const e = (id: number, day: string, cents: number, account: string): MoneyEntry 
   item: "x",
   cents,
   account,
+  owed_by: "",
 });
 
 describe("summarise", () => {
