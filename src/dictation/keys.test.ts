@@ -62,6 +62,16 @@ describe("right Option alone", () => {
     expect(api.dictationStart).not.toHaveBeenCalled();
   });
 
+  it("right Option held, then a letter: the started session is cancelled", () => {
+    d.onKeyDown(ev("AltRight", 0, { alt: true }), "RightAlt");
+    vi.advanceTimersByTime(250);
+    expect(api.dictationStart).toHaveBeenCalledOnce();
+    d.onKeyDown(ev("KeyE", 250, { alt: true }), "RightAlt");
+    expect(api.dictationStop).toHaveBeenCalledOnce();
+    d.onKeyUp(ev("AltRight", 400));
+    expect(api.dictationStop).toHaveBeenCalledOnce();
+  });
+
   it("left Option does nothing", () => {
     d.onKeyDown(ev("AltLeft", 0, { alt: true }), "RightAlt");
     vi.advanceTimersByTime(1000);

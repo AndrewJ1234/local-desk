@@ -150,6 +150,7 @@ async function journalNow(): Promise<void> {
 const SOLO = "AltRight";
 const SOLO_WAIT_MS = 200;
 let solo: { t: number; timer: ReturnType<typeof setTimeout> } | null = null;
+let discard = false; // a right-⌥ combo cancelled the session: drop what it heard
 const isSolo = (accel: string) => accel.trim().toLowerCase() === "rightalt";
 
 function cancelSolo(): void {
@@ -174,7 +175,17 @@ export function onKeyDown(e: KeyboardEvent, accel: string): void {
     return;
   }
   if (isSolo(accel)) {
-    if (e.code !== SOLO || e.metaKey || e.ctrlKey || e.shiftKey) return cancelSolo(); // a combo
+    if (e.code !== SOLO || e.metaKey || e.ctrlKey || e.shiftKey) {
+      // A combo. Held past SOLO_WAIT_MS it already started: cancel that session too.
+      cancelSolo();
+      if (heldCode === SOLO && keys.downAt !== null) {
+        heldCode = null;
+        keys = IDLE;
+        discard = true;
+        void stopDictation();
+      }
+      return;
+    }
     if (e.repeat || solo) return;
     const t = e.timeStamp;
     solo = { t, timer: setTimeout(() => ((solo = null), press(t, SOLO)), SOLO_WAIT_MS) };
@@ -275,11 +286,12 @@ export function DictationBar() {
 
   useEffect(() => {
     const offs = [
-      api.onDictationFinal((t) => void insert(t)),
+      api.onDictationFinal((t) => discard || void insert(t)),
       api.onDictationPartial((t) => bar.status === "listening" && setBar({ ...bar, partial: t })),
       api.onDictationStopped((s) => {
         keys = IDLE;
         heldCode = null;
+        discard = false;
         const note =
           s.reason === "error" ? s.message : s.reason === "silence" ? "Stopped after a minute of silence." : null;
         setBar({ status: "idle", note });
