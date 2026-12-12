@@ -11,6 +11,9 @@ pub struct Settings {
     pub launch_at_login: bool,
     /// In-app (not global) shortcut, e.g. `RightAlt` (right ⌥ alone) or `Alt+Space`.
     pub dictation_shortcut: String,
+    /// True once the old default `Alt+Space` was moved to `RightAlt`; a later `Alt+Space` is the owner's choice.
+    #[serde(default)]
+    pub dictation_key_moved: bool,
     pub nudge_enabled: bool,
     /// `HH:MM`, 24-hour, local time.
     pub nudge_time: String,
@@ -34,6 +37,7 @@ impl Default for Settings {
             capture_shortcut: "CmdOrCtrl+Shift+N".to_string(),
             launch_at_login: false,
             dictation_shortcut: "RightAlt".to_string(),
+            dictation_key_moved: true,
             nudge_enabled: true,
             nudge_time: "21:00".to_string(),
             screen_time_paused: false,
@@ -63,9 +67,12 @@ pub fn load_settings(file: &Path) -> Settings {
     {
         s.weather_cities.push(c);
     }
-    // The old default moves to the new one: holding one key is simpler than two.
-    if s.dictation_shortcut == "Alt+Space" {
-        s.dictation_shortcut = "RightAlt".to_string();
+    // The old default moves to the new one once: holding one key is simpler than two.
+    if !s.dictation_key_moved {
+        if s.dictation_shortcut == "Alt+Space" {
+            s.dictation_shortcut = "RightAlt".to_string();
+        }
+        s.dictation_key_moved = true;
     }
     s
 }
@@ -158,6 +165,11 @@ mod tests {
         assert_eq!(load_settings(&f).dictation_shortcut, "RightAlt");
         std::fs::write(&f, r#"{"dictation_shortcut":"CmdOrCtrl+D"}"#).unwrap();
         assert_eq!(load_settings(&f).dictation_shortcut, "CmdOrCtrl+D");
+        // Chosen again after the move: kept.
+        let mut s = load_settings(&f);
+        s.dictation_shortcut = "Alt+Space".into();
+        save_settings(&f, &s).unwrap();
+        assert_eq!(load_settings(&f).dictation_shortcut, "Alt+Space");
     }
 
     #[test]
@@ -238,6 +250,7 @@ mod tests {
             capture_shortcut: "Alt+X".into(),
             launch_at_login: true,
             dictation_shortcut: "CmdOrCtrl+Shift+D".into(),
+            dictation_key_moved: true,
             nudge_enabled: false,
             nudge_time: "07:30".into(),
             screen_time_paused: true,
