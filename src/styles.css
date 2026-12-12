@@ -620,11 +620,12 @@ body.resizing {
 .setup-line kbd { color: var(--faint); font: inherit; font-size: 11.5px; }
 /* Week strip: seven two-line day tiles; grey fill on hover and on the open day. */
 .week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; font-variant-numeric: tabular-nums; }
-.week-strip button { display: flex; flex-direction: column; align-items: center; padding: 5px 0 4px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: inherit; font-size: 13px; transition: background 0.12s var(--ease); }
+.week-strip button { display: flex; flex-direction: column; align-items: center; min-width: 0; overflow: hidden; padding: 5px 2px 4px; border: 0; border-radius: var(--radius); background: none; color: var(--text); font: inherit; font-size: 13px; transition: background 0.12s var(--ease); }
 .week-strip button:hover, .week-strip button[aria-pressed="true"] { background: var(--hover); }
 .week-day { color: var(--muted); font-size: 11.5px; }
-.week-temps { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
-.week-error { font-size: 13px; }
+/* Narrow tiles wrap the low under the high instead of running into the next day. */
+.week-temps { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 0 4px; white-space: nowrap; }
+.week-error { margin-top: 4px; font-size: 12px; }
 .day-detail { margin-top: 6px; padding: 10px 12px 8px; border-radius: var(--radius-md); background: var(--hover); }
 .day-detail-head { display: flex; align-items: baseline; gap: 10px; font-size: 13px; }
 .day-detail-head b { font-weight: 600; }

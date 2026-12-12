@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as api from "../lib/api";
 import { useRefresh } from "./Card";
 import { clock, dayName, deg, linePath, loadUnit, saveUnit, sky, wind, type Unit } from "./weather";
@@ -31,10 +31,14 @@ export function WeekStrip() {
   useEffect(() => on("weather-edit", () => setSheet(true)), []);
   useEffect(() => {
     if (pick === null) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPick(null);
+    // Esc closes the day only when nothing else wants it: not while the sheet is open or a field is typed in.
+    const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]");
+      if (e.key === "Escape" && !sheet && !typing && !e.defaultPrevented) setPick(null);
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [pick]);
+  }, [pick, sheet]);
 
   const first = list?.[0];
   const days = first?.now?.days ?? [];
@@ -64,13 +68,13 @@ export function WeekStrip() {
               </button>
             ))}
           </div>
+          {failed && <div className="week-error card-faint">Out of date · {retry}</div>}
           {day && pick !== null && (
             <DayDetail
               day={day}
               name={dayName(day.date, pick, "long")}
               unit={unit}
               city={first!.city.label.split(",")[0]}
-              stale={failed ? retry : null}
               onCities={() => setSheet(true)}
             />
           )}
@@ -102,7 +106,7 @@ const H = 60;
 const hourLabel = (h: number) => new Date(2000, 0, 1, h).toLocaleTimeString(undefined, { hour: "numeric" });
 
 /** One day: a few facts and the hourly temperature and rain chance as two lines. */
-function DayDetail(p: { day: api.Day; name: string; unit: Unit; city: string; stale: ReactNode; onCities(): void }) {
+function DayDetail(p: { day: api.Day; name: string; unit: Unit; city: string; onCities(): void }) {
   const { day, unit } = p;
   const temps = day.hour_temps_c;
   const known = temps.filter((t): t is number => t !== null);
@@ -119,7 +123,6 @@ function DayDetail(p: { day: api.Day; name: string; unit: Unit; city: string; st
     <div className="day-detail">
       <div className="day-detail-head">
         <b>{p.name}</b>
-        {p.stale && <span className="card-faint">Out of date · {p.stale}</span>}
         <button className="card-link day-detail-city" title="All cities, °F / °C" onClick={p.onCities}>
           {p.city}
         </button>
