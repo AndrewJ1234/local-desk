@@ -1673,9 +1673,6 @@ html.capture-root, html.capture-root body { background: transparent; }
   font-weight: 500;
 }
 .browser-toast button:active { transform: scale(0.95); }
-.browser-toolbar .browser-save,
-.browser-toolbar .browser-folders,
-.browser-toolbar .browser-notebtn { width: auto; display: flex; align-items: center; gap: 5px; padding: 0 8px; font: 500 12.5px var(--font-ui); }
 .browser-save:active:not(:disabled),
 .browser-folders:active:not(:disabled) { transform: scale(0.95); }
 .save-box {

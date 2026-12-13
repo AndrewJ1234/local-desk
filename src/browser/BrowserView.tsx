@@ -910,25 +910,25 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         </div>
         {address}
         <div className="browser-nav">
-          <button className="browser-icon browser-save" title="Save to Folder (⌘S)" onClick={openSave} disabled={!live || visPrivate}>
+          <button className="browser-icon browser-save" title="Save to Folder (⌘S)" aria-label="Save to Folder" onClick={openSave} disabled={!live || visPrivate}>
             <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M8 1.8l1.9 3.9 4.3.6-3.1 3 .7 4.3L8 11.6l-3.8 2 .7-4.3-3.1-3 4.3-.6z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
             </svg>
-            Save
           </button>
           <button
             className="browser-icon browser-folders"
             title="Folders"
+            aria-label="Folders"
             onClick={() => data && void foldersMenu(spaceFolders(data, visibleSpace), data.pages, onFolderAct)}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M1.8 4.2c0-.8.6-1.4 1.4-1.4h3l1.5 1.6h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
             </svg>
-            Folders
           </button>
           <button
             className={`browser-icon browser-notebtn${noteOpen ? " on" : ""}`}
             title="Note beside"
+            aria-label="Note beside"
             aria-pressed={noteOpen}
             onClick={toggleNote}
           >
@@ -936,7 +936,6 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               <rect x="1.8" y="2.5" width="12.4" height="11" rx="1.6" fill="none" stroke="currentColor" strokeWidth="1.4" />
               <path d="M9.5 2.5v11" stroke="currentColor" strokeWidth="1.4" />
             </svg>
-            Note
           </button>
         </div>
       </div>
