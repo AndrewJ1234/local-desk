@@ -1,4 +1,4 @@
-//! The menu bar. Tauri's default menu, except File holds New Tab (⌘T) and Close Tab (⌘W) in place
+//! The menu bar. Tauri's default menu, except File holds New File (⌘N), New Tab (⌘T) and Close Tab (⌘W) in place
 //! of Close Window, so ⌘W closes a pane and not the whole window. File and View are built from
 //! `src/actions.json` and send `menu://app`. A Browser submenu holds the page keys (`menu://browser`); its
 //! items are built disabled and `menu_browser_keys` enables them only in the Browser workspace, so
@@ -201,7 +201,7 @@ mod tests {
 
     #[test]
     fn menus_keep_their_item_order() {
-        assert_eq!(ids(ActionMenu::File), ["new-tab", "close-tab"]);
+        assert_eq!(ids(ActionMenu::File), ["new-file", "new-tab", "close-tab"]);
         assert_eq!(
             ids(ActionMenu::View),
             [

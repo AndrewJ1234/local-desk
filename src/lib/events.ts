@@ -11,6 +11,7 @@ export type AppEvent =
   | "habit-new" // open the new-habit sheet
   | "money-log" // open Finance → Spending with the field focused
   | "browser-open" // a pending URL waits in browser/open.ts
+  | "new-file" // ⌘N in Code: ask for a file name in the open project
   | "browser-new-tab" // ⌘T in the Browser
   | "browser-close-tab" // ⌘W in the Browser
   | "send-task-to-reminders" // palette: send the task line under the cursor to Reminders

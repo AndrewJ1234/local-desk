@@ -35,6 +35,13 @@ describe("appActionHandlers", () => {
     const ids = APP_ACTIONS.filter((a) => !a.same_as).map((a) => a.id).sort();
     expect(Object.keys(setup("code").h).sort()).toEqual(ids);
   });
+  it("new-file asks for a name in Code only", () => {
+    setup("code").h["new-file"]();
+    expect(emit).toHaveBeenCalledWith("new-file");
+    vi.mocked(emit).mockClear();
+    setup("notes").h["new-file"]();
+    expect(emit).not.toHaveBeenCalled();
+  });
   it("run-last shows Code, then repeats the last script", () => {
     const { ctx, h } = setup("notes");
     h["run-last"]();
