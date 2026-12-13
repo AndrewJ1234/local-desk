@@ -7,7 +7,7 @@ import { saveField, saveNudgeTime, SECTIONS, type SectionId } from "./field";
 import { ThemeSection } from "./ThemeSection";
 import { runCheck, runInstall, updateText, type UpdateState } from "./updates";
 import { getVersion } from "@tauri-apps/api/app";
-import { AccessRows, EditorSection, Group, OpenOnRow, ProjectsSection, ReminderListsRow, Row } from "./sections";
+import { AccessRows, EditorSection, Group, NewTabRow, OpenOnRow, ProjectsSection, ReminderListsRow, Row } from "./sections";
 
 export function SettingsPane() {
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -149,6 +149,9 @@ export function SettingsPane() {
                 <input type="checkbox" className="settings-switch" checked={settings.launch_at_login} onChange={() => void toggleLaunch()} aria-label="Launch at login" />
               </Row>
               <OpenOnRow />
+            </Group>
+            <Group title="Browser">
+              <NewTabRow />
             </Group>
             <Group title="AI">
               <Row label="AI command" hint="What a new AI terminal runs" below={aiErr && <div className="settings-error">{aiErr}</div>}>

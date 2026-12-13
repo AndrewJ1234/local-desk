@@ -32,7 +32,8 @@ import { SaveBox } from "./SaveBox";
 import { addedId, badgeText, foldersWith, noteLine, noteSearchText, saveKeyTarget, sansFragment, spaceFolders } from "./folders";
 import { FolderCards } from "./FolderCards";
 import { PopMenu } from "../shell/PopMenu";
-import { cardMenu, foldersMenu, sealMenu, spaceItems, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
+import { FoldersPop } from "./FoldersPop";
+import { cardMenu, sealMenu, spaceItems, tabMenu, type CardTarget, type FolderAct, type SpaceAct, type TabAct } from "./menus";
 import { SPACE_COLORS, activeSpaceId, syncPlan, visibleTabId, type BrowserData, type SpaceColor, type Tab } from "./tabs";
 import { awakeWithPrivate, cleanupInput, isPrivate, nextAfterClose, nextPrivateId, paletteEntries, withPrivate } from "./privateTabs";
 import { displayAddress, hostOf, sealOf } from "./address";
@@ -42,6 +43,7 @@ import { basename } from "../shell/panes";
 import { on } from "../lib/events";
 import { FileSearch } from "../search/FileSearch";
 import { NoteBeside } from "./NoteBeside";
+import { NewTabHome } from "./NewTabHome";
 import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
 import { flushThen } from "./flush";
 import type { NoteEditorHandle } from "../notes/NoteEditor";
@@ -230,8 +232,10 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const [spaceAt, setSpaceAt] = useState<DOMRect | null>(null);
-  // The page draws above the DOM, so it hides while the space menu is open.
-  const shown = active && !covered && box === null && !saving && !picking && spaceAt === null;
+  // Folders pop-up: from the toolbar button (this space's folders) or the badge (folders holding this page).
+  const [foldersAt, setFoldersAt] = useState<{ at: DOMRect; badge: boolean } | null>(null);
+  // The page draws above the DOM, so it hides while the space or folders menu is open.
+  const shown = active && !covered && box === null && !saving && !picking && spaceAt === null && foldersAt === null;
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const activeRef = useRef(active);
@@ -855,7 +859,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       {live && !editing && !visPrivate && data && badgeText(foldersWith(data, url), noteHits.length) !== "" && (
         <button
           className="browser-badge"
-          onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct, noteHits)}
+          onClick={(e) => setFoldersAt({ at: e.currentTarget.getBoundingClientRect(), badge: true })}
         >
           {badgeText(foldersWith(data, url), noteHits.length)}
         </button>
@@ -901,6 +905,17 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
               </svg>
             </button>
           )}
+          {foldersAt && data && (
+            <FoldersPop
+              at={foldersAt.at}
+              title={foldersAt.badge ? "Saved in" : `Folders · ${currentSpace?.name ?? ""}`}
+              folders={foldersAt.badge ? foldersWith(data, url) : spaceFolders(data, visibleSpace)}
+              pages={data.pages}
+              notes={foldersAt.badge ? noteHits : []}
+              act={onFolderAct}
+              onClose={() => setFoldersAt(null)}
+            />
+          )}
           {spaceAt && data && currentSpace && (
             <PopMenu at={spaceAt} items={spaceItems(data.spaces, visibleSpace, onSpaceAct)} onClose={() => setSpaceAt(null)} />
           )}
@@ -918,7 +933,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
             className="browser-icon browser-folders"
             title="Folders"
             aria-label="Folders"
-            onClick={() => data && void foldersMenu(spaceFolders(data, visibleSpace), data.pages, onFolderAct)}
+            aria-expanded={foldersAt !== null && !foldersAt.badge}
+            onClick={(e) => setFoldersAt({ at: e.currentTarget.getBoundingClientRect(), badge: false })}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M1.8 4.2c0-.8.6-1.4 1.4-1.4h3l1.5 1.6h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
@@ -963,6 +979,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       )}
       <div className="browser-row" ref={rowRef}>
       <div className={`browser-page${data && tab && !live ? " has-cards" : ""}`} ref={page}>
+        {data && tab && !live && <NewTabHome key={tab.id} onGo={go} onOpenNew={addTab} />}
         {data && tab && !live && (
           <FolderCards
             space={currentSpace?.name ?? ""}

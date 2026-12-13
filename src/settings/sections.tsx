@@ -102,6 +102,19 @@ export function OpenOnRow() {
   );
 }
 
+export function NewTabRow() {
+  const [newTab, setNewTab] = useState(() => loadPrefs().newTab);
+  return (
+    <Row label="New tab page" hint="What an empty tab shows">
+      <select className="settings-select" value={newTab} aria-label="New tab page"
+        onChange={(e) => { const v = e.target.value as Prefs["newTab"]; setNewTab(v); setPrefs({ newTab: v }); }}>
+        <option value="minimal">Minimal</option>
+        <option value="glance">Glance</option>
+      </select>
+    </Row>
+  );
+}
+
 /** macOS decides these; big-app can only point at the right System Settings page. */
 export function AccessRows() {
   return (

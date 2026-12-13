@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Habit, UsageRow } from "../lib/api";
-import { addDays, bestStreak, iso, markedRow, measuredRow, periodDays, streak, topSentence, trend } from "./stats";
+import { addDays, bestStreak, duration, iso, markedRow, measuredRow, periodDays, streak, topSentence, trend } from "./stats";
 
 const TODAY = new Date(2026, 10, 8); // Sunday, Nov 8 2026
 const habit = (h: Partial<Habit>): Habit => ({
@@ -184,5 +184,13 @@ describe("trend", () => {
     const t = trend(habit({}), new Set(), [], "12w", TODAY);
     expect(t.avg).toBeNull();
     expect(t.sentence).toBe("No data yet.");
+  });
+});
+
+describe("duration", () => {
+  it("never shows 60 minutes", () => {
+    expect(duration(119.98)).toBe("2h 00m");
+    expect(duration(59.9)).toBe("1h 00m");
+    expect(duration(45)).toBe("45 min");
   });
 });

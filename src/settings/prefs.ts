@@ -9,9 +9,10 @@ export interface Prefs {
   tabWidth: 2 | 4 | 8;
   wrap: boolean; // wrap long lines in code (notes always wrap)
   openOn: "last" | WorkspaceId;
+  newTab: "minimal" | "glance"; // what an empty browser tab shows
 }
 
-export const DEFAULT_PREFS: Prefs = { codeFont: 13, noteFont: 15, tabWidth: 2, wrap: false, openOn: "last" };
+export const DEFAULT_PREFS: Prefs = { codeFont: 13, noteFont: 15, tabWidth: 2, wrap: false, openOn: "last", newTab: "minimal" };
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 18, 20];
 
 const KEY = "prefs";
@@ -32,6 +33,7 @@ export function loadPrefs(): Prefs {
     tabWidth: raw.tabWidth === 2 || raw.tabWidth === 4 || raw.tabWidth === 8 ? raw.tabWidth : d.tabWidth,
     wrap: typeof raw.wrap === "boolean" ? raw.wrap : d.wrap,
     openOn: raw.openOn === "last" || (typeof raw.openOn === "string" && isWorkspaceId(raw.openOn)) ? (raw.openOn as Prefs["openOn"]) : d.openOn,
+    newTab: raw.newTab === "minimal" || raw.newTab === "glance" ? raw.newTab : d.newTab,
   };
 }
 

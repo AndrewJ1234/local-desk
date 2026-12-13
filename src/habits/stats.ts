@@ -9,6 +9,13 @@ export type Marks = Set<string>;
 const pad = (n: number) => String(n).padStart(2, "0");
 export const iso = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+/** Minutes as "1h 05m", or "45 min" under an hour. */
+export function duration(min: number): string {
+  const m = Math.round(min);
+  const h = Math.floor(m / 60);
+  return h ? `${h}h ${String(m % 60).padStart(2, "0")}m` : `${m} min`;
+}
 const mondayOf = (d: Date) => addDays(d, -((d.getDay() + 6) % 7));
 const range = (from: Date, n: number) => Array.from({ length: n }, (_, i) => iso(addDays(from, i)));
 const daysInMonth = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
