@@ -856,7 +856,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       {live && !editing && !visPrivate && data && badgeText(foldersWith(data, url), noteHits.length) !== "" && (
         <button
           className="browser-badge"
-          onClick={() => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct, noteHits)}
+          onClick={(e) => void foldersMenu(foldersWith(data, url), data.pages, onFolderAct, noteHits, e.currentTarget)}
         >
           {badgeText(foldersWith(data, url), noteHits.length)}
         </button>
@@ -919,7 +919,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
             className="browser-icon browser-folders"
             title="Folders"
             aria-label="Folders"
-            onClick={() => data && void foldersMenu(spaceFolders(data, visibleSpace), data.pages, onFolderAct)}
+            onClick={(e) => data && void foldersMenu(spaceFolders(data, visibleSpace), data.pages, onFolderAct, [], e.currentTarget)}
           >
             <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true">
               <path d="M1.8 4.2c0-.8.6-1.4 1.4-1.4h3l1.5 1.6h5.1c.8 0 1.4.6 1.4 1.4v6c0 .8-.6 1.4-1.4 1.4H3.2c-.8 0-1.4-.6-1.4-1.4z" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
