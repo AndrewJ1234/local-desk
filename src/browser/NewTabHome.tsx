@@ -1,5 +1,5 @@
 // New-tab home: shown above the folder cards on an empty tab. Settings → Browser picks the style:
-// Minimal (five sites; the address bar above is the search field, focused on an empty tab) or Glance (date, browsing time, week graph, eight sites).
+// Minimal (a field and five sites) or Glance (date, browsing time, week graph, eight sites).
 import { useEffect, useState } from "react";
 import * as api from "../lib/api";
 import { on } from "../lib/events";
@@ -36,7 +36,7 @@ export function NewTabHome({ onGo, onOpenNew }: Props) {
   const site = (d: string) => (
     <button key={d} className="nt-site" title={d}
       onClick={(e) => (e.metaKey ? onOpenNew(`https://${d}`) : onGo(`https://${d}`))}>
-      <span className="nt-mono" aria-hidden="true">{d[0].toUpperCase()}</span>{d}
+      {d}
     </button>
   );
   const note = failed && <p className="nt-note">Couldn't read browsing history.</p>;
@@ -44,6 +44,11 @@ export function NewTabHome({ onGo, onOpenNew }: Props) {
   if (style === "minimal")
     return (
       <div className="nt nt-minimal">
+        <label className="nt-field">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5" /><path d="m10.5 10.5 3 3" /></svg>
+          <input placeholder="Search Google or type an address" aria-label="Search or address"
+            onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) onGo(e.currentTarget.value.trim()); }} />
+        </label>
         {sites.length > 0 && <div className="nt-sites">{sites.map(site)}</div>}
         {note}
       </div>
@@ -74,7 +79,7 @@ export function NewTabHome({ onGo, onOpenNew }: Props) {
       {sites.length > 0 && (
         <>
           <h3 className="nt-label">Top sites</h3>
-          <div className="nt-sites nt-wrap">{sites.map(site)}</div>
+          <div className="nt-sites">{sites.map(site)}</div>
         </>
       )}
     </div>

@@ -21,7 +21,7 @@ export function FolderCards(p: Props) {
     return <p className="browser-note">No folders yet. Press ⌘S on a page to save it to one.</p>;
   return (
     <div className="cards">
-      <h3>Folders in {p.space}</h3>
+      <h3>Folders · {p.space}</h3>
       <div className="cards-grid">
         {p.folders.map((f) => {
           const pages = p.pages.filter((x) => x.folder === f.id);
