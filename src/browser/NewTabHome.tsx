@@ -1,5 +1,5 @@
 // New-tab home: shown above the folder cards on an empty tab. Settings → Browser picks the style:
-// Minimal (a field and five sites) or Glance (date, browsing time, week graph, eight sites).
+// Minimal (five sites; the address bar above is the search field, focused on an empty tab) or Glance (date, browsing time, week graph, eight sites).
 import { useEffect, useState } from "react";
 import * as api from "../lib/api";
 import { on } from "../lib/events";
@@ -44,8 +44,6 @@ export function NewTabHome({ onGo, onOpenNew }: Props) {
   if (style === "minimal")
     return (
       <div className="nt nt-minimal">
-        <input className="nt-field" placeholder="Search Google or type an address" aria-label="Search or address"
-          onKeyDown={(e) => { if (e.key === "Enter" && e.currentTarget.value.trim()) onGo(e.currentTarget.value.trim()); }} />
         {sites.length > 0 && <div className="nt-sites">{sites.map(site)}</div>}
         {note}
       </div>
