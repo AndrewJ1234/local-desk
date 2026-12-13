@@ -57,6 +57,25 @@ export function linePath(values: (number | null)[], w: number, h: number, y: (v:
   return out.trim();
 }
 
+/** Like `linePath`, but each unbroken run is closed down to the bottom edge, to fill as an area. */
+export function areaPath(values: (number | null)[], w: number, h: number, y: (v: number) => number): string {
+  const step = w / Math.max(values.length - 1, 1);
+  const runs: string[] = [];
+  let run: string[] = [];
+  let lastX = "";
+  const close = () => {
+    if (run.length) runs.push(`M${run[0].split(" ")[0]} ${h.toFixed(1)} L${run.join(" L")} L${lastX} ${h.toFixed(1)} Z`);
+    run = [];
+  };
+  values.forEach((v, i) => {
+    if (v === null) return close();
+    lastX = (i * step).toFixed(1);
+    run.push(`${lastX} ${(y(v) * h).toFixed(1)}`);
+  });
+  close();
+  return runs.join(" ");
+}
+
 /** "Today" for the first day, else the weekday of `YYYY-MM-DD` (the city's own date). */
 export function dayName(date: string, index: number, weekday: "short" | "long" = "short"): string {
   if (index === 0) return "Today";
