@@ -55,6 +55,8 @@ export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
 export const createNote = (name: string) => invoke<string>("create_note", { name });
+/** Creates an empty file at `rel` (e.g. "src/a.ts") in the open project; returns its path. */
+export const createProjectFile = (rel: string) => invoke<string>("create_project_file", { rel });
 /** A Rust command error as text: `{ Forbidden: "…" }` → "…"; strings and Errors as they are. */
 export function errorText(e: unknown): string {
   if (e instanceof Error) return e.message;
