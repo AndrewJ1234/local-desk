@@ -1,4 +1,5 @@
 [
+  { "id": "new-file", "label": "New File", "key": "CmdOrCtrl+N", "menu": "file" },
   { "id": "new-tab", "label": "New Tab", "key": "CmdOrCtrl+T", "menu": "file" },
   { "id": "close-tab", "label": "Close Tab", "key": "CmdOrCtrl+W", "menu": "file" },
   { "id": "ws-1", "label": "Browser", "key": "CmdOrCtrl+1", "menu": "view" },

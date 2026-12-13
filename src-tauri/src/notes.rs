@@ -147,6 +147,31 @@ pub fn create_note_in(guard: &PathGuard, notes: &Path, name: &str) -> Result<Pat
     Ok(p)
 }
 
+/// Creates an empty file at `rel` (e.g. `src/util.ts`) inside the project folder, making missing
+/// folders. Only plain names joined by `/` are taken: no empty, `.` or `..` part (so no absolute
+/// path or trailing `/`). The guard holds the project folder alone, so a symlink out of it is refused.
+pub fn create_project_file_in(project: &Path, rel: &str) -> Result<PathBuf, PathError> {
+    if rel.split('/').any(|part| matches!(part, "" | "." | "..")) {
+        return Err(PathError::Forbidden("Not a valid file name.".into()));
+    }
+    let p = PathGuard::new(vec![project.to_path_buf()]).check(&project.join(rel))?;
+    if let Some(dir) = p.parent() {
+        fs::create_dir_all(dir)?;
+    }
+    fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&p)
+        .map_err(|e| {
+            if e.kind() == std::io::ErrorKind::AlreadyExists {
+                PathError::Forbidden("A file with this name already exists.".into())
+            } else {
+                e.into()
+            }
+        })?;
+    Ok(p)
+}
+
 /// The canonical path of a note that may go to the Trash: an existing `.md` file inside `notes`.
 /// Only the notes folder is allowed, so files in the project folder are never deleted from here.
 pub fn note_to_trash(notes: &Path, path: &Path) -> Result<PathBuf, PathError> {
@@ -246,6 +271,19 @@ pub fn write_text(state: State<AppState>, path: String, content: String) -> Resu
 pub fn create_note(state: State<AppState>, name: String) -> Result<String, PathError> {
     let p = create_note_in(&state.guard()?, &notes_dir(), &name)?;
     Ok(p.to_string_lossy().into_owned())
+}
+
+/// New file in the open code project (settings' project folder); never the notes or data folder.
+#[tauri::command]
+pub fn create_project_file(state: State<AppState>, rel: String) -> Result<String, PathError> {
+    let project = state
+        .settings
+        .lock()
+        .map_err(|_| PathError::Io("settings lock poisoned".into()))?
+        .project_dir
+        .clone()
+        .ok_or_else(|| PathError::Forbidden("No project is open.".into()))?;
+    Ok(create_project_file_in(&project, &rel)?.to_string_lossy().into_owned())
 }
 
 #[tauri::command]
@@ -464,6 +502,27 @@ mod tests {
         fs::write(&p, "keep").unwrap();
         assert!(create_note_in(&g, &n, "idea").is_err());
         assert_eq!(fs::read_to_string(&p).unwrap(), "keep");
+    }
+
+    #[test]
+    fn create_project_file_makes_empty_file_and_folders() {
+        let (_t, proj, _g) = setup();
+        let p = create_project_file_in(&proj, "src/new/a.ts").unwrap();
+        assert_eq!(p, proj.join("src/new/a.ts"));
+        assert_eq!(fs::read_to_string(&p).unwrap(), "");
+        fs::write(&p, "keep").unwrap();
+        assert!(create_project_file_in(&proj, "src/new/a.ts").is_err());
+        assert_eq!(fs::read_to_string(&p).unwrap(), "keep");
+    }
+
+    #[test]
+    fn create_project_file_stays_inside_project() {
+        let (t, proj, _g) = setup();
+        std::os::unix::fs::symlink(t.path(), proj.join("out")).unwrap();
+        for bad in ["", "/etc/x", "../x", "a/../../x", "out/x", "a//", ".", "a/.", "a/./b", "./x", "a//b"] {
+            assert!(create_project_file_in(&proj, bad).is_err(), "{bad:?}");
+        }
+        assert!(!t.path().join("x").exists());
     }
 
     #[test]

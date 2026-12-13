@@ -159,6 +159,7 @@ pub fn run() {
             share::share_note,
             notes::write_text,
             notes::create_note,
+            notes::create_project_file,
             notes::trash_note,
             attachments::attach_bytes,
             attachments::attach_drop,

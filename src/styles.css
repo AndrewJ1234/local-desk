@@ -1029,7 +1029,8 @@ html.capture-root, html.capture-root body { background: transparent; }
   overflow: hidden;
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6), 0 24px 70px rgba(0, 0, 0, 0.55);
 }
-.palette [cmdk-input] {
+.palette [cmdk-input],
+.palette .newfile-input {
   width: 100%;
   padding: 14px 18px;
   background: transparent;
@@ -1042,6 +1043,8 @@ html.capture-root, html.capture-root body { background: transparent; }
   font-weight: 400;
   letter-spacing: -0.01em;
 }
+.newfile-msg { padding: 8px 18px 10px; color: var(--faint); font-size: 12px; }
+.newfile-msg.error { color: var(--danger-text); }
 .palette [cmdk-list] {
   max-height: 340px;
   overflow: auto;

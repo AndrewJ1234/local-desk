@@ -55,6 +55,9 @@ export function appActionHandlers(ctx: ShellCtx): Record<string, () => void> {
   };
 
   const h: Record<string, () => void> = {
+    "new-file": () => {
+      if (ctx.activeWorkspace() === "code") emit("new-file");
+    },
     "new-tab": tab("new-tab"),
     "close-tab": tab("close-tab"),
     palette: ctx.openPalette,
