@@ -42,6 +42,7 @@ import { basename } from "../shell/panes";
 import { on } from "../lib/events";
 import { FileSearch } from "../search/FileSearch";
 import { NoteBeside } from "./NoteBeside";
+import { NewTabHome } from "./NewTabHome";
 import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
 import { flushThen } from "./flush";
 import type { NoteEditorHandle } from "../notes/NoteEditor";
@@ -964,6 +965,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       )}
       <div className="browser-row" ref={rowRef}>
       <div className={`browser-page${data && tab && !live ? " has-cards" : ""}`} ref={page}>
+        {data && tab && !live && <NewTabHome key={tab.id} onGo={go} onOpenNew={addTab} />}
         {data && tab && !live && (
           <FolderCards
             space={currentSpace?.name ?? ""}
