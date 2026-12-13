@@ -39,4 +39,12 @@ describe("prefs", () => {
     setPrefs({ openOn: "notes" });
     expect(startWorkspace()).toBe("notes");
   });
+
+  it("new tab page defaults to minimal and keeps only minimal or glance", () => {
+    expect(loadPrefs().newTab).toBe("minimal");
+    localStorage.setItem("prefs", JSON.stringify({ newTab: "fancy" }));
+    expect(loadPrefs().newTab).toBe("minimal");
+    setPrefs({ newTab: "glance" });
+    expect(loadPrefs().newTab).toBe("glance");
+  });
 });
