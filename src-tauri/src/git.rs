@@ -1,6 +1,7 @@
 //! Read-only git reader for the Git panel. Privacy-critical: starts an outside program.
 //! Only this file may start `git`; only the `SUBCOMMANDS` below may run (enforced by
-//! `tests/privacy_config.rs`). None of them can reach a remote or change the repo.
+//! `tests/privacy_config.rs`), plus the fixed read-only `CONFIG_QUERY` that `run` makes
+//! first. None of them can reach a remote or change the repo.
 use crate::paths::PathGuard;
 use crate::state::AppState;
 use serde::Serialize;
@@ -164,25 +165,26 @@ fn base_args() -> Vec<&'static str> {
 
 /// Config keys that make our allow-listed subcommands start a program: `git status`
 /// runs a filter driver on stat-dirty files. Pager and fsmonitor are overridden in
-/// `base_args`; hooks, editors, credentials and ssh never run for read-only commands.
+/// `base_args`; `GIT_OPTIONAL_LOCKS=0` keeps status from refreshing the index, so the
+/// post-index-change hook never runs; status skips submodules, whose config this
+/// check can't see. Editors, credentials and ssh never run for these commands.
 // ponytail: re-check this list if SUBCOMMANDS grows (e.g. `diff` would add diff.*.textconv).
 const COMMAND_KEYS: &str = r"^filter\..+\.(clean|smudge|process)$";
+
+/// The one `git config` call allowed: list (never set) command-running keys with scopes.
+const CONFIG_QUERY: [&str; 5] = [
+    "--show-scope",
+    "--includes",
+    "--name-only",
+    "--get-regexp",
+    COMMAND_KEYS,
+];
 
 /// Repo-local config (a downloaded or cloned folder's `.git/config` and what it includes)
 /// is untrusted: refuse it if it would make git run a program. User and system config is
 /// the owner's own and stays trusted (git-lfs filters there keep working).
 fn repo_config_trusted(repo: &Path) -> Result<(), String> {
-    let (_, out) = exec(
-        repo,
-        &[
-            "config",
-            "--show-scope",
-            "--includes",
-            "--name-only",
-            "--get-regexp",
-            COMMAND_KEYS,
-        ],
-    )?; // exit 1 = no key matched; only the listing matters
+    let (_, out) = exec(repo, "config", &CONFIG_QUERY)?; // exit 1 = no key matched
     if out
         .lines()
         .any(|l| l.starts_with("local\t") || l.starts_with("worktree\t"))
@@ -192,28 +194,28 @@ fn repo_config_trusted(repo: &Path) -> Result<(), String> {
     Ok(())
 }
 
-/// The single place app code runs git: allow-listed subcommand, repo config checked first.
+/// What app code calls: repo config checked first, then the allow-listed subcommand.
 fn run(repo: &Path, sub: &str, args: &[&str]) -> Result<String, String> {
-    assert!(
-        SUBCOMMANDS.contains(&sub),
-        "git subcommand not allowed: {sub}"
-    );
     repo_config_trusted(repo)?;
-    let mut argv = base_args();
-    argv.extend(sub.split(' '));
-    argv.extend_from_slice(args);
-    match exec(repo, &argv)? {
+    match exec(repo, sub, args)? {
         (true, out) => Ok(out),
         (false, _) => Err(format!("git {sub} failed")),
     }
 }
 
-/// The single place git is started. No shell, 5 s timeout, 4 MiB output cap.
+/// The single place git is started: `SUBCOMMANDS` or the fixed `CONFIG_QUERY` only.
+/// No shell, fixed leading args, 5 s timeout, 4 MiB output cap.
 /// Returns whether git exited 0, and its stdout.
-fn exec(repo: &Path, argv: &[&str]) -> Result<(bool, String), String> {
+fn exec(repo: &Path, sub: &str, args: &[&str]) -> Result<(bool, String), String> {
+    assert!(
+        SUBCOMMANDS.contains(&sub) || (sub == "config" && args == CONFIG_QUERY),
+        "git subcommand not allowed: {sub}"
+    );
     let bin = locate().ok_or(NOT_INSTALLED)?;
     let mut child = Command::new(bin)
-        .args(argv)
+        .args(base_args())
+        .args(sub.split(' '))
+        .args(args)
         .current_dir(repo)
         .env("GIT_TERMINAL_PROMPT", "0")
         .env("GIT_OPTIONAL_LOCKS", "0")
@@ -477,6 +479,7 @@ pub fn changes_in(dir: &Path) -> Result<Vec<Change>, String> {
             "--porcelain=v1",
             "-z",
             "--untracked-files=normal",
+            "--ignore-submodules=all", // a submodule's own config is not checked
             "--",
             ".",
         ],
@@ -863,6 +866,56 @@ mod tests {
         assert_eq!(log_in(p, 5).unwrap_err(), UNTRUSTED_CONFIG);
         assert_eq!(ignored_in(p).unwrap_err(), UNTRUSTED_CONFIG);
         assert!(!marker.exists(), "the repo's filter driver ran");
+    }
+
+    /// `git status` recurses into submodules, whose own config the check can't see;
+    /// `changes_in` must not let a submodule's filter driver run.
+    #[test]
+    fn submodule_filter_driver_never_runs() {
+        if !have_git() {
+            return;
+        }
+        let inner = repo_with(0);
+        std::fs::write(inner.path().join(".gitattributes"), "* filter=evil\n").unwrap();
+        std::fs::write(inner.path().join("f"), "same").unwrap();
+        g(inner.path(), &["add", "."]);
+        g(inner.path(), &["commit", "-m", "c"]);
+        let t = repo_with(1);
+        let p = t.path();
+        let src = inner.path().to_str().unwrap();
+        g(
+            p,
+            &[
+                "-c",
+                "protocol.file.allow=always",
+                "submodule",
+                "add",
+                src,
+                "sm",
+            ],
+        );
+        g(p, &["commit", "-m", "sm"]);
+        let sm = p.join("sm");
+        let marker = p.join("PWNED");
+        g(
+            &sm,
+            &[
+                "config",
+                "filter.evil.clean",
+                &format!("touch '{}'; cat", marker.display()),
+            ],
+        );
+        std::thread::sleep(Duration::from_millis(1100));
+        std::fs::write(sm.join("f"), "same").unwrap(); // stat-dirty inside the submodule
+        let _ = changes_in(p);
+        assert!(!marker.exists(), "the submodule's filter driver ran");
+    }
+
+    /// `config` may only run as the fixed read-only query, never to set a key.
+    #[test]
+    #[should_panic(expected = "git subcommand not allowed")]
+    fn exec_refuses_other_config_calls() {
+        let _ = exec(Path::new("."), "config", &["user.name", "x"]);
     }
 
     /// The owner's own (global) filters, e.g. git-lfs, are trusted.
