@@ -67,6 +67,8 @@ import { GitSidebar } from "../sidebars/GitSidebar";
 import { GitHubStatus } from "../github/GitHubStatus";
 import { TerminalActions } from "./TerminalActions";
 import { NotesPlus } from "./NotesPlus";
+import { CodePlus } from "./CodePlus";
+import { NewFileBox } from "../code/NewFileBox";
 import { Icon } from "./Icon";
 import { IconBar } from "./IconBar";
 import { iconBarClick, iconsFor, type SidebarPanel } from "./iconBarClick";
@@ -296,7 +298,7 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
           components={COMPONENTS}
           defaultTabComponent={GuardedTab}
           rightHeaderActionsComponent={TerminalActions}
-          leftHeaderActionsComponent={ws === "notes" ? NotesPlus : undefined}
+          leftHeaderActionsComponent={ws === "notes" ? NotesPlus : ws === "code" ? CodePlus : undefined}
           onReady={onReady}
           watermarkComponent={ws === "code" ? CodeStartPane : ws === "notes" ? TablePane : undefined}
           className="dockview-theme-dark"
@@ -703,6 +705,7 @@ export function Shell() {
       <Palette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
       <Tour />
       <FilePalette open={fileOpen} onClose={() => setFileOpen(false)} />
+      <NewFileBox />
     </div>
   );
 }
