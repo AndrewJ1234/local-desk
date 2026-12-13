@@ -1,5 +1,6 @@
 //! Voice dictation: model download, microphone capture, on-device Whisper transcription.
 pub mod audio;
+pub mod mic_access;
 pub mod model;
 pub mod transcribe;
 
@@ -86,9 +87,14 @@ pub fn model_delete(app: AppHandle) -> Result<(), String> {
     model::delete(&app_data(&app)?).map_err(|e| e.to_string())
 }
 
-/// Settings → Privacy & access: opens System Settings at Microphone (a fixed local URL; no network).
-#[tauri::command]
+/// Settings → Privacy & access: shows the macOS "allow microphone" prompt if it was never
+/// answered; otherwise opens System Settings at Microphone (a fixed local URL; no network).
+#[tauri::command(async)]
 pub fn mic_open_settings() -> Result<(), String> {
+    if mic_access::status() == mic_access::Mic::NotDetermined {
+        mic_access::request();
+        return Ok(());
+    }
     std::process::Command::new("/usr/bin/open")
         .arg("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
         .spawn()
@@ -155,6 +161,11 @@ struct Stopped {
 /// `async`: the first call loads Whisper (seconds); a plain command would block the main thread.
 #[tauri::command(async)]
 pub fn dictation_start(app: AppHandle, st: State<Dictation>) -> Result<(), String> {
+    // Ask before loading Whisper (seconds), so the macOS prompt shows on the click itself.
+    // Before the lock: a stop must not wait on the prompt.
+    if mic_access::request() != mic_access::Mic::Granted {
+        return Err(audio::MIC_DENIED.into());
+    }
     let mut stop = st.stop.lock().map_err(|e| e.to_string())?;
     let model = model::ready_model(&app_data(&app)?);
     check_can_start(model.as_deref(), stop.is_some())?;
