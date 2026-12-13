@@ -6,6 +6,7 @@ import { LineGraph } from "./LineGraph";
 import { HabitEdit } from "./HabitEdit";
 import {
   bestStreak,
+  duration,
   iso,
   markedRow,
   measuredRow,
@@ -39,11 +40,6 @@ function streakText(h: Habit, marks: Marks, today: Date): string {
 
 const PERIOD_WORD: Record<Period, string> = { today: "Today", week: "This week", month: "This month", year: "This year" };
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-
-function duration(min: number): string {
-  const h = Math.floor(min / 60);
-  return h ? `${h}h ${String(Math.round(min % 60)).padStart(2, "0")}m` : `${Math.round(min)} min`;
-}
 
 function Segmented<T extends string>(props: { items: [T, string][]; value: T; onChange: (v: T) => void }) {
   return (
