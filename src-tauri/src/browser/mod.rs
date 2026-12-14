@@ -122,15 +122,27 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             if load.event() == PageLoadEvent::Started && !host.is_empty() {
                 adblock::attach_for(&w, &host);
             }
-            // The about:blank start page is not a page of the tab: no store, no event.
-            if load.event() == PageLoadEvent::Finished && load.url().as_str() != "about:blank" {
+            if load.event() != PageLoadEvent::Finished {
+                return;
+            }
+            // The about:blank start page is not a page of the tab: no store, no page event.
+            if load.url().as_str() != "about:blank" {
                 let url = load.url().to_string();
                 tabs::save_page(&load_app, id, &url, None);
                 send_page(&load_app, id, url, None);
+            } else if back_to_start(&w) {
+                // Back (button or swipe) past the first page: the tab is empty again and the
+                // UI shows the new tab page. Not on the first open, nor on a page's own
+                // about:blank (that adds a history entry, so there is something behind it).
+                tabs::clear_page(&load_app, id);
+                let _ = load_app.emit_to(EventTarget::webview("main"), "browser://start", id);
             }
         })
         .on_document_title_changed(move |w, title| {
             let url = w.url().map(|u| u.to_string()).unwrap_or_default();
+            if url == "about:blank" {
+                return;
+            }
             tabs::save_page(&title_app, id, &url, Some(&title));
             send_page(&title_app, id, url, Some(title));
         });
@@ -141,6 +153,7 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             LogicalSize::new(rect.w, rect.h),
         )
         .map_err(|e| e.to_string())?;
+    allow_swipe_nav(&webview);
     // Both calls go to the main thread in order, so the lists are attached before the load.
     adblock::attach_for(&webview, &adblock::host_of(&url));
     webview.navigate(url).map_err(|e| {
@@ -149,6 +162,55 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
         e.to_string()
     })
 }
+
+/// Whether the tab is on the first entry of its history with pages ahead: the about:blank
+/// start page, reached by going Back.
+#[cfg(target_os = "macos")]
+fn back_to_start(webview: &Webview) -> bool {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let r = webview.with_webview(move |pw| {
+        // SAFETY: on macOS `inner()` is this tab's WKWebView, alive while the webview lives;
+        // we are on the main thread inside `with_webview`.
+        let (back, fwd): (bool, bool) = unsafe {
+            let wk = pw.inner() as *mut objc2::runtime::AnyObject;
+            (
+                objc2::msg_send![wk, canGoBack],
+                objc2::msg_send![wk, canGoForward],
+            )
+        };
+        let _ = tx.send(at_start(back, fwd));
+    });
+    // `on_page_load` runs on the main thread, so the closure above has already run.
+    r.is_ok() && rx.try_recv().unwrap_or(false)
+}
+
+#[cfg(not(target_os = "macos"))]
+fn back_to_start(_: &Webview) -> bool {
+    false
+}
+
+fn at_start(can_go_back: bool, can_go_forward: bool) -> bool {
+    !can_go_back && can_go_forward
+}
+
+/// Two-finger swipe goes back and forward, as in Safari (WKWebView has it off by default).
+#[cfg(target_os = "macos")]
+fn allow_swipe_nav(webview: &Webview) {
+    let r = webview.with_webview(|pw| {
+        // SAFETY: on macOS `inner()` is this tab's WKWebView, alive while the webview lives;
+        // we are on the main thread inside `with_webview`.
+        unsafe {
+            let wk = pw.inner() as *mut objc2::runtime::AnyObject;
+            let _: () = objc2::msg_send![wk, setAllowsBackForwardNavigationGestures: true];
+        }
+    });
+    if let Err(e) = r {
+        eprintln!("browser: could not turn on swipe navigation: {e}");
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn allow_swipe_nav(_: &Webview) {}
 
 /// Put the tab over the page area, or hide it (`None`).
 #[tauri::command]
@@ -259,6 +321,14 @@ pub fn allowed_nav(url: &Url) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn back_to_start_only_at_the_first_entry_with_pages_ahead() {
+        assert!(at_start(false, true)); // Back from the first page
+        assert!(!at_start(false, false)); // the first open
+        assert!(!at_start(true, false)); // a page navigated to about:blank
+        assert!(!at_start(true, true));
+    }
 
     #[test]
     fn to_url_rules() {

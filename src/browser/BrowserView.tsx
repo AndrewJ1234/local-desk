@@ -21,6 +21,7 @@ import {
   notesWithText,
   onIndexChanged,
   onBrowserPage,
+  onBrowserStart,
   onMenuBrowser,
   type Rect,
 } from "../lib/api";
@@ -710,6 +711,30 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       };
     });
     return () => void unlisten.then((f) => f());
+  }, []);
+
+  // Back went past a tab's first page: close its webview so the new tab page shows, with an
+  // undo for a stray swipe.
+  useEffect(() => {
+    const unlisten = onBrowserStart((id) =>
+      run(async () => {
+        const was = [...(dataRef.current?.tabs ?? []), ...privRef.current].find((t) => t.id === id)?.url ?? "";
+        if (open.current.has(id)) await browserClose(id);
+        open.current.delete(id);
+        setOpenIds(new Set(open.current));
+        // Closing the visible tab's webview drops it from screen time; it is still the visible tab.
+        if (visibleRef.current === id) await browserVisible(id);
+        const blank = <T extends { id: number; url: string }>(t: T) => (t.id === id ? { ...t, url: "", title: "" } : t);
+        if (isPrivate(id)) setPrivate(privRef.current.map(blank));
+        else {
+          setData((d) => d && { ...d, tabs: d.tabs.map(blank) });
+          dataRef.current &&= { ...dataRef.current, tabs: dataRef.current.tabs.map(blank) };
+        }
+        if (was !== "" && visibleRef.current === id) say("Back to the new tab page", () => go(was));
+      }),
+    );
+    return () => void unlisten.then((f) => f());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // The native view draws above the DOM: hide it whenever the page area is not on screen

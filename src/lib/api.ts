@@ -414,6 +414,9 @@ export const browserFocusMain = () => invoke<void>("browser_focus_main");
 export const browserVisible = (id: number | null) => invoke<void>("browser_visible", { id });
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
   listen<BrowserPage>("browser://page", (e) => cb(e.payload));
+/** A tab went Back past its first page: Rust cleared its stored address. */
+export const onBrowserStart = (cb: (id: number) => void): Promise<UnlistenFn> =>
+  listen<number>("browser://start", (e) => cb(e.payload));
 
 export interface Worktree {
   path: string;
