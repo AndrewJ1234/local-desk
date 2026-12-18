@@ -220,6 +220,19 @@ pub fn save_page(app: &AppHandle, id: u32, url: &str, title: Option<&str>) {
     }
 }
 
+/// Empties a tab's stored address and title (Back past its first page). Private tabs store nothing.
+pub fn clear_page(app: &AppHandle, id: u32) {
+    if is_private(id) {
+        return;
+    }
+    let st = app.state::<BrowserState>();
+    if let Ok(guard) = st.db.lock()
+        && let Ok(db) = &*guard
+    {
+        let _ = db.set_page(id, Some(""), Some(""));
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{should_store, storable, store_decision};
