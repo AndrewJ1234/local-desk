@@ -87,6 +87,7 @@
     "allow-browser-nav",
     "allow-browser-close",
     "allow-browser-allow-site",
+    "allow-browser-allow-http",
     "allow-browser-focus-main",
     "allow-browser-visible",
     "allow-browser-data",
