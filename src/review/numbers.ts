@@ -29,8 +29,10 @@ export const ref = (monday: Date, today: Date): Date => {
 };
 
 const FALLBACK = ["big-app · Code", "big-app · Terminal"];
-export const focusTargets = (habits: Habit[]): string[] =>
-  habits.find((h) => h.name === "Coding" && !h.archived)?.targets ?? FALLBACK;
+export const focusTargets = (habits: Habit[]): string[] => {
+  const t = habits.find((h) => h.name === "Coding" && !h.archived)?.targets;
+  return t?.length ? t : FALLBACK;
+};
 
 const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
 const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
@@ -88,8 +90,8 @@ export function weekNumbers(d: WeekData, monday: Date, today: Date): Stat[] {
   const prevDays = weekDays(prevMonday);
   const upTo = (xs: number[]) => sum(xs.filter((_, i) => days[i] <= cut));
 
-  const stat = (label: string, points: number[], prev: number[], value: string, sentence: (c: string | null) => string, withChange = false): Stat => {
-    const c = withChange ? change(upTo(points), sum(prev)) : null;
+  const stat = (label: string, points: number[], prev: number[], value: string, sentence: (c: string | null) => string): Stat => {
+    const c = change(upTo(points), sum(prev));
     return { label, value, change: c, points, prev: sum(prev) === 0 ? null : prev, sentence: sentence(c) };
   };
 
@@ -112,8 +114,8 @@ export function weekNumbers(d: WeekData, monday: Date, today: Date): Stat[] {
   const purchases = d.entries.filter((e) => days.includes(e.day) && e.day <= cut).length;
 
   return [
-    stat("Focus time", focus, minutesOn(d.usage, targets, prevDays), duration(upTo(focus)), vsLast, true),
-    stat("Ideas captured", caps(days), caps(prevDays), String(upTo(caps(days))), () => `${notes} notes edited`),
+    stat("Focus time", focus, minutesOn(d.usage, targets, prevDays), duration(upTo(focus)), vsLast),
+    stat("Ideas captured", caps(days), caps(prevDays), String(upTo(caps(days))), () => `${notes} ${notes === 1 ? "note" : "notes"} edited`),
     stat(
       "Habits kept",
       days.map((_, i) => sum(hits.map((x) => x.hits[i]))),
@@ -122,7 +124,7 @@ export function weekNumbers(d: WeekData, monday: Date, today: Date): Stat[] {
       () => `Kept ${goals ? Math.round((done / goals) * 100) : 0}% of goals.`,
     ),
     stat("Spent", spend(days), spend(prevDays), dollars(spent), () =>
-      d.budgetCents === null ? `${purchases} purchases` : `${dollars(spent)} this week · ${dollars(monthSoFar)} of ${dollars(d.budgetCents)} this month`,
+      d.budgetCents === null ? `${purchases} ${purchases === 1 ? "purchase" : "purchases"}` : `${dollars(spent)} this week · ${dollars(monthSoFar)} of ${dollars(d.budgetCents)} this month`,
     ),
   ];
 }

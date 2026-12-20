@@ -81,7 +81,33 @@ describe("weekNumbers", () => {
   });
 });
 
+describe("changes and copy", () => {
+  it("every number shows its change vs last week", () => {
+    const withPrevSpend = data({ entries: [...data().entries, e(5, "2026-12-08", "Old", 10000)] });
+    const [, ideas, habits, spent] = weekNumbers(withPrevSpend, MON, TODAY);
+    expect(ideas.change).toBe("+300%");
+    expect(habits.change).toBe("+38%"); // 11 hits vs 8
+    expect(spent.change).toBe("+253%");
+    expect(ideas.prev).not.toBeNull();
+    expect(spent.prev).toEqual([0, 10000, 0, 0, 0, 0, 0].map((_, i) => (i === 1 ? 10000 : 0)));
+  });
+  it("Down and Same sentences", () => {
+    const usage = (m: number) => data({ usage: [u("2026-12-15", "Code", m), u("2026-12-09", "Code", 300)] });
+    expect(weekNumbers(usage(270), MON, TODAY)[0].sentence).toBe("Down 10% on last week.");
+    expect(weekNumbers(usage(300), MON, TODAY)[0].sentence).toBe("Same as last week.");
+  });
+  it("singular copy", () => {
+    const one = data({ counts: [{ day: "2026-12-15", captures: 1, notes: 1 }], entries: [e(1, "2026-12-15", "Tea", 500)], budgetCents: null });
+    const n = weekNumbers(one, MON, TODAY);
+    expect(n[1].sentence).toBe("1 note edited");
+    expect(n[3].sentence).toBe("1 purchase");
+  });
+});
+
 describe("focusTargets", () => {
+  it("falls back when Coding has no targets", () => {
+    expect(focusTargets([{ ...coding, targets: [] }])).toEqual(["big-app · Code", "big-app · Terminal"]);
+  });
   it("uses the Coding habit, else the fallback when archived", () => {
     expect(focusTargets([coding])).toEqual(["Code"]);
     expect(focusTargets([{ ...coding, archived: true }])).toEqual(["big-app · Code", "big-app · Terminal"]);
