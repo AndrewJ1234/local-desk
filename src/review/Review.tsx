@@ -93,15 +93,19 @@ export function Review({ onClose }: { onClose: () => void }) {
     setNote(null);
     setAiLine(null);
     setBusy(false);
+    let timer = 0;
     loadWeek(monday, new Date())
       .then(async (d) => {
         if (current.current !== week) return;
         setData(d);
         const n = await reviewLoad(week);
         if (n) accept(week, monday, n);
-        else if (current.current === week && !isEmpty(d, monday)) summarize(d, monday, false);
+        // Wait until the week has been on screen a moment, so paging with ⌘[ doesn't queue a model run per week.
+        else if (current.current === week && !isEmpty(d, monday))
+          timer = window.setTimeout(() => current.current === week && summarize(d, monday, false), 1000);
       })
       .catch((e) => current.current === week && setAiLine(errorText(e)));
+    return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monday]);
 
