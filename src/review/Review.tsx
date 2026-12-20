@@ -60,6 +60,8 @@ export function Review({ onClose }: { onClose: () => void }) {
   const [aiLine, setAiLine] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const current = useRef("");
+  const root = useRef<HTMLDivElement>(null);
+  const [ruling, setRuling] = useState(false);
 
   const toggleView = () =>
     setView((v) => {
@@ -109,7 +111,12 @@ export function Review({ onClose }: { onClose: () => void }) {
   };
 
   useEffect(() => {
+    // Same guard as WeekStrip: Today stays mounted as a hidden (inert) workspace, so this listener
+    // hears every pane's keys; act only when the page is visible and nothing else took the key.
     const onKey = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest("input, textarea, [contenteditable]");
+      const hidden = !root.current || root.current.closest("[inert]");
+      if (e.defaultPrevented || typing || hidden) return;
       if (e.key === "Escape") {
         e.preventDefault();
         onClose();
@@ -129,13 +136,15 @@ export function Review({ onClose }: { onClose: () => void }) {
   const empty = data !== null && isEmpty(data, monday);
   const rule = (r: string, add: boolean) => {
     const week = iso(monday);
+    setRuling(true);
     reviewRule(week, r, add)
       .then((n) => accept(week, monday, n))
-      .catch((e) => current.current === week && setAiLine(errorText(e)));
+      .catch((e) => current.current === week && setAiLine(errorText(e)))
+      .finally(() => setRuling(false));
   };
 
   return (
-    <div className="today">
+    <div className="today" ref={root}>
       <div className="today-page review">
         <header className="review-head">
           <h1>{weekTitle(monday)}</h1>
@@ -183,10 +192,10 @@ export function Review({ onClose }: { onClose: () => void }) {
                         {r.why} <span className="review-faint">· {r.source}</span>
                       </span>
                     </span>
-                    <button className="review-btn" onClick={() => rule(r.rule, true)}>
+                    <button className="review-btn" disabled={ruling} onClick={() => rule(r.rule, true)}>
                       Add to My rules
                     </button>
-                    <button className="review-btn" onClick={() => rule(r.rule, false)}>
+                    <button className="review-btn" disabled={ruling} onClick={() => rule(r.rule, false)}>
                       Dismiss
                     </button>
                   </div>

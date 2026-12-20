@@ -68,4 +68,5 @@
 .review-why { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
 .review-btn { flex: none; padding: 2px 8px; border: 1px solid var(--border); background: none; color: var(--muted); font-size: 12px; }
 .review-btn:hover { background: var(--hover); color: var(--text); }
+.review-btn:disabled, .review-btn:disabled:hover { background: none; color: var(--muted); }
 .review-foot { margin: 10px 0 0; color: var(--faint); font-size: 11px; }

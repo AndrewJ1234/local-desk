@@ -7,8 +7,12 @@ const html = (prev?: number[]) =>
   renderToStaticMarkup(<LineGraph points={points} avg={2} prev={prev} color="red" unit="min" label="x" />);
 
 describe("LineGraph prev", () => {
-  it("draws no dashed path without prev", () => {
-    expect(html().match(/<path/g)).toHaveLength(1);
+  it("keeps the Habits shape when prev is absent: one path, no dashed prev, avg line and label", () => {
+    const out = html();
+    expect(out.match(/<path/g)).toHaveLength(1);
+    expect(out).not.toContain("stroke-dasharray");
+    expect(out).toContain('class="line-graph-avg"');
+    expect(out).toContain("avg 2</span>");
   });
   it("draws prev first, dashed, on the same scale", () => {
     const out = html([2, 30, 2]);
