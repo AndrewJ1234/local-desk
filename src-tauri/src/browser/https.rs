@@ -11,24 +11,40 @@ use tauri::Url;
 /// Hosts the owner chose to load over http anyway; memory only, cleared on quit.
 static HTTP_OK: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
 
-/// Local devices and networks (the host part of a rule regex): never upgraded (they rarely
-/// have https), and public pages may not reach them.
+/// Local devices and networks, as the host part of a rule regex: never upgraded (they rarely
+/// have https), and public pages may not reach them. Whole addresses only, so a public name
+/// like `10.example.com` is not local. WebKit's rule regex has no `|` or `{n}`.
 const LOCAL: &[&str] = &[
-    "localhost[:/]",
-    "127\\.",
-    "10\\.",
-    "192\\.168\\.",
-    "169\\.254\\.",
-    "172\\.1[6-9]\\.",
-    "172\\.2[0-9]\\.",
-    "172\\.3[01]\\.",
-    "\\[::1\\]",
-    "[^/:]+\\.local[:/]",
+    "localhost\\.?",
+    "0\\.0\\.0\\.0",
+    "127\\.[0-9]+\\.[0-9]+\\.[0-9]+",
+    "10\\.[0-9]+\\.[0-9]+\\.[0-9]+",
+    "192\\.168\\.[0-9]+\\.[0-9]+",
+    "169\\.254\\.[0-9]+\\.[0-9]+",
+    "172\\.1[6-9]\\.[0-9]+\\.[0-9]+",
+    "172\\.2[0-9]\\.[0-9]+\\.[0-9]+",
+    "172\\.3[01]\\.[0-9]+\\.[0-9]+",
+    // 100.64.0.0/10: carrier-grade NAT and Tailscale.
+    "100\\.6[4-9]\\.[0-9]+\\.[0-9]+",
+    "100\\.[7-9][0-9]\\.[0-9]+\\.[0-9]+",
+    "100\\.1[01][0-9]\\.[0-9]+\\.[0-9]+",
+    "100\\.12[0-7]\\.[0-9]+\\.[0-9]+",
+    "\\[::1?\\]",
+    "\\[::ffff:[0-9a-f.:]+\\]",
+    "\\[f[cd][0-9a-f:]*\\]",
+    "\\[fe[89ab][0-9a-f:]*\\]",
+    "[^/:@]+\\.local\\.?",
 ];
 
-/// Loads a page makes itself (not the page the tab goes to: an address you type or a link
-/// you click is yours to open).
-const SUBRESOURCES: &[&str] = &[
+/// What follows a host in a URL WebKit matches: an optional port, then the path.
+const END: &str = "(:[0-9]+)?/";
+
+/// What a page can load from a device. A `document` here is an iframe: a page the tab itself
+/// opens becomes the top URL and so is spared by `unless-top-url`. That includes a public page's
+/// script moving the whole tab to a device address: not covered (would need the click's origin). Names WebKit has known since
+/// macOS 11 only: one unknown name would fail the whole list (`raw` covers fetch and sockets).
+const FROM_DEVICES: &[&str] = &[
+    "document",
     "image",
     "style-sheet",
     "script",
@@ -36,10 +52,6 @@ const SUBRESOURCES: &[&str] = &[
     "raw",
     "svg-document",
     "media",
-    "ping",
-    "fetch",
-    "websocket",
-    "other",
 ];
 
 /// Query parameters that only track where a click came from.
@@ -58,29 +70,27 @@ fn rules_for(http_ok: &BTreeSet<String>) -> String {
     let ignore = |filter: String| json!({"trigger": {"url-filter": filter}, "action": {"type": "ignore-previous-rules"}});
     let mut rules: Vec<Value> =
         vec![json!({"trigger": {"url-filter": "^http://"}, "action": {"type": "make-https"}})];
-    rules.extend(LOCAL.iter().map(|h| ignore(format!("^http://{h}"))));
+    rules.extend(LOCAL.iter().map(|h| ignore(format!("^http://{h}{END}"))));
     for host in http_ok {
         let h = host.replace('.', "\\.");
         rules.push(ignore(format!("^http://{h}[:/]")));
         rules.push(ignore(format!("^http://[^/]*\\.{h}[:/]")));
     }
     rules.push(json!({"trigger": {"url-filter": ".*", "load-type": ["third-party"]}, "action": {"type": "block-cookies"}}));
-    // A page on your own network may still reach it; a public one may not (DNS rebinding and
-    // router attacks). WebKit's rule regex has no alternation, so one rule per prefix and range.
-    let local_top: Vec<String> = ["^https?://", "^wss?://"]
+    // A page on your own network may still reach it; a public one may not (router and local
+    // service attacks on literal local addresses). A top URL with a user name or password in it
+    // is never local; a device URL with one is still caught.
+    let local_top: Vec<String> = LOCAL
         .iter()
-        .flat_map(|s| LOCAL.iter().map(move |h| format!("{s}{h}")))
+        .map(|h| format!("^https?://{h}{END}"))
         .collect();
-    for filter in &local_top {
-        rules.push(json!({
-            "trigger": {"url-filter": filter, "resource-type": SUBRESOURCES, "unless-top-url": local_top},
-            "action": {"type": "block"}
-        }));
-        // An iframe of the device's page.
-        rules.push(json!({
-            "trigger": {"url-filter": filter, "resource-type": ["document"], "load-context": ["child-frame"], "unless-top-url": local_top},
-            "action": {"type": "block"}
-        }));
+    for scheme in ["https?", "wss?"] {
+        for h in LOCAL {
+            rules.push(json!({
+                "trigger": {"url-filter": format!("^{scheme}://([^/@]*@)?{h}{END}"), "resource-type": FROM_DEVICES, "unless-top-url": local_top},
+                "action": {"type": "block"}
+            }));
+        }
     }
     Value::Array(rules).to_string()
 }
@@ -188,7 +198,7 @@ mod tests {
             .filter(|r| r["action"]["type"] == "ignore-previous-rules")
             .map(|r| r["trigger"]["url-filter"].as_str().unwrap())
             .collect();
-        assert!(filters.contains(&"^http://192\\.168\\."));
+        assert!(filters.contains(&"^http://192\\.168\\.[0-9]+\\.[0-9]+(:[0-9]+)?/"));
         assert!(filters.contains(&"^http://old\\.example[:/]"));
         assert!(filters.contains(&"^http://[^/]*\\.old\\.example[:/]"));
         // WebKit's rule regex has no alternation.
@@ -202,25 +212,61 @@ mod tests {
             .iter()
             .filter(|r| r["action"]["type"] == "block")
             .collect();
-        assert_eq!(blocks.len(), 4 * LOCAL.len());
-        let filters: Vec<&str> = blocks
-            .iter()
-            .map(|r| r["trigger"]["url-filter"].as_str().unwrap())
-            .collect();
-        assert!(filters.contains(&"^https?://192\\.168\\."));
-        assert!(filters.contains(&"^wss?://localhost[:/]"));
+        assert_eq!(blocks.len(), 2 * LOCAL.len());
         for b in &blocks {
-            // Every rule spares pages that are themselves local, and the page the tab opens.
+            // Every rule spares pages that are themselves local.
             assert_eq!(
                 b["trigger"]["unless-top-url"].as_array().unwrap().len(),
-                2 * LOCAL.len()
+                LOCAL.len()
             );
-            // The page the tab itself opens is never blocked: documents only in child frames.
-            let types = b["trigger"]["resource-type"].as_array().unwrap();
-            if types.iter().any(|t| t == "document") {
-                assert_eq!(b["trigger"]["load-context"], json!(["child-frame"]));
-            }
+            assert_eq!(b["trigger"]["resource-type"], json!(FROM_DEVICES));
         }
+        // What the regexes match, checked with the regex crate (same subset as WebKit's).
+        let any = |pats: Vec<String>, url: &str| {
+            pats.iter()
+                .any(|p| regex::Regex::new(p).unwrap().is_match(url))
+        };
+        let block: Vec<String> = blocks
+            .iter()
+            .map(|r| r["trigger"]["url-filter"].as_str().unwrap().to_string())
+            .collect();
+        let top: Vec<String> = blocks[0]["trigger"]["unless-top-url"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|t| t.as_str().unwrap().to_string())
+            .collect();
+        for url in [
+            "http://192.168.1.1/",
+            "http://a:b@192.168.1.1/cgi",
+            "http://localhost:3000/api",
+            "http://localhost./x",
+            "http://0.0.0.0:8080/",
+            "https://10.0.0.5/",
+            "ws://127.0.0.1:9222/devtools",
+            "http://100.100.1.2/",
+            "http://[::1]:8000/",
+            "http://[fd12:3456::1]/",
+            "http://[fe80::1]/",
+            "http://printer.local./",
+            "http://172.20.1.1/",
+        ] {
+            assert!(any(block.clone(), url), "should be a device: {url}");
+        }
+        for url in [
+            "https://10.evil.com/",
+            "https://192.168.1.1.evil.com/",
+            "https://localhost.evil.com/",
+            "https://example.com/",
+            "http://172.32.0.1/",
+            "http://100.128.0.1/",
+        ] {
+            assert!(!any(block.clone(), url), "should be public: {url}");
+            assert!(!any(top.clone(), url), "should be public: {url}");
+        }
+        assert!(any(top.clone(), "http://192.168.1.1/"));
+        assert!(!any(top.clone(), "https://localhost:pw@evil.com/"));
+        assert!(!any(top, "https://10.1.1.1@evil.com/"));
         // After every ignore rule, so none of them cancels a block.
         let first_block = v
             .iter()
