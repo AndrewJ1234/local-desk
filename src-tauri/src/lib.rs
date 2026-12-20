@@ -177,6 +177,8 @@ pub fn run() {
             index::commands::subject_timeline,
             // Notes index, read only: which notes contain the page address (main window only).
             index::commands::notes_with_text,
+            // Notes index, read only: captures and edited notes per day (main window only).
+            index::commands::review_counts,
             daily::capture,
             daily::today_captures,
             daily::today_path,
