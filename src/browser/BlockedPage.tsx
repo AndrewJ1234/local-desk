@@ -1,17 +1,19 @@
 import type { Threat } from "../lib/api";
 import { hostOf } from "./address";
 
-/** The block page's wording for a refused site. */
-export function blockedText(threat: Threat, host: string) {
+/** The block page's wording for a refused site; after the tab's first page the refused load
+ * may be an iframe, so it says the page tried to open it. */
+export function blockedText(threat: Threat, host: string, first: boolean) {
+  const who = first ? `${host} is` : `This page tried to open ${host}, which is`;
   return threat === "malware"
-    ? { title: "Blocked: known malware site", why: `${host} is on a list of sites that spread malware. Opening it could harm your Mac.` }
-    : { title: "Blocked: known scam site", why: `${host} is on a list of phishing sites that pose as real ones to steal passwords and card numbers.` };
+    ? { title: "Blocked: known malware site", why: `${who} on a list of sites that spread malware. Opening it could harm your Mac.` }
+    : { title: "Blocked: known scam site", why: `${who} on a list of phishing sites that pose as real ones to steal passwords and card numbers.` };
 }
 
 /** Shown in the page area, in place of the page, when a tab was refused a known bad site. */
-export function BlockedPage(props: { url: string; threat: Threat; onBack(): void; onOpenAnyway(): void }) {
+export function BlockedPage(props: { url: string; threat: Threat; first: boolean; onBack(): void; onOpenAnyway(): void }) {
   const host = hostOf(props.url) ?? props.url;
-  const t = blockedText(props.threat, host);
+  const t = blockedText(props.threat, host, props.first);
   return (
     <div className="blocked" role="alert">
       <h2 className="blocked-title">{t.title}</h2>

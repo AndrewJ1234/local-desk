@@ -24,7 +24,7 @@ import {
   onBrowserStart,
   onBrowserBlocked,
   browserAllowSite,
-  type Threat,
+  type BrowserBlocked,
   onMenuBrowser,
   type Rect,
 } from "../lib/api";
@@ -238,9 +238,11 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const [foldersAt, setFoldersAt] = useState<{ at: DOMRect; badge: boolean } | null>(null);
   // The page draws above the DOM, so it hides while the space or folders menu is open.
   // Tabs refused a known bad site, by tab id: the block page shows instead of the page.
-  const [blocked, setBlocked] = useState<Record<number, { url: string; threat: Threat }>>({});
+  // Cleared when the tab's webview opens again, navigates, or goes back to the new tab page; a
+  // closed tab's entry stays unseen until its id opens again.
+  const [blocked, setBlocked] = useState<Record<number, BrowserBlocked>>({});
   const unblock = (id: number) => setBlocked(({ [id]: _, ...rest }) => rest);
-  const blockHere = blocked[visible];
+  const blockHere = openIds.has(visible) ? blocked[visible] : undefined;
   const shown =
     active && !covered && box === null && !saving && !picking && spaceAt === null && foldersAt === null && !blockHere;
   const shownRef = useRef(shown);
@@ -274,6 +276,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       open.current.delete(id);
     }
     if (plan.open !== null) {
+      unblock(plan.open);
       await browserOpen(plan.open, t.url, rectOf(page.current!));
       open.current.add(plan.open);
       if (!shownRef.current) await browserPlace(plan.open, null);
@@ -651,6 +654,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const nav = (action: "back" | "forward" | "reload") =>
     run(async () => {
       const id = visibleRef.current;
+      unblock(id);
       if (open.current.has(id)) await browserNav(id, action);
     });
 
@@ -721,27 +725,31 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   }, []);
 
   useEffect(() => {
-    const unlisten = onBrowserBlocked((b) => setBlocked((m) => ({ ...m, [b.id]: { url: b.url, threat: b.threat } })));
+    const unlisten = onBrowserBlocked((b) => setBlocked((m) => ({ ...m, [b.id]: b })));
     return () => void unlisten.then((f) => f());
   }, []);
 
   // Block page "Go back": the refused load never started, so the tab still shows its page;
-  // a tab that had none closes its blank webview and shows the new tab page.
-  const leaveBlocked = () =>
+  // refused as the first page of an empty tab, it closes its blank webview and shows the new
+  // tab page (a stored tab refused on waking keeps its blank webview and address).
+  const leaveBlocked = (b: BrowserBlocked) =>
     run(async () => {
-      const id = visibleRef.current;
+      const id = b.id;
       unblock(id);
-      if (url === "" && open.current.has(id)) {
+      if (b.first && url === "" && open.current.has(id)) {
         await browserClose(id);
         open.current.delete(id);
         setOpenIds(new Set(open.current));
         await browserVisible(id);
       }
     });
-  const openAnyway = (to: string) =>
+  // "Open anyway": the first page opens; later the refused load may be an iframe, so the page
+  // reloads with the site allowed (a refused link then works on the next click).
+  const openAnyway = (b: BrowserBlocked) =>
     run(async () => {
-      await browserAllowSite(hostOf(to) ?? "");
-      go(to);
+      await browserAllowSite(hostOf(b.url) ?? "");
+      if (b.first) go(b.url);
+      else nav("reload");
     });
 
   // Back went past a tab's first page: close its webview so the new tab page shows, with an
@@ -749,6 +757,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   useEffect(() => {
     const unlisten = onBrowserStart((id) =>
       run(async () => {
+        unblock(id);
         const was = [...(dataRef.current?.tabs ?? []), ...privRef.current].find((t) => t.id === id)?.url ?? "";
         if (open.current.has(id)) await browserClose(id);
         open.current.delete(id);
@@ -1039,8 +1048,9 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
           <BlockedPage
             url={blockHere.url}
             threat={blockHere.threat}
-            onBack={leaveBlocked}
-            onOpenAnyway={() => openAnyway(blockHere.url)}
+            first={blockHere.first}
+            onBack={() => leaveBlocked(blockHere)}
+            onOpenAnyway={() => openAnyway(blockHere)}
           />
         )}
         {data && tab && !live && !blockHere && <NewTabHome key={tab.id} onGo={go} onOpenNew={addTab} />}
