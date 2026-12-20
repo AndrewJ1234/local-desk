@@ -22,6 +22,9 @@ import {
   onIndexChanged,
   onBrowserPage,
   onBrowserStart,
+  onBrowserBlocked,
+  browserAllowSite,
+  type Threat,
   onMenuBrowser,
   type Rect,
 } from "../lib/api";
@@ -43,6 +46,7 @@ import { setBrowserActions, setBrowserEntries } from "./store";
 import { basename } from "../shell/panes";
 import { on } from "../lib/events";
 import { NotePicker } from "./NotePicker";
+import { BlockedPage } from "./BlockedPage";
 import { NoteBeside } from "./NoteBeside";
 import { NewTabHome } from "./NewTabHome";
 import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
@@ -233,7 +237,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Folders pop-up: from the toolbar button (this space's folders) or the badge (folders holding this page).
   const [foldersAt, setFoldersAt] = useState<{ at: DOMRect; badge: boolean } | null>(null);
   // The page draws above the DOM, so it hides while the space or folders menu is open.
-  const shown = active && !covered && box === null && !saving && !picking && spaceAt === null && foldersAt === null;
+  // Tabs refused a known bad site, by tab id: the block page shows instead of the page.
+  const [blocked, setBlocked] = useState<Record<number, { url: string; threat: Threat }>>({});
+  const unblock = (id: number) => setBlocked(({ [id]: _, ...rest }) => rest);
+  const blockHere = blocked[visible];
+  const shown =
+    active && !covered && box === null && !saving && !picking && spaceAt === null && foldersAt === null && !blockHere;
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const activeRef = useRef(active);
@@ -649,6 +658,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const go = (input: string) =>
     run(async () => {
       const id = visibleRef.current;
+      unblock(id);
       if (open.current.has(id)) {
         await browserGo(id, input);
       } else {
@@ -709,6 +719,30 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     });
     return () => void unlisten.then((f) => f());
   }, []);
+
+  useEffect(() => {
+    const unlisten = onBrowserBlocked((b) => setBlocked((m) => ({ ...m, [b.id]: { url: b.url, threat: b.threat } })));
+    return () => void unlisten.then((f) => f());
+  }, []);
+
+  // Block page "Go back": the refused load never started, so the tab still shows its page;
+  // a tab that had none closes its blank webview and shows the new tab page.
+  const leaveBlocked = () =>
+    run(async () => {
+      const id = visibleRef.current;
+      unblock(id);
+      if (url === "" && open.current.has(id)) {
+        await browserClose(id);
+        open.current.delete(id);
+        setOpenIds(new Set(open.current));
+        await browserVisible(id);
+      }
+    });
+  const openAnyway = (to: string) =>
+    run(async () => {
+      await browserAllowSite(hostOf(to) ?? "");
+      go(to);
+    });
 
   // Back went past a tab's first page: close its webview so the new tab page shows, with an
   // undo for a stray swipe.
@@ -1001,8 +1035,16 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       )}
       <div className="browser-row" ref={rowRef}>
       <div className={`browser-page${data && tab && !live ? " has-cards" : ""}`} ref={page}>
-        {data && tab && !live && <NewTabHome key={tab.id} onGo={go} onOpenNew={addTab} />}
-        {data && tab && !live && (
+        {blockHere && (
+          <BlockedPage
+            url={blockHere.url}
+            threat={blockHere.threat}
+            onBack={leaveBlocked}
+            onOpenAnyway={() => openAnyway(blockHere.url)}
+          />
+        )}
+        {data && tab && !live && !blockHere && <NewTabHome key={tab.id} onGo={go} onOpenNew={addTab} />}
+        {data && tab && !live && !blockHere && (
           <FolderCards
             space={currentSpace?.name ?? ""}
             folders={spaceFolders(data, visibleSpace)}

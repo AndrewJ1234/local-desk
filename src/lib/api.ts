@@ -414,6 +414,12 @@ export const browserFocusMain = () => invoke<void>("browser_focus_main");
 export const browserVisible = (id: number | null) => invoke<void>("browser_visible", { id });
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
   listen<BrowserPage>("browser://page", (e) => cb(e.payload));
+export type Threat = "malware" | "phishing";
+/** A tab was refused a known malware or scam site. */
+export const onBrowserBlocked = (cb: (b: { id: number; url: string; threat: Threat }) => void): Promise<UnlistenFn> =>
+  listen<{ id: number; url: string; threat: Threat }>("browser://blocked", (e) => cb(e.payload));
+/** Opens a blocked host anyway until the app quits. */
+export const browserAllowSite = (host: string) => invoke<void>("browser_allow_site", { host });
 /** A tab went Back past its first page: Rust cleared its stored address. */
 export const onBrowserStart = (cb: (id: number) => void): Promise<UnlistenFn> =>
   listen<number>("browser://start", (e) => cb(e.payload));
