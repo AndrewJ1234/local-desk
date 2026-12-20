@@ -42,10 +42,13 @@ fn threat_in(
     allowed: &BTreeSet<String>,
 ) -> Option<Threat> {
     let host = host.trim_end_matches('.').to_lowercase();
-    if host.is_empty() || allowed.contains(&host) {
+    if host.is_empty() {
         return None;
     }
     for c in candidates(&host) {
+        if allowed.contains(c) {
+            return None;
+        }
         if malware.contains(c) {
             return Some(Threat::Malware);
         }
@@ -62,13 +65,26 @@ pub fn threat(host: &str) -> Option<Threat> {
     threat_in(host, &LISTS.0, &LISTS.1, &allowed)
 }
 
-/// Opens `host` anyway until the app quits.
+/// Opens `host` anyway until the app quits, with the rest of the listed site: allowing
+/// `www.evil.com` when `evil.com` is listed allows `cdn.evil.com` too.
 pub fn allow(host: &str) {
     let host = host.trim_end_matches('.').to_lowercase();
+    let site = listed_site(&host, &LISTS.0, &LISTS.1)
+        .unwrap_or(&host)
+        .to_string();
     ALLOWED
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .insert(host);
+        .insert(site);
+}
+
+/// The list entry `host` matches: the host itself or a domain above it.
+fn listed_site<'a>(
+    host: &'a str,
+    malware: &HashSet<&str>,
+    phishing: &HashSet<&str>,
+) -> Option<&'a str> {
+    candidates(host).find(|c| malware.contains(c) || phishing.contains(c))
 }
 
 #[cfg(test)]
@@ -113,6 +129,9 @@ mod tests {
         let (m, p) = sets();
         let allowed = BTreeSet::from(["evil.com".to_string()]);
         assert_eq!(threat_in("evil.com", &m, &p, &allowed), None);
+        assert_eq!(threat_in("cdn.evil.com", &m, &p, &allowed), None);
+        assert_eq!(listed_site("www.evil.com", &m, &p), Some("evil.com"));
+        assert_eq!(listed_site("example.org", &m, &p), None);
     }
 
     #[test]
