@@ -1,1 +1,314 @@
+//! Weekly review commands. Privacy-critical: the week's daily pages go to the local model
+//! (loopback Ollama only) and the only writes are `notes/Reviews/<ISO week>.md` and
+//! `notes/My rules.md`, with paths built here from the notes folder and a validated Monday.
 pub mod note;
+
+use crate::habits::parse_day;
+use crate::notes::write_atomic;
+use crate::ollama::{self, AskError};
+use crate::paths::notes_dir;
+use chrono::{Duration, NaiveDate};
+use note::{ReviewNote, clean_text, parse, parse_answer, render, week_label};
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+use tauri::State;
+
+pub const START_OLLAMA: &str = "Start Ollama for summary + rules.";
+pub const PULL_MODEL: &str = "Run \"ollama pull llama3.1\" for summary + rules.";
+
+#[derive(Default)]
+pub struct ReviewState {
+    run: Mutex<()>,
+}
+
+pub fn review_path(notes: &Path, monday: NaiveDate) -> Result<PathBuf, String> {
+    Ok(notes
+        .join("Reviews")
+        .join(format!("{}.md", week_label(monday)?)))
+}
+
+pub fn rules_path(notes: &Path) -> PathBuf {
+    notes.join("My rules.md")
+}
+
+pub fn clamp_inputs(items: Vec<String>) -> Vec<String> {
+    items
+        .iter()
+        .map(|s| clean_text(s, 200))
+        .filter(|s| !s.is_empty())
+        .take(12)
+        .collect()
+}
+
+pub fn journal(notes: &Path, monday: NaiveDate) -> String {
+    let mut out = String::new();
+    for i in 0..7 {
+        let d = monday + Duration::days(i);
+        if let Ok(text) = fs::read_to_string(crate::daily::daily_path(notes, d)) {
+            out.push_str(&format!("## {}\n{}\n", d.format("%Y-%m-%d"), text.trim()));
+        }
+    }
+    out.chars().take(6000).collect()
+}
+
+pub fn prompt(numbers: &[String], facts: &[String], journal: &str) -> String {
+    format!(
+        "You review one week of a person's notes. Use only the text below; never invent numbers.\n\
+Answer with JSON only: {{\"summary\": \"...\", \"rules\": [{{\"rule\": \"...\", \"why\": \"...\", \"source\": \"...\"}}]}}\n\
+- summary: at most 90 words, plain text.\n\
+- rules: at most 3, each rule at most 10 words. Base them on the facts, or on complaints repeated in the daily pages (then source is \"daily pages\").\n\n\
+Numbers:\n{}\n\nFacts:\n{}\n\nDaily pages:\n{}\n",
+        numbers.join("\n"),
+        facts.join("\n"),
+        journal
+    )
+}
+
+pub fn load_in(notes: &Path, monday: NaiveDate) -> Result<Option<ReviewNote>, String> {
+    let path = review_path(notes, monday)?;
+    match fs::read_to_string(&path) {
+        Ok(t) => {
+            let mut n = parse(&t);
+            n.week = week_label(monday)?;
+            Ok(Some(n))
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(format!("Could not read the review ({e}).")),
+    }
+}
+
+fn save(notes: &Path, monday: NaiveDate, note: &ReviewNote) -> Result<(), String> {
+    let path = review_path(notes, monday)?;
+    fs::create_dir_all(notes.join("Reviews"))
+        .map_err(|e| format!("Could not save the review ({e})."))?;
+    write_atomic(&path, &render(monday, note))
+        .map_err(|e| format!("Could not save the review ({e})."))
+}
+
+pub fn summary_in(
+    notes: &Path,
+    monday: NaiveDate,
+    numbers: Vec<String>,
+    facts: Vec<String>,
+    regenerate: bool,
+    ask: impl FnOnce(&str) -> Result<String, AskError>,
+) -> Result<ReviewNote, String> {
+    let old = load_in(notes, monday)?;
+    if let (Some(n), false) = (&old, regenerate) {
+        return Ok(n.clone());
+    }
+    let raw = ask(&prompt(&numbers, &facts, &journal(notes, monday))).map_err(|e| match e {
+        AskError::NotRunning => START_OLLAMA.to_string(),
+        AskError::NoModel => PULL_MODEL.to_string(),
+        AskError::Failed(s) => format!("Summary failed ({s})."),
+    })?;
+    let (summary, mut rules) = parse_answer(&raw)?;
+    let old = old.unwrap_or_default();
+    let seen = |r: &str| {
+        old.added
+            .iter()
+            .chain(&old.dismissed)
+            .any(|x| x.eq_ignore_ascii_case(r))
+    };
+    rules.retain(|r| !seen(&r.rule));
+    let note = ReviewNote {
+        week: week_label(monday)?,
+        summary,
+        numbers,
+        rules,
+        added: old.added,
+        dismissed: old.dismissed,
+    };
+    save(notes, monday, &note)?;
+    Ok(note)
+}
+
+pub fn rule_in(
+    notes: &Path,
+    monday: NaiveDate,
+    rule: &str,
+    add: bool,
+) -> Result<ReviewNote, String> {
+    const GONE: &str = "That rule is not in this review.";
+    let mut note = load_in(notes, monday)?.ok_or(GONE)?;
+    let i = note.rules.iter().position(|r| r.rule == rule).ok_or(GONE)?;
+    let r = note.rules.remove(i);
+    if add {
+        let path = rules_path(notes);
+        let mut text = match fs::read_to_string(&path) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => "# My rules\n\n".to_string(),
+            Err(e) => return Err(format!("Could not read My rules ({e}).")),
+        };
+        if !text.ends_with('\n') {
+            text.push('\n');
+        }
+        text.push_str(&format!("- {} (from {})\n", r.rule, note.week));
+        write_atomic(&path, &text).map_err(|e| format!("Could not save My rules ({e})."))?;
+        note.added.push(r.rule);
+    } else {
+        note.dismissed.push(r.rule);
+    }
+    save(notes, monday, &note)?;
+    Ok(note)
+}
+
+fn monday_of(week_start: &str) -> Result<NaiveDate, String> {
+    let d = parse_day(week_start)?;
+    week_label(d)?;
+    Ok(d)
+}
+
+#[tauri::command]
+pub fn review_load(week_start: String) -> Result<Option<ReviewNote>, String> {
+    load_in(&notes_dir(), monday_of(&week_start)?)
+}
+
+#[tauri::command(async)]
+pub fn review_summary(
+    week_start: String,
+    numbers: Vec<String>,
+    facts: Vec<String>,
+    regenerate: bool,
+    state: State<'_, ReviewState>,
+) -> Result<ReviewNote, String> {
+    let monday = monday_of(&week_start)?;
+    let _g = state.run.lock().map_err(|_| "Summary busy.".to_string())?;
+    summary_in(
+        &notes_dir(),
+        monday,
+        clamp_inputs(numbers),
+        clamp_inputs(facts),
+        regenerate,
+        |p| ollama::ask(p, 500, true, std::time::Duration::from_secs(120)),
+    )
+}
+
+#[tauri::command]
+pub fn review_rule(week_start: String, rule: String, add: bool) -> Result<ReviewNote, String> {
+    rule_in(&notes_dir(), monday_of(&week_start)?, &rule, add)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tempfile::tempdir;
+
+    fn mon() -> NaiveDate {
+        NaiveDate::from_ymd_opt(2026, 12, 14).unwrap()
+    }
+    const ANS: &str = r#"{"summary":"Good week.","rules":[{"rule":"Stop at 11","why":"tired","source":"daily pages"},{"rule":"Read daily","why":"x","source":"Reading"}]}"#;
+
+    fn page(notes: &Path, d: &str, text: &str) {
+        let p = notes.join("daily");
+        fs::create_dir_all(&p).unwrap();
+        fs::write(p.join(format!("{d}.md")), text).unwrap();
+    }
+
+    #[test]
+    fn paths_are_validated() {
+        let t = tempdir().unwrap();
+        assert!(
+            review_path(t.path(), mon())
+                .unwrap()
+                .ends_with("Reviews/2026-W51.md")
+        );
+        assert!(review_path(t.path(), mon() + Duration::days(1)).is_err());
+    }
+
+    #[test]
+    fn clamps_inputs() {
+        let mut v: Vec<String> = (0..20).map(|i| format!("item {i}")).collect();
+        assert_eq!(clamp_inputs(v.clone()).len(), 12);
+        v = vec!["a".repeat(500), String::new()];
+        let c = clamp_inputs(v);
+        assert_eq!(c.len(), 1);
+        assert!(c[0].chars().count() <= 200);
+    }
+
+    #[test]
+    fn journal_orders_and_clamps() {
+        let t = tempdir().unwrap();
+        page(t.path(), "2026-12-17", "later");
+        page(t.path(), "2026-12-15", &"x".repeat(10_000));
+        let j = journal(t.path(), mon());
+        assert!(j.find("## 2026-12-15").unwrap() < j.find("## 2026-12-17").unwrap_or(usize::MAX));
+        assert!(j.chars().count() <= 6000);
+        page(t.path(), "2026-12-15", "short");
+        let j = journal(t.path(), mon());
+        assert!(j.find("## 2026-12-15").unwrap() < j.find("## 2026-12-17").unwrap());
+    }
+
+    #[test]
+    fn prompt_has_inputs() {
+        let p = prompt(
+            &["Focus time 15h 24m (+38%)".to_string()],
+            &["Reading: kept 1 of 5 this week.".to_string()],
+            "## 2026-12-15\ntired",
+        );
+        for s in [
+            "Focus time 15h 24m (+38%)",
+            "Reading: kept 1 of 5 this week.",
+            "## 2026-12-15\ntired",
+            "rules",
+        ] {
+            assert!(p.contains(s), "{s}");
+        }
+    }
+
+    #[test]
+    fn summary_saves_then_reuses() {
+        let t = tempdir().unwrap();
+        let n = summary_in(t.path(), mon(), vec!["n1".into()], vec![], false, |_| {
+            Ok(ANS.into())
+        })
+        .unwrap();
+        assert_eq!(n.week, "2026-W51");
+        assert_eq!(n.numbers, vec!["n1"]);
+        assert!(t.path().join("Reviews/2026-W51.md").exists());
+        let again = summary_in(t.path(), mon(), vec![], vec![], false, |_| {
+            panic!("no call")
+        })
+        .unwrap();
+        assert_eq!(again, n);
+    }
+
+    #[test]
+    fn ask_errors_map_to_hints_and_write_nothing() {
+        let t = tempdir().unwrap();
+        let e = summary_in(t.path(), mon(), vec![], vec![], false, |_| {
+            Err(AskError::NotRunning)
+        });
+        assert_eq!(e.unwrap_err(), START_OLLAMA);
+        let e = summary_in(t.path(), mon(), vec![], vec![], false, |_| {
+            Err(AskError::NoModel)
+        });
+        assert_eq!(e.unwrap_err(), PULL_MODEL);
+        assert!(!t.path().join("Reviews").exists());
+    }
+
+    #[test]
+    fn regenerate_keeps_dismissed_and_skips_it() {
+        let t = tempdir().unwrap();
+        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        rule_in(t.path(), mon(), "Stop at 11", false).unwrap();
+        let n = summary_in(t.path(), mon(), vec![], vec![], true, |_| Ok(ANS.into())).unwrap();
+        assert_eq!(n.dismissed, vec!["Stop at 11"]);
+        assert!(n.rules.iter().all(|r| r.rule != "Stop at 11"));
+        assert_eq!(n.rules.len(), 1);
+    }
+
+    #[test]
+    fn add_rule_writes_my_rules() {
+        let t = tempdir().unwrap();
+        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        let n = rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
+        assert_eq!(n.added, vec!["Stop at 11"]);
+        assert_eq!(n.rules.len(), 1);
+        let rules = fs::read_to_string(rules_path(t.path())).unwrap();
+        assert_eq!(rules, "# My rules\n\n- Stop at 11 (from 2026-W51)\n");
+        assert!(rule_in(t.path(), mon(), "Nope", true).is_err());
+        assert_eq!(fs::read_to_string(rules_path(t.path())).unwrap(), rules);
+    }
+}
