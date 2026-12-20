@@ -2,18 +2,14 @@
 //! step 8 part 2). Privacy-critical: network code. The only address is the loopback Ollama API;
 //! the model gets public data only (ticker, today's % change, headline titles). Never saved.
 use super::news::{self, NewsState};
-use serde_json::{Value, json};
+use crate::ollama::{self, AskError};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tauri::State;
 
-const API: &str = "http://127.0.0.1:11434/api/generate";
-const MODEL: &str = "llama3.1";
 const CACHE: Duration = Duration::from_secs(15 * 60);
-const TIMEOUT: Duration = Duration::from_secs(60);
 const MAX_CHARS: usize = 140;
-const MAX_BODY: u64 = 1 << 20;
 pub const NO_REASON: &str = "No clear reason in the headlines.";
 pub const START_OLLAMA: &str = "Start Ollama for summaries.";
 pub const PULL_MODEL: &str = "Run \"ollama pull llama3.1\" for summaries.";
@@ -57,48 +53,13 @@ pub fn clean(answer: &str) -> String {
     format!("{}…", cut.trim_end())
 }
 
-/// What the UI shows for a failed call. `status` is `None` when Ollama did not answer at all.
-pub fn error_text(status: Option<u16>, body: &str) -> String {
-    match status {
-        None => START_OLLAMA.to_string(),
-        Some(404) => PULL_MODEL.to_string(),
-        Some(_) if body.contains("not found") => PULL_MODEL.to_string(),
-        Some(s) => format!("Summary failed (Ollama {s})."),
+/// What the UI shows for a failed call.
+pub fn error_text(e: &AskError) -> String {
+    match e {
+        AskError::NotRunning => START_OLLAMA.to_string(),
+        AskError::NoModel => PULL_MODEL.to_string(),
+        AskError::Failed(s) => format!("Summary failed ({s})."),
     }
-}
-
-fn ask(prompt: &str) -> Result<String, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .http_status_as_error(false)
-        // Loopback only: never route through a proxy from the environment.
-        .proxy(None)
-        .max_redirects(0)
-        .timeout_global(Some(TIMEOUT))
-        .build()
-        .into();
-    let body = json!({
-        "model": MODEL,
-        "prompt": prompt,
-        "stream": false,
-        "options": { "temperature": 0.2, "num_predict": 60 },
-    });
-    let res = agent
-        .post(API)
-        .header("Content-Type", "application/json")
-        .send(body.to_string())
-        .map_err(|_| error_text(None, ""))?;
-    let status = res.status().as_u16();
-    let text = res
-        .into_body()
-        .into_with_config()
-        .limit(MAX_BODY)
-        .read_to_string()
-        .map_err(|e| format!("Summary failed: {e}"))?;
-    if status != 200 {
-        return Err(error_text(Some(status), &text));
-    }
-    let v: Value = serde_json::from_str(&text).map_err(|e| format!("Summary failed: {e}"))?;
-    Ok(v["response"].as_str().unwrap_or("").to_string())
 }
 
 /// One line for a held ticker; `""` when it has no headlines. Errors are UI text.
@@ -133,7 +94,15 @@ pub fn ticker_summary(
     if let Some(line) = cached(&state) {
         return Ok(line);
     }
-    let line = clean(&ask(&prompt(&t, pct, &titles))?);
+    let line = clean(
+        &ollama::ask(
+            &prompt(&t, pct, &titles),
+            60,
+            false,
+            Duration::from_secs(60),
+        )
+        .map_err(|e| error_text(&e))?,
+    );
     if let Ok(mut c) = state.cache.lock() {
         c.insert(t, (Instant::now(), key, line.clone()));
     }
@@ -174,13 +143,10 @@ mod tests {
 
     #[test]
     fn error_text_maps_refused_and_missing() {
-        assert_eq!(error_text(None, ""), START_OLLAMA);
+        assert_eq!(error_text(&AskError::NotRunning), START_OLLAMA);
+        assert_eq!(error_text(&ollama::classify(404, "")), PULL_MODEL);
         assert_eq!(
-            error_text(Some(404), r#"{"error":"model 'llama3.1' not found"}"#),
-            PULL_MODEL
-        );
-        assert_eq!(
-            error_text(Some(500), "boom"),
+            error_text(&ollama::classify(500, "boom")),
             "Summary failed (Ollama 500)."
         );
     }

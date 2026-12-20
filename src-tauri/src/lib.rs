@@ -17,6 +17,7 @@ pub mod money;
 pub mod notes;
 pub mod notes_table;
 pub mod nudge;
+pub mod ollama;
 pub mod paths;
 pub mod run;
 pub mod search;

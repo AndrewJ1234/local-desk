@@ -110,7 +110,7 @@ const HTTP_MODULES: &[(&str, Option<&[&str]>)] = &[
         ]),
     ),
     // Local AI (vision §6.4): loopback Ollama only; never another host.
-    ("src/markets/summary.rs", Some(&["http://127.0.0.1:11434/"])),
+    ("src/ollama.rs", Some(&["http://127.0.0.1:11434/"])),
 ];
 
 /// Cargo.lock lists crates for every platform (tauri pulls reqwest only for Windows/Android),
