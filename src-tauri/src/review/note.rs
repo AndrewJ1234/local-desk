@@ -87,7 +87,7 @@ pub fn clean_text(s: &str, max_chars: usize) -> String {
     let mut s = s.split_whitespace().collect::<Vec<_>>().join(" ");
     loop {
         let t = s
-            .trim_start_matches(|c| matches!(c, '#' | '-' | '*' | ' '))
+            .trim_start_matches(['#', '-', '*', ' '])
             .trim_start_matches("[ ]")
             .trim_start_matches("[x]");
         if t.len() == s.len() {

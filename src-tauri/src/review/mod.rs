@@ -144,8 +144,11 @@ pub fn rule_in(
         if !text.ends_with('\n') {
             text.push('\n');
         }
-        text.push_str(&format!("- {} (from {})\n", r.rule, note.week));
-        write_atomic(&path, &text).map_err(|e| format!("Could not save My rules ({e})."))?;
+        let line = format!("- {} (from {})\n", r.rule, note.week);
+        if !text.lines().any(|l| l == line.trim_end()) {
+            text.push_str(&line);
+            write_atomic(&path, &text).map_err(|e| format!("Could not save My rules ({e})."))?;
+        }
         note.added.push(r.rule);
     } else {
         note.dismissed.push(r.rule);
@@ -174,7 +177,7 @@ pub fn review_summary(
     state: State<'_, ReviewState>,
 ) -> Result<ReviewNote, String> {
     let monday = monday_of(&week_start)?;
-    let _g = state.run.lock().map_err(|_| "Summary busy.".to_string())?;
+    let _g = state.run.lock().unwrap_or_else(|e| e.into_inner());
     summary_in(
         &notes_dir(),
         monday,
@@ -310,5 +313,41 @@ mod tests {
         assert_eq!(rules, "# My rules\n\n- Stop at 11 (from 2026-W51)\n");
         assert!(rule_in(t.path(), mon(), "Nope", true).is_err());
         assert_eq!(fs::read_to_string(rules_path(t.path())).unwrap(), rules);
+    }
+
+    #[test]
+    fn add_rule_twice_does_not_duplicate() {
+        let t = tempdir().unwrap();
+        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        // Simulate a failed note save after My rules was written: line already there.
+        fs::write(
+            rules_path(t.path()),
+            "# My rules\n\n- Stop at 11 (from 2026-W51)\n",
+        )
+        .unwrap();
+        rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
+        let rules = fs::read_to_string(rules_path(t.path())).unwrap();
+        assert_eq!(rules.matches("Stop at 11").count(), 1);
+    }
+
+    #[test]
+    fn only_two_files_are_written() {
+        fn walk(d: &Path, root: &Path, out: &mut Vec<String>) {
+            for e in fs::read_dir(d).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() {
+                    walk(&p, root, out);
+                } else {
+                    out.push(p.strip_prefix(root).unwrap().to_string_lossy().into_owned());
+                }
+            }
+        }
+        let t = tempdir().unwrap();
+        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
+        let mut files = vec![];
+        walk(t.path(), t.path(), &mut files);
+        files.sort();
+        assert_eq!(files, vec!["My rules.md", "Reviews/2026-W51.md"]);
     }
 }
