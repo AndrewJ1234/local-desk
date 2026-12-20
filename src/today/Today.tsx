@@ -23,6 +23,12 @@ export function Today() {
   const habits = useHabitsToday();
   const calendar = useCalendarDay();
   const [review, setReview] = useState(takeReviewPending);
+  // Bumped on every open, so Review remounts on the current week even if it was left on a past one.
+  const [opens, setOpens] = useState(0);
+  const openReview = () => {
+    setOpens((n) => n + 1);
+    setReview(true);
+  };
   const missing = useSetupMissing(habits.loaded && habits.rows.length === 0, calendarView(calendar.status) === "connect");
 
   const refresh = async () => {
@@ -47,7 +53,7 @@ export function Today() {
     () =>
       on("review-open", () => {
         takeReviewPending();
-        setReview(true);
+        openReview();
       }),
     [],
   );
@@ -68,7 +74,7 @@ export function Today() {
   const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
   // Review brings its own .today scroller; swapping the whole page avoids nesting two.
-  if (review) return <Review onClose={() => setReview(false)} />;
+  if (review) return <Review key={opens} onClose={() => setReview(false)} />;
 
   return (
     <div className="today">
@@ -82,7 +88,7 @@ export function Today() {
                   {date}
                 </button>
               </h1>
-              <button className="card-link today-week-link" onClick={() => setReview(true)}>
+              <button className="card-link today-week-link" onClick={openReview}>
                 This week
               </button>
             </header>
