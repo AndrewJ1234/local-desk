@@ -4,7 +4,7 @@
 //! implement, so it is added to that class at runtime (added, not swapped: if a later wry adds
 //! the method, ours is skipped and logged, and the https upgrade still works). macOS only.
 //! All `unsafe` of this feature is in this file.
-use objc2::ffi::class_addMethod;
+use objc2::ffi::{class_addMethod, object_getClass};
 use objc2::runtime::{AnyClass, AnyObject, Imp, Sel};
 use objc2::{msg_send, sel};
 use objc2_foundation::{NSError, NSString};
@@ -18,10 +18,12 @@ static TABS: Mutex<Option<HashMap<usize, u32>>> = Mutex::new(None);
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static INSTALL: Once = Once::new();
 
-/// NSURLError codes that mean "no secure connection here": TLS failures (-1200 to -1206),
-/// cannot connect (-1004), and an app transport security refusal (-1022).
-fn no_secure_connection(code: isize) -> bool {
-    (-1206..=-1200).contains(&code) || code == -1004 || code == -1022
+/// NSURLError codes that mean "nothing answers over https here": secure connection failed
+/// (-1200), cannot connect (-1004), timed out (-1001), connection lost (-1005), and an app
+/// transport security refusal (-1022). Not certificate errors (-1201 to -1206): the server
+/// did answer over https, and offering http there would steer the owner past an attacker.
+fn no_secure_connection(domain: &str, code: isize) -> bool {
+    domain == "NSURLErrorDomain" && matches!(code, -1200 | -1004 | -1001 | -1005 | -1022)
 }
 
 #[derive(Serialize, Clone)]
@@ -56,30 +58,46 @@ pub fn forget(id: u32) {
     }
 }
 
-/// Adds the method to wry's delegate class, once. The class exists by now: the main window's
-/// webview uses it.
-pub fn install() {
-    INSTALL.call_once(|| {
-        let Some(cls) = AnyClass::get(c"WryNavigationDelegate") else {
-            return eprintln!("https fallback: wry's delegate class not found");
-        };
-        let sel = sel!(webView:didFailProvisionalNavigation:withError:);
-        // SAFETY: `failed` has the C signature of this selector (self, _cmd, three objects,
-        // void return), matching the type encoding "v@:@@@".
-        let added = unsafe {
-            let imp: Imp =
-                std::mem::transmute(failed as unsafe extern "C-unwind" fn(_, _, _, _, _));
-            class_addMethod(
-                cls as *const AnyClass as *mut AnyClass,
-                sel,
-                imp,
-                c"v@:@@@".as_ptr(),
-            )
-        };
-        if !added.as_bool() {
-            eprintln!("https fallback: wry already handles failed loads; ours not added");
-        }
+/// Adds the method to wry's delegate class, once, taking the class from the main window's
+/// webview (wry's class name is mangled, so it is not looked up by name). `browser_open` calls
+/// it before building a tab; both go through the main thread's queue, in order.
+pub fn install(main: &Webview) {
+    let r = main.with_webview(|pw| {
+        INSTALL.call_once(|| {
+            // SAFETY: `inner()` is the main window's WKWebView, alive here on the main thread;
+            // `navigationDelegate` returns wry's delegate object (or nil).
+            let cls = unsafe {
+                let wk = pw.inner() as *mut AnyObject;
+                let delegate: *mut AnyObject = msg_send![wk, navigationDelegate];
+                if delegate.is_null() {
+                    return eprintln!("https fallback: main webview has no delegate");
+                }
+                object_getClass(delegate) as *mut AnyClass
+            };
+            // SAFETY: `cls` is a live class (above).
+            if !unsafe { &*cls }
+                .name()
+                .to_string_lossy()
+                .contains("WryNavigationDelegate")
+            {
+                return eprintln!("https fallback: unexpected delegate class");
+            }
+            let sel = sel!(webView:didFailProvisionalNavigation:withError:);
+            // SAFETY: `failed` has the C signature of this selector (self, _cmd, three
+            // objects, void return), matching the type encoding "v@:@@@".
+            let added = unsafe {
+                let imp: Imp =
+                    std::mem::transmute(failed as unsafe extern "C-unwind" fn(_, _, _, _, _));
+                class_addMethod(cls, sel, imp, c"v@:@@@".as_ptr())
+            };
+            if !added.as_bool() {
+                eprintln!("https fallback: wry already handles failed loads; ours not added");
+            }
+        });
     });
+    if let Err(e) = r {
+        eprintln!("https fallback: could not reach the main webview: {e}");
+    }
 }
 
 unsafe extern "C-unwind" fn failed(
@@ -93,7 +111,7 @@ unsafe extern "C-unwind" fn failed(
     let Some(error) = (unsafe { error.as_ref() }) else {
         return;
     };
-    if !no_secure_connection(error.code()) {
+    if !no_secure_connection(&error.domain().to_string(), error.code()) {
         return;
     }
     let Some(id) = tabs()
@@ -128,11 +146,14 @@ mod tests {
 
     #[test]
     fn only_connection_and_tls_failures_count() {
-        for c in [-1200, -1202, -1206, -1004, -1022] {
-            assert!(no_secure_connection(c), "{c}");
+        let url = "NSURLErrorDomain";
+        for c in [-1200, -1004, -1001, -1005, -1022] {
+            assert!(no_secure_connection(url, c), "{c}");
         }
-        for c in [-999, -1001, -1003, -1009, -1199, -1207, 0] {
-            assert!(!no_secure_connection(c), "{c}");
+        // Certificate errors, cancelled, no such host, offline, others.
+        for c in [-1201, -1202, -1206, -999, -1003, -1009, 0] {
+            assert!(!no_secure_connection(url, c), "{c}");
         }
+        assert!(!no_secure_connection("WebKitErrorDomain", -1004));
     }
 }

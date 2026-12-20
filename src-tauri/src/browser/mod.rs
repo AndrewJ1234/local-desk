@@ -120,7 +120,9 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
     // Opens at about:blank so the ad-block lists are on before the first real load.
     let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
     #[cfg(target_os = "macos")]
-    nav_fail::install();
+    if let Some(main) = app.get_webview("main") {
+        nav_fail::install(&main);
+    }
     let builder = WebviewBuilder::new(label(id), WebviewUrl::External(blank))
         .incognito(is_private(id))
         .initialization_script(https::link_script())
