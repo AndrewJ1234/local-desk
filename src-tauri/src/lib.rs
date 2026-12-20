@@ -47,6 +47,7 @@ pub fn run() {
         .manage(markets::weather::TodayState::default())
         .manage(markets::news::NewsState::default())
         .manage(markets::summary::SummaryState::default())
+        .manage(review::ReviewState::default())
         .manage(calendar::Calendar::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
@@ -179,6 +180,10 @@ pub fn run() {
             index::commands::notes_with_text,
             // Notes index, read only: captures and edited notes per day (main window only).
             index::commands::review_counts,
+            // Weekly review: local model in, notes/Reviews + My rules out.
+            review::review_load,
+            review::review_summary,
+            review::review_rule,
             daily::capture,
             daily::today_captures,
             daily::today_path,
