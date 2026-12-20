@@ -34,11 +34,11 @@ export const focusTargets = (habits: Habit[]): string[] => {
   return t?.length ? t : FALLBACK;
 };
 
-const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
-const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
+export const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+export const dollars = (cents: number) => `$${Math.round(cents / 100).toLocaleString("en-US")}`;
 const perDay = <T extends { day: string }>(days: string[], rows: T[], f: (r: T) => number) =>
   days.map((d) => sum(rows.filter((r) => r.day === d).map(f)));
-const minutesOn = (usage: UsageRow[], targets: string[], days: string[]) =>
+export const minutesOn = (usage: UsageRow[], targets: string[], days: string[]) =>
   perDay(days, usage.filter((r) => matchesTargets(targets, r)), (r) => r.seconds / 60);
 
 interface Hits { hits: number[]; done: number; target: number; dots: boolean[] | null }
