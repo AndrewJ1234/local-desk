@@ -26,6 +26,8 @@ fn now_ms() -> i64 {
 
 /// Closes the page of tab `id`; a tab that has no webview is fine.
 pub fn close_webview(app: &AppHandle, id: u32) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    super::nav_fail::forget(id);
     match app.get_webview(&label(id)) {
         Some(w) => w.close().map_err(|e| e.to_string()),
         None => Ok(()),
