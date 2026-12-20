@@ -1979,3 +1979,20 @@ html.capture-root, html.capture-root body { background: transparent; }
   outline-offset: 2px;
   border-radius: var(--radius);
 }
+
+/* Browser note picker: the list on the left, the highlighted note's opening on the right. */
+.palette.note-pick { width: min(860px, 92vw); }
+.note-pick-body { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); height: min(420px, 60vh); }
+.note-pick [cmdk-list] { max-height: none; min-height: 0; border-right: 1px solid var(--border); }
+.note-pick [cmdk-item][data-selected="true"] { background: rgba(var(--tint), 0.1); color: var(--text); }
+.note-pick [cmdk-item][data-selected="true"] .file-dir { color: var(--faint); }
+.note-pick-preview {
+  overflow: auto;
+  padding: 14px 18px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-body);
+  line-height: 1.55;
+  color: var(--muted);
+}
+.note-pick-empty { color: var(--faint); }
