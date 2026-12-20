@@ -108,17 +108,17 @@ pub fn parse_answer(raw: &str) -> Result<(String, Vec<Rule>), String> {
     #[derive(Deserialize)]
     struct RawRule {
         #[serde(default)]
-        rule: String,
+        rule: Option<String>,
         #[serde(default)]
-        why: String,
+        why: Option<String>,
         #[serde(default)]
-        source: String,
+        source: Option<String>,
     }
     #[derive(Deserialize)]
     struct Answer {
         summary: String,
         #[serde(default)]
-        rules: Vec<RawRule>,
+        rules: Option<Vec<RawRule>>,
     }
     let (a, b) = (raw.find('{'), raw.rfind('}'));
     let json = match (a, b) {
@@ -128,14 +128,15 @@ pub fn parse_answer(raw: &str) -> Result<(String, Vec<Rule>), String> {
     let ans: Answer = serde_json::from_str(json).map_err(|_| UNREADABLE.to_string())?;
     let rules = ans
         .rules
+        .unwrap_or_default()
         .iter()
-        .take(3)
         .map(|r| Rule {
-            rule: clean_text(&r.rule, 80),
-            why: clean_text(&r.why, 140),
-            source: clean_text(&r.source, 40),
+            rule: clean_text(r.rule.as_deref().unwrap_or(""), 80),
+            why: clean_text(r.why.as_deref().unwrap_or(""), 140),
+            source: clean_text(r.source.as_deref().unwrap_or(""), 40),
         })
         .filter(|r| !r.rule.is_empty())
+        .take(3)
         .collect();
     Ok((clean_text(&ans.summary, 600), rules))
 }
@@ -255,6 +256,25 @@ mod tests {
         assert_eq!(parse_answer(&five).unwrap().1.len(), 3);
         assert!(parse_answer("no json").is_err());
         assert!(parse_answer("{\"summary\": 3}").is_err());
+    }
+
+    #[test]
+    fn answer_nulls_and_empties() {
+        let (s, r) = parse_answer("{\"summary\":\"ok\",\"rules\":null}").unwrap();
+        assert_eq!((s.as_str(), r.len()), ("ok", 0));
+        let (_, r) = parse_answer("{\"summary\":\"ok\",\"rules\":[{\"rule\":\"a\",\"why\":null,\"source\":null}]}").unwrap();
+        assert_eq!(r[0].why, "");
+        assert!(parse_answer("{\"summary\":null}").is_err());
+        let raw = "{\"summary\":\"ok\",\"rules\":[{\"rule\":null},{\"rule\":\"a\"},{\"rule\":\"b\"},{\"rule\":\"c\"}]}";
+        let names: Vec<_> = parse_answer(raw).unwrap().1.into_iter().map(|r| r.rule).collect();
+        assert_eq!(names, ["a", "b", "c"]);
+        let raw = format!(
+            "{{\"summary\":\"ok\",\"rules\":[{{\"rule\":\"[x](http://y) <b>z</b>\",\"why\":\"{}\"}}]}}",
+            "w".repeat(200)
+        );
+        let r = parse_answer(&raw).unwrap().1;
+        assert_eq!(r[0].rule, "x z");
+        assert!(r[0].why.chars().count() <= 140);
     }
 
     #[test]
