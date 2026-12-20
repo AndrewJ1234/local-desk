@@ -70,6 +70,9 @@ pub fn start(app: &AppHandle, off: Vec<String>) {
     #[cfg(target_os = "macos")]
     {
         let app = app.clone();
+        on_main(app.clone(), |app| {
+            webkit::compile_safety(app, super::https::rules(), Box::new(|_| {}))
+        });
         std::thread::spawn(move || {
             let hash = convert::bundle_hash();
             on_main(app, move |app| webkit::start(app, hash));
@@ -100,6 +103,17 @@ fn on_main(app: AppHandle, f: impl FnOnce(AppHandle) + Send + 'static) {
     if let Err(e) = app.run_on_main_thread(move || f(a)) {
         eprintln!("ad blocker: could not reach the main thread: {e}");
     }
+}
+
+/// Rebuilds the safety list (an http host was allowed), then runs `then` on the main thread
+/// once every tab has it. No-op off macOS, where `then` runs at once.
+pub fn refresh_safety(app: &AppHandle, then: impl FnOnce(&AppHandle) + Send + 'static) {
+    #[cfg(target_os = "macos")]
+    on_main(app.clone(), move |app| {
+        webkit::compile_safety(app, super::https::rules(), Box::new(then))
+    });
+    #[cfg(not(target_os = "macos"))]
+    then(app);
 }
 
 /// Gives the tab the lists for `host` (none when the blocker is off there).

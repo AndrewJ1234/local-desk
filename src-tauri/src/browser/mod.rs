@@ -3,6 +3,7 @@
 //! scripts other than the fixed history calls, and no app events.
 pub mod adblock;
 pub mod db;
+pub mod https;
 pub mod safety;
 pub mod tabs;
 
