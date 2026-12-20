@@ -19,6 +19,7 @@ pub mod notes_table;
 pub mod nudge;
 pub mod ollama;
 pub mod paths;
+pub mod review;
 pub mod run;
 pub mod search;
 pub mod settings;
