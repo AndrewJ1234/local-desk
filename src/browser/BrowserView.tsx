@@ -42,15 +42,12 @@ import { openInBrowser, takePendingUrl } from "./open";
 import { setBrowserActions, setBrowserEntries } from "./store";
 import { basename } from "../shell/panes";
 import { on } from "../lib/events";
-import { FileSearch } from "../search/FileSearch";
+import { NotePicker } from "./NotePicker";
 import { NoteBeside } from "./NoteBeside";
 import { NewTabHome } from "./NewTabHome";
 import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
 import { flushThen } from "./flush";
 import type { NoteEditorHandle } from "../notes/NoteEditor";
-import type { FileHit } from "../lib/api";
-
-const notesOnly = (h: FileHit) => h.root === "notes";
 
 function stored(key: string): string | null {
   try {
@@ -1038,11 +1035,10 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       </div>
       {picking && (
         <div className="palette-backdrop" onClick={closePicker}>
-          <div className="palette" onClick={(e) => e.stopPropagation()}>
-            <FileSearch
-              filter={notesOnly}
-              onOpen={(h) => {
-                setNote(h.path);
+          <div className="palette note-pick" onClick={(e) => e.stopPropagation()}>
+            <NotePicker
+              onOpen={(path) => {
+                setNote(path);
                 setPicking(false);
               }}
             />
