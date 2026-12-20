@@ -400,7 +400,11 @@ fn browser_module_scripts_and_events_are_fixed() {
     let src = read("src/browser/mod.rs");
     assert!(src.contains("EventTarget::webview(\"main\")"));
     // Browser tabs are refused every site permission (camera, microphone, ...).
-    assert!(src.contains(".on_permission_request(|_, _| PermissionResponse::Deny)"));
+    // On its own line of a builder chain, so a commented-out call fails.
+    assert!(
+        src.lines()
+            .any(|l| l.trim() == ".on_permission_request(|_, _| PermissionResponse::Deny)")
+    );
 }
 
 /// The ad-block lists are bundled files, never fetched: no HTTP client or URL loading in the
