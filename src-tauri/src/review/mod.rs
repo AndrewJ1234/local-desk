@@ -188,9 +188,18 @@ pub fn review_summary(
     )
 }
 
-#[tauri::command]
-pub fn review_rule(week_start: String, rule: String, add: bool) -> Result<ReviewNote, String> {
-    rule_in(&notes_dir(), monday_of(&week_start)?, &rule, add)
+/// Shares `run` with `review_summary`: a summary run saves the note it read before the model
+/// call, so a rule written meanwhile would be overwritten. Async so waiting never blocks the UI.
+#[tauri::command(async)]
+pub fn review_rule(
+    week_start: String,
+    rule: String,
+    add: bool,
+    state: State<'_, ReviewState>,
+) -> Result<ReviewNote, String> {
+    let monday = monday_of(&week_start)?;
+    let _g = state.run.lock().unwrap_or_else(|e| e.into_inner());
+    rule_in(&notes_dir(), monday, &rule, add)
 }
 
 #[cfg(test)]

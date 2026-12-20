@@ -192,10 +192,10 @@ export function Review({ onClose }: { onClose: () => void }) {
                         {r.why} <span className="review-faint">· {r.source}</span>
                       </span>
                     </span>
-                    <button className="review-btn" disabled={ruling} onClick={() => rule(r.rule, true)}>
+                    <button className="review-btn" disabled={ruling || busy} onClick={() => rule(r.rule, true)}>
                       Add to My rules
                     </button>
-                    <button className="review-btn" disabled={ruling} onClick={() => rule(r.rule, false)}>
+                    <button className="review-btn" disabled={ruling || busy} onClick={() => rule(r.rule, false)}>
                       Dismiss
                     </button>
                   </div>
