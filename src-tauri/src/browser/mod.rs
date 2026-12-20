@@ -3,6 +3,7 @@
 //! scripts other than the fixed history calls, and no app events.
 pub mod adblock;
 pub mod db;
+pub mod safety;
 pub mod tabs;
 
 use serde::{Deserialize, Serialize};
@@ -37,6 +38,14 @@ struct Page {
     id: u32,
     url: String,
     title: Option<String>,
+}
+
+/// `browser://blocked`: a tab tried to open a known malware or scam site; it was refused.
+#[derive(Serialize, Clone)]
+struct Blocked {
+    id: u32,
+    url: String,
+    threat: safety::Threat,
 }
 
 fn send_page(app: &AppHandle, id: u32, url: String, title: Option<String>) {
@@ -94,11 +103,31 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
     let url = search_or_url(&input)?;
     let window = app.get_window("main").ok_or("no main window")?;
     let (load_app, title_app, popup_app) = (app.clone(), app.clone(), app.clone());
+    let nav_app = app.clone();
     // Opens at about:blank so the ad-block lists are on before the first real load.
     let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
     let builder = WebviewBuilder::new(label(id), WebviewUrl::External(blank))
         .incognito(is_private(id))
-        .on_navigation(allowed_nav)
+        // Every frame's navigations: a known bad site is refused and the UI shows the block
+        // page (wry does not say which frame, so a bad iframe blocks the whole tab).
+        .on_navigation(move |url| {
+            if !allowed_nav(url) {
+                return false;
+            }
+            let Some(threat) = safety::threat(&adblock::host_of(url)) else {
+                return true;
+            };
+            let _ = nav_app.emit_to(
+                EventTarget::webview("main"),
+                "browser://blocked",
+                Blocked {
+                    id,
+                    url: url.to_string(),
+                    threat,
+                },
+            );
+            false
+        })
         .on_download(|_, _| false)
         // Links that ask for a new window open in the same tab.
         .on_new_window(move |url, _| {
@@ -245,6 +274,12 @@ pub fn browser_nav(app: AppHandle, id: u32, action: Nav) -> Result<(), String> {
         Nav::Reload => w.reload(),
     }
     .map_err(|e| e.to_string())
+}
+
+/// Opens a blocked site anyway, for this session only (the owner clicked "Open anyway").
+#[tauri::command]
+pub fn browser_allow_site(host: String) {
+    safety::allow(&host);
 }
 
 /// Puts a tab to sleep: closes its page; the tab row stays. No page open is fine.
