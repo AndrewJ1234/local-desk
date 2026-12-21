@@ -36,11 +36,15 @@ fn strip_comments(text: &str) -> String {
     out
 }
 
+fn is_heading(l: &str) -> bool {
+    l.trim_start_matches('#').starts_with(' ') && l.starts_with('#')
+}
+
 fn count_rules(text: &str) -> usize {
     text.lines()
         .skip_while(|l| l.trim_end() != "## My rules")
         .skip(1)
-        .take_while(|l| !l.starts_with('#'))
+        .take_while(|l| !is_heading(l))
         .filter(|l| l.starts_with("- "))
         .count()
 }
@@ -50,12 +54,17 @@ pub fn read_in(notes: &Path) -> Option<(String, Used)> {
     let raw = std::fs::read_to_string(rules_path(notes)).ok()?;
     let text = strip_comments(&raw);
     let text = text.trim();
-    if text.is_empty() {
+    if text.lines().all(|l| l.trim().is_empty() || is_heading(l)) {
         return None;
     }
     let rules = count_rules(text);
     let cut = text.chars().count() > CAP;
-    let body: String = text.chars().take(CAP).collect();
+    let body: String = text
+        .chars()
+        .take(CAP)
+        .collect::<String>()
+        .trim_end()
+        .to_string();
     Some((body, Used { rules, cut }))
 }
 
@@ -98,7 +107,7 @@ mod tests {
         let t = tempdir().unwrap();
         assert!(read_in(t.path()).is_none());
         open_in(t.path()).unwrap();
-        // headings alone are not empty; only comments are stripped
+        assert!(read_in(t.path()).is_none(), "untouched template");
         fs::write(rules_path(t.path()), "<!-- a\nb -->\n  \n<!-- c -->").unwrap();
         assert!(read_in(t.path()).is_none());
         assert!(for_prompt(t.path()).is_none());
@@ -115,14 +124,44 @@ mod tests {
         let (text, used) = read_in(t.path()).unwrap();
         assert!(!text.contains("hint") && !text.contains("hidden"));
         assert!(text.contains("I am Gang."));
-        assert_eq!(used, Used { rules: 2, cut: false });
+        assert_eq!(
+            used,
+            Used {
+                rules: 2,
+                cut: false
+            }
+        );
+    }
+
+    #[test]
+    fn tag_line_does_not_end_rules() {
+        let t = tempdir().unwrap();
+        fs::write(rules_path(t.path()), "## My rules\n- a\n#tag\n- b\n").unwrap();
+        assert_eq!(read_in(t.path()).unwrap().1.rules, 2);
+    }
+
+    #[test]
+    fn cap_leaves_no_trailing_space() {
+        let t = tempdir().unwrap();
+        fs::write(
+            rules_path(t.path()),
+            format!("{} {}", "a".repeat(1999), "c".repeat(50)),
+        )
+        .unwrap();
+        assert_eq!(read_in(t.path()).unwrap().0.chars().count(), 1999);
     }
 
     #[test]
     fn no_rules_heading_counts_zero() {
         let t = tempdir().unwrap();
         fs::write(rules_path(t.path()), "# About me\n- a\n- b\n").unwrap();
-        assert_eq!(read_in(t.path()).unwrap().1, Used { rules: 0, cut: false });
+        assert_eq!(
+            read_in(t.path()).unwrap().1,
+            Used {
+                rules: 0,
+                cut: false
+            }
+        );
     }
 
     #[test]

@@ -372,10 +372,7 @@ mod tests {
         assert_eq!(n.rules.len(), 1);
         assert!(rules_path(t.path()).ends_with("About me.md"));
         let rules = fs::read_to_string(rules_path(t.path())).unwrap();
-        assert_eq!(
-            rules,
-            "# About me\n\n## My rules\n\n- Stop at 11 (from 2026-W51)\n"
-        );
+        assert_eq!(rules, "# About me\n\n## My rules\n\n- Stop at 11 (from 2026-W51)\n");
         assert!(rule_in(t.path(), mon(), "Nope", true).is_err());
         assert_eq!(fs::read_to_string(rules_path(t.path())).unwrap(), rules);
     }
