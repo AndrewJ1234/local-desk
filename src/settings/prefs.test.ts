@@ -47,4 +47,12 @@ describe("prefs", () => {
     setPrefs({ newTab: "glance" });
     expect(loadPrefs().newTab).toBe("glance");
   });
+
+  it("reviewView defaults to compact, round-trips expanded, rejects junk", () => {
+    expect(loadPrefs().reviewView).toBe("compact");
+    setPrefs({ reviewView: "expanded" });
+    expect(loadPrefs().reviewView).toBe("expanded");
+    localStorage.setItem("prefs", JSON.stringify({ reviewView: "wide" }));
+    expect(loadPrefs().reviewView).toBe("compact");
+  });
 });

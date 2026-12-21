@@ -12,6 +12,9 @@ import { RemindersCard, ScheduleCard, calendarView, useCalendarDay } from "./Cal
 import { Card } from "./Card";
 import { onThisDay } from "../notes/daily";
 import { SceneBackdrop } from "../theme/SceneBackdrop";
+import { on } from "../lib/events";
+import { Review } from "../review/Review";
+import { takeReviewPending } from "../review/open";
 
 /** Today: a daily page. Main column: date, week strip, setup line, capture, schedule. Side column: schedule, habits, on this day, reminders, news. */
 export function Today() {
@@ -19,6 +22,13 @@ export function Today() {
   const [now, setNow] = useState(() => new Date());
   const habits = useHabitsToday();
   const calendar = useCalendarDay();
+  const [review, setReview] = useState(takeReviewPending);
+  // Bumped on every open, so Review remounts on the current week even if it was left on a past one.
+  const [opens, setOpens] = useState(0);
+  const openReview = () => {
+    setOpens((n) => n + 1);
+    setReview(true);
+  };
   const missing = useSetupMissing(habits.loaded && habits.rows.length === 0, calendarView(calendar.status) === "connect");
 
   const refresh = async () => {
@@ -39,6 +49,14 @@ export function Today() {
       offs.forEach((f) => f());
     };
   }, []);
+  useEffect(
+    () =>
+      on("review-open", () => {
+        takeReviewPending();
+        openReview();
+      }),
+    [],
+  );
 
   const past = onThisDay(notes.map((n) => n.path), now);
 
@@ -55,6 +73,9 @@ export function Today() {
 
   const date = now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 
+  // Review brings its own .today scroller; swapping the whole page avoids nesting two.
+  if (review) return <Review key={opens} onClose={() => setReview(false)} />;
+
   return (
     <div className="today">
       <SceneBackdrop />
@@ -67,6 +88,9 @@ export function Today() {
                   {date}
                 </button>
               </h1>
+              <button className="card-link today-week-link" onClick={openReview}>
+                This week
+              </button>
             </header>
             <WeekStrip />
             <SetupLine

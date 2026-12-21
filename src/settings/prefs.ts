@@ -10,9 +10,10 @@ export interface Prefs {
   wrap: boolean; // wrap long lines in code (notes always wrap)
   openOn: "last" | WorkspaceId;
   newTab: "minimal" | "glance"; // what an empty browser tab shows
+  reviewView: "compact" | "expanded"; // Weekly Review layout
 }
 
-export const DEFAULT_PREFS: Prefs = { codeFont: 13, noteFont: 15, tabWidth: 2, wrap: false, openOn: "last", newTab: "minimal" };
+export const DEFAULT_PREFS: Prefs = { codeFont: 13, noteFont: 15, tabWidth: 2, wrap: false, openOn: "last", newTab: "minimal", reviewView: "compact" };
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 18, 20];
 
 const KEY = "prefs";
@@ -34,6 +35,7 @@ export function loadPrefs(): Prefs {
     wrap: typeof raw.wrap === "boolean" ? raw.wrap : d.wrap,
     openOn: raw.openOn === "last" || (typeof raw.openOn === "string" && isWorkspaceId(raw.openOn)) ? (raw.openOn as Prefs["openOn"]) : d.openOn,
     newTab: raw.newTab === "minimal" || raw.newTab === "glance" ? raw.newTab : d.newTab,
+    reviewView: raw.reviewView === "compact" || raw.reviewView === "expanded" ? raw.reviewView : d.reviewView,
   };
 }
 

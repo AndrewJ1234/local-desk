@@ -1,5 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { BrowserData, SpaceColor } from "../browser/tabs";
+import type { DayCounts } from "../review/numbers";
+
+export type { DayCounts } from "../review/numbers";
 
 export interface Settings {
   project_dir: string | null;
@@ -514,3 +517,24 @@ export const reminderDelete = (id: string) => invoke<void>("reminder_delete", { 
 export const remindersDone = (ids: string[]) => invoke<string[]>("reminders_done", { ids });
 /** Opens or creates `meetings/<date> <title>.md` in the notes folder; returns its path. */
 export const meetingNote = (date: string, title: string) => invoke<string>("meeting_note", { date, title });
+
+// Weekly Review. Local AI only (Ollama, loopback, Rust side); week starts are Monday ISO dates.
+export interface ReviewRule {
+  rule: string;
+  why: string;
+  source: string;
+}
+export interface ReviewNote {
+  week: string;
+  summary: string;
+  numbers: string[];
+  rules: ReviewRule[];
+  added: string[];
+  dismissed: string[];
+}
+export const reviewCounts = (from: string, to: string) => invoke<DayCounts[]>("review_counts", { from, to });
+export const reviewLoad = (weekStart: string) => invoke<ReviewNote | null>("review_load", { weekStart });
+export const reviewSummary = (weekStart: string, numbers: string[], facts: string[], regenerate: boolean) =>
+  invoke<ReviewNote>("review_summary", { weekStart, numbers, facts, regenerate });
+export const reviewRule = (weekStart: string, rule: string, add: boolean) =>
+  invoke<ReviewNote>("review_rule", { weekStart, rule, add });

@@ -18,7 +18,9 @@ pub mod notes;
 pub mod notes_table;
 pub mod zoom;
 pub mod nudge;
+pub mod ollama;
 pub mod paths;
+pub mod review;
 pub mod run;
 pub mod search;
 pub mod settings;
@@ -46,6 +48,7 @@ pub fn run() {
         .manage(markets::weather::TodayState::default())
         .manage(markets::news::NewsState::default())
         .manage(markets::summary::SummaryState::default())
+        .manage(review::ReviewState::default())
         .manage(calendar::Calendar::default())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_autostart::init(
@@ -177,6 +180,12 @@ pub fn run() {
             index::commands::subject_timeline,
             // Notes index, read only: which notes contain the page address (main window only).
             index::commands::notes_with_text,
+            // Notes index, read only: captures and edited notes per day (main window only).
+            index::commands::review_counts,
+            // Weekly review: local model in, notes/Reviews + About me rules out.
+            review::review_load,
+            review::review_summary,
+            review::review_rule,
             daily::capture,
             daily::today_captures,
             daily::today_path,
