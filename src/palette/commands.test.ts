@@ -40,9 +40,10 @@ describe("palette text-input commands", () => {
 
 });
 
-describe("notes table command", () => {
-  it("is labelled Notes: Open Table", () => {
-    expect(byId("notes-table").label).toBe("Notes: Home");
+describe("notes home and table commands", () => {
+  it("are labelled Notes: Home and Notes: Table", () => {
+    expect(byId("notes-home").label).toBe("Notes: Home");
+    expect(byId("notes-table").label).toBe("Notes: Table");
   });
 });
 

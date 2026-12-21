@@ -1,5 +1,5 @@
-// Notes home: every note as a quiet table. Shown when Notes has no tab open (dock watermark) and
-// as the "Notes" tab (⌘K "Notes: Home"). Views (filter, sort, columns) are saved in localStorage.
+// Notes table: every note as a quiet table, opened from ⌘K "Notes: Table" (it was the Notes home
+// before src/notes/home). Views (filter, sort, columns) are saved in localStorage.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import * as api from "../../lib/api";
