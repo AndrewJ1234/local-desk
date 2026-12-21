@@ -2,6 +2,7 @@ import type { Extension } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import { on } from "../lib/events";
 import * as api from "../lib/api";
+import { toPoints } from "../shell/zoom";
 
 let lastFocused: EditorView | null = null;
 
@@ -15,7 +16,7 @@ export function shareNote(path: string, flush: () => Promise<void>, onError: (ms
         const box = view.dom.getBoundingClientRect();
         try {
           await flush();
-          await api.shareNote(path, at?.left ?? box.left, at?.bottom ?? box.top);
+          await api.shareNote(path, toPoints(at?.left ?? box.left), toPoints(at?.bottom ?? box.top));
         } catch (e) {
           onError(`Could not share: ${api.errorText(e)}`);
         }
