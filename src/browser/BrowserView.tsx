@@ -51,6 +51,7 @@ import { NoteBeside } from "./NoteBeside";
 import { NewTabHome } from "./NewTabHome";
 import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
 import { flushThen } from "./flush";
+import { toPoints } from "../shell/zoom";
 import type { NoteEditorHandle } from "../notes/NoteEditor";
 
 function stored(key: string): string | null {
@@ -70,7 +71,7 @@ function store(key: string, value: string) {
 
 function rectOf(el: HTMLElement): Rect {
   const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
+  return { x: toPoints(r.left), y: toPoints(r.top), w: toPoints(r.width), h: toPoints(r.height) };
 }
 
 function typing(el: Element | null): boolean {

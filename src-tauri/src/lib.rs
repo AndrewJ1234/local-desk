@@ -16,6 +16,7 @@ pub mod meeting_note;
 pub mod money;
 pub mod notes;
 pub mod notes_table;
+pub mod zoom;
 pub mod nudge;
 pub mod paths;
 pub mod run;
@@ -159,6 +160,7 @@ pub fn run() {
             share::share_note,
             notes::write_text,
             notes::create_note,
+            zoom::set_zoom,
             notes::create_project_file,
             notes::trash_note,
             attachments::attach_bytes,
