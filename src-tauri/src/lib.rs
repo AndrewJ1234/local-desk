@@ -10,6 +10,7 @@ pub mod dictation;
 pub mod git;
 pub mod github;
 pub mod habits;
+pub mod history;
 pub mod index;
 pub mod lsp;
 pub mod markets;
