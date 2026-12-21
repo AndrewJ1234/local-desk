@@ -1,3 +1,4 @@
+pub mod about_me;
 pub mod app_actions;
 pub mod app_menu;
 pub mod attachments;
