@@ -520,3 +520,5 @@ export const reviewSummary = (weekStart: string, numbers: string[], facts: strin
   invoke<ReviewNote>("review_summary", { weekStart, numbers, facts, regenerate });
 export const reviewRule = (weekStart: string, rule: string, add: boolean) =>
   invoke<ReviewNote>("review_rule", { weekStart, rule, add });
+export const aboutMeOpen = () => invoke<string>("about_me_open");
+export const aboutMeStatus = () => invoke<{ rules: number; cut: boolean } | null>("about_me_status");
