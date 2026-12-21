@@ -13,6 +13,42 @@ thread_local! {
     /// Lists WebKit has ready, in the order they became ready. Main thread only: written by
     /// the store's completion handlers, read by `attach`, both on the main thread.
     static READY: RefCell<Vec<Retained<WKContentRuleList>>> = const { RefCell::new(Vec::new()) };
+    /// The safety list (https upgrade, third-party cookies), on every tab. Main thread only.
+    static SAFETY: RefCell<Option<Retained<WKContentRuleList>>> = const { RefCell::new(None) };
+}
+
+/// Compiles the safety list (same id each time: it replaces the stored one), gives it to every
+/// tab, then runs `then`. Must run on the main thread.
+pub fn compile_safety(app: AppHandle, json: String, then: Box<dyn FnOnce(&AppHandle)>) {
+    let Some(store) = store() else { return };
+    let then = std::cell::Cell::new(Some(then));
+    let done = RcBlock::new(move |list: *mut WKContentRuleList, err: *mut NSError| {
+        // SAFETY: WebKit passes either null or a valid rule list; `retain` keeps it alive.
+        match unsafe { Retained::retain(list) } {
+            Some(list) if MainThreadMarker::new().is_some() => {
+                SAFETY.with_borrow_mut(|s| *s = Some(list));
+                super::reattach_all(&app);
+            }
+            Some(_) => eprintln!("safety list: WebKit answered off the main thread"),
+            None => {
+                // SAFETY: WebKit passes either null or a valid NSError, alive for this call.
+                let why = unsafe { err.as_ref() }.map(|e| e.localizedDescription().to_string());
+                eprintln!("safety list: WebKit did not compile it: {why:?}");
+            }
+        }
+        if let Some(f) = then.take() {
+            f(&app);
+        }
+    });
+    let (id, json) = (NSString::from_str("safety"), NSString::from_str(&json));
+    // SAFETY: all arguments are valid objects; WebKit copies/retains them for the call.
+    unsafe {
+        store.compileContentRuleListForIdentifier_encodedContentRuleList_completionHandler(
+            Some(&id),
+            Some(&json),
+            Some(&done),
+        )
+    };
 }
 
 fn store() -> Option<Retained<WKContentRuleListStore>> {
@@ -124,7 +160,8 @@ fn ready(app: &AppHandle, list: Retained<WKContentRuleList>) {
     super::reattach_all(app);
 }
 
-/// Replaces the tab's lists with the ready ones, or none when `host` is switched off.
+/// Replaces the tab's lists with the safety list and the ready ad-block ones (none of those
+/// when `host` is switched off).
 /// `with_webview` runs the closure on the main thread: at once when called there, else soon after.
 pub fn attach(webview: &Webview, host: String) {
     let r = webview.with_webview(move |pw| {
@@ -139,6 +176,7 @@ pub fn attach(webview: &Webview, host: String) {
             // SAFETY: `c` is valid (above) and each list is a retained WKContentRuleList.
             unsafe {
                 c.removeAllContentRuleLists();
+                SAFETY.with_borrow(|s| s.iter().for_each(|l| c.addContentRuleList(l)));
                 for l in &lists[..n] {
                     c.addContentRuleList(l);
                 }

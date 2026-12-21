@@ -72,9 +72,9 @@ function derive(row: TableRow) {
 export const rowTags = (row: TableRow): string[] => derive(row).tags;
 export const rowWords = (row: TableRow): number => derive(row).words;
 
-/** "Untitled", then "Untitled 2", … : the first name no top-level note uses. */
-export function nextUntitled(rows: TableRow[], skip = 0): string {
-  const used = new Set(rows.filter((r) => r.folder === "").map((r) => noteName(r).toLowerCase()));
+/** "Untitled", then "Untitled 2", … : the first name no note directly in `folder` (default: top level) uses. */
+export function nextUntitled(rows: TableRow[], skip = 0, folder = ""): string {
+  const used = new Set(rows.filter((r) => r.folder === folder).map((r) => noteName(r).toLowerCase()));
   for (let n = 1 + skip; ; n++) {
     const name = n === 1 ? "Untitled" : `Untitled ${n}`;
     if (!used.has(name.toLowerCase())) return name;

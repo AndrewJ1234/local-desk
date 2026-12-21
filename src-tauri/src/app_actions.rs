@@ -91,7 +91,7 @@ mod tests {
             .iter()
             .filter(|e| matches!(e, Entry::Action(_)))
             .count();
-        assert_eq!(n, 23);
+        assert_eq!(n, 27);
     }
 
     #[test]

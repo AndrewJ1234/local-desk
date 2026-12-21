@@ -88,11 +88,22 @@ describe("openPane settings", () => {
 });
 
 describe("openPane table", () => {
-  it("opens table titled Notes", () => {
+  it("opens table titled Table", () => {
     const added: Array<{ title: string; component: string }> = [];
     registerWorkspaceApi("notes", { panels: [], addPanel: (o: { title: string; component: string }) => void added.push(o) } as unknown as DockviewApi);
     openPane("notes", { kind: "table" });
-    expect(added).toEqual([expect.objectContaining({ component: "table", title: "Notes" })]);
+    expect(added).toEqual([expect.objectContaining({ component: "table", title: "Table" })]);
+  });
+
+  it("opens home titled Notes, once", () => {
+    const added: Array<{ title: string; component: string }> = [];
+    const setActive = vi.fn();
+    registerWorkspaceApi("notes", { panels: [], addPanel: (o: { title: string; component: string }) => void added.push(o) } as unknown as DockviewApi);
+    openPane("notes", { kind: "home" });
+    expect(added).toEqual([expect.objectContaining({ component: "home", title: "Notes" })]);
+    registerWorkspaceApi("notes", { panels: [{ params: { kind: "home" }, api: { setActive } }], addPanel: vi.fn() } as unknown as DockviewApi);
+    openPane("notes", { kind: "home" });
+    expect(setActive).toHaveBeenCalledOnce();
   });
 
   it("focuses the open table tab instead of adding another", () => {

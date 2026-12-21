@@ -18,6 +18,7 @@ pub mod meeting_note;
 pub mod money;
 pub mod notes;
 pub mod notes_table;
+pub mod zoom;
 pub mod nudge;
 pub mod ollama;
 pub mod paths;
@@ -164,6 +165,10 @@ pub fn run() {
             share::share_note,
             notes::write_text,
             notes::create_note,
+            notes::create_note_in_notes_folder,
+            notes::create_notes_folder,
+            notes::list_notes_folders,
+            zoom::set_zoom,
             notes::create_project_file,
             notes::trash_note,
             attachments::attach_bytes,
@@ -258,6 +263,8 @@ pub fn run() {
             browser::browser_go,
             browser::browser_nav,
             browser::browser_close,
+            browser::browser_allow_site,
+            browser::browser_allow_http,
             browser::browser_focus_main,
             browser::browser_visible,
             browser::tabs::browser_data,

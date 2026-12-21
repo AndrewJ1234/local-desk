@@ -6,6 +6,7 @@ import { WORKSPACES, type WorkspaceId } from "../workspaces";
 import { panelKeyWorkspace, type SidebarPanel } from "./iconBarClick";
 import { cycleTab, openPane, workspaceApi } from "./panes";
 import { tabAction } from "./tabKeys";
+import { zoomBy, zoomReset } from "./zoom";
 
 export function settingsWorkspace(active: WorkspaceId): "code" | "notes" {
   return active === "code" ? "code" : "notes";
@@ -74,6 +75,9 @@ export function appActionHandlers(ctx: ShellCtx): Record<string, () => void> {
       ctx.switchTo("code");
       runLast();
     },
+    "zoom-in": () => zoomBy(1),
+    "zoom-out": () => zoomBy(-1),
+    "zoom-reset": zoomReset,
     "next-tab": cycle(1),
     "prev-tab": cycle(-1),
     "search-notes": () => (ctx.activeWorkspace() === "code" ? ctx.searchCode : ctx.searchNotes)(),

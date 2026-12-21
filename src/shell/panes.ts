@@ -11,7 +11,8 @@ export type PaneParams =
   | { kind: "timeline"; subject: string }
   | { kind: "newtab" } // ⌘T in Notes: an empty tab; the next note opened takes its place
   | { kind: "settings" }
-  | { kind: "table" };
+  | { kind: "table" }
+  | { kind: "home" }; // Notes home: folders | list | editor
 
 const apis = new Map<WorkspaceId, DockviewApi>();
 
@@ -105,6 +106,8 @@ function paneTitle(p: PaneParams): string {
     case "settings":
       return "Settings";
     case "table":
+      return "Table";
+    case "home":
       return "Notes";
   }
 }
@@ -159,7 +162,7 @@ export function showTab(t: OpenTab): void {
 export function openPane(ws: WorkspaceId, params: PaneParams, position?: "right" | "below"): boolean {
   const api = apis.get(ws);
   if (!api) return false;
-  if (params.kind === "settings" || params.kind === "table") {
+  if (params.kind === "settings" || params.kind === "table" || params.kind === "home") {
     const open = api.panels.find((p) => (p.params as PaneParams | undefined)?.kind === params.kind);
     if (open) {
       open.api.setActive();

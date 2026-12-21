@@ -2045,3 +2045,11 @@ html.capture-root, html.capture-root body { background: transparent; }
 .history-foot { padding: 8px 12px; border-top: 1px solid var(--border); }
 .history-foot button { color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px 8px; font-size: 12px; background: none; }
 .history-foot button:hover { background: var(--hover); color: var(--text); }
+/* Browser block page (known malware or scam site): calm, centered, one clear way out. */
+.blocked { max-width: 480px; margin: max(24px, calc(30cqh - 40px)) auto 0; padding: 0 24px; }
+.blocked-title { margin: 0 0 8px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
+.blocked-why { margin: 0 0 6px; font-size: var(--fs-body); line-height: 1.5; color: var(--muted); }
+.blocked-actions { display: flex; align-items: center; gap: 16px; margin-top: 20px; }
+.blocked-anyway { padding: 0; border: 0; background: none; color: var(--faint); font: inherit; font-size: 12px; cursor: pointer; }
+.blocked-anyway:hover { color: var(--muted); text-decoration: underline; }
+.zoom-hint { position: fixed; right: 12px; bottom: 32px; z-index: 50; padding: 2px 8px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--popover); color: var(--muted); font: 12px var(--font-ui); pointer-events: none; }

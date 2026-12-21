@@ -26,6 +26,8 @@ import {
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, type PaneParams } from "./panes";
 import { appActionHandlers } from "./appActionHandlers";
+import { ZoomHint } from "./ZoomHint";
+import { restoreZoom } from "./zoom";
 import { keyFor, registerAppActions, runAppAction } from "./appActions";
 import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
@@ -43,6 +45,7 @@ import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
 import { NewTabPane } from "../notes/NewTabPane";
 import { SettingsPane } from "../settings/SettingsPane";
+import { NotesHome } from "../notes/home/NotesHome";
 import { TablePane } from "../notes/table/TablePane";
 import { CodeSidebar } from "../sidebars/CodeSidebar";
 import { NotesSidebar } from "../sidebars/NotesSidebar";
@@ -81,6 +84,7 @@ const COMPONENTS = {
   newtab: NewTabPane,
   settings: SettingsPane,
   table: TablePane,
+  home: NotesHome,
 };
 
 /** Closes a pane; an editor with unsaved changes asks first. Used by the tab's × and by ⌘W. */
@@ -300,7 +304,7 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
           rightHeaderActionsComponent={TerminalActions}
           leftHeaderActionsComponent={ws === "notes" ? NotesPlus : ws === "code" ? CodePlus : undefined}
           onReady={onReady}
-          watermarkComponent={ws === "code" ? CodeStartPane : ws === "notes" ? TablePane : undefined}
+          watermarkComponent={ws === "code" ? CodeStartPane : ws === "notes" ? NotesHome : undefined}
           className="dockview-theme-dark"
         />
       </TabRoot.Provider>
@@ -573,6 +577,8 @@ export function Shell() {
     }).catch(console.error);
   }, []);
 
+  useEffect(restoreZoom, []);
+
   // File and View menu actions (src/actions.json), sent by the native menu so they work while a web page has focus.
   useEffect(() => {
     registerAppActions(
@@ -618,6 +624,7 @@ export function Shell() {
 
   return (
     <div className="shell">
+      <ZoomHint />
       <WorkspaceTabs active={active} onSelect={switchTo} />
       <div className="shell-main">
         <div className="workspace-stack">
