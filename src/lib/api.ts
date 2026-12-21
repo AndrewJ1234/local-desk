@@ -57,6 +57,7 @@ export const searchCode = (projects: string[], query: string) =>
 export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
+export const setZoom = (factor: number) => invoke<void>("set_zoom", { factor });
 export const createNote = (name: string) => invoke<string>("create_note", { name });
 /** Creates an empty file at `rel` (e.g. "src/a.ts") in the open project; returns its path. */
 export const createProjectFile = (rel: string) => invoke<string>("create_project_file", { rel });
@@ -417,6 +418,23 @@ export const browserFocusMain = () => invoke<void>("browser_focus_main");
 export const browserVisible = (id: number | null) => invoke<void>("browser_visible", { id });
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
   listen<BrowserPage>("browser://page", (e) => cb(e.payload));
+export type Threat = "malware" | "phishing";
+/** A tab was refused a known malware or scam site; `first`: as its first page (else maybe an iframe). */
+export interface BrowserBlocked {
+  id: number;
+  url: string;
+  threat: Threat;
+  first: boolean;
+}
+export const onBrowserBlocked = (cb: (b: BrowserBlocked) => void): Promise<UnlistenFn> =>
+  listen<BrowserBlocked>("browser://blocked", (e) => cb(e.payload));
+/** A tab's https load found no secure connection (TLS failure or nothing on https). */
+export const onBrowserInsecure = (cb: (b: { id: number; url: string }) => void): Promise<UnlistenFn> =>
+  listen<{ id: number; url: string }>("browser://insecure", (e) => cb(e.payload));
+/** Loads the tab's address over http; its host stays allowed until the app quits. */
+export const browserAllowHttp = (id: number, url: string) => invoke<void>("browser_allow_http", { id, url });
+/** Opens a blocked host anyway until the app quits. */
+export const browserAllowSite = (host: string) => invoke<void>("browser_allow_site", { host });
 /** A tab went Back past its first page: Rust cleared its stored address. */
 export const onBrowserStart = (cb: (id: number) => void): Promise<UnlistenFn> =>
   listen<number>("browser://start", (e) => cb(e.payload));

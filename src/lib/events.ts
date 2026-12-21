@@ -12,6 +12,7 @@ export type AppEvent =
   | "money-log" // open Finance → Spending with the field focused
   | "browser-open" // a pending URL waits in browser/open.ts
   | "review-open" // open the Weekly Review on Today
+  | "zoom-changed" // ⌘= / ⌘− / ⌘0 changed the app zoom (shell/zoom.ts)
   | "new-file" // ⌘N in Code: ask for a file name in the open project
   | "browser-new-tab" // ⌘T in the Browser
   | "browser-close-tab" // ⌘W in the Browser
