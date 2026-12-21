@@ -381,6 +381,13 @@ fn browser_module_scripts_and_events_are_fixed() {
                 "{f}: browser eval with a non-fixed script"
             );
         }
+        // The one page script is the fixed link cleaner (no IPC; see https.rs tests).
+        for (i, _) in src.match_indices(".initialization_script") {
+            assert!(
+                src[i..].starts_with(".initialization_script(https::link_script())"),
+                "{f}: browser page script other than the link cleaner"
+            );
+        }
         assert!(
             !src.contains(".emit("),
             "{f}: browser events must use emit_to the main webview"

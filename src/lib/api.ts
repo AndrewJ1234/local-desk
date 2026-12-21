@@ -425,6 +425,11 @@ export interface BrowserBlocked {
 }
 export const onBrowserBlocked = (cb: (b: BrowserBlocked) => void): Promise<UnlistenFn> =>
   listen<BrowserBlocked>("browser://blocked", (e) => cb(e.payload));
+/** A tab's https load found no secure connection (TLS failure or nothing on https). */
+export const onBrowserInsecure = (cb: (b: { id: number; url: string }) => void): Promise<UnlistenFn> =>
+  listen<{ id: number; url: string }>("browser://insecure", (e) => cb(e.payload));
+/** Loads the tab's address over http; its host stays allowed until the app quits. */
+export const browserAllowHttp = (id: number, url: string) => invoke<void>("browser_allow_http", { id, url });
 /** Opens a blocked host anyway until the app quits. */
 export const browserAllowSite = (host: string) => invoke<void>("browser_allow_site", { host });
 /** A tab went Back past its first page: Rust cleared its stored address. */

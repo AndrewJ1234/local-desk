@@ -23,7 +23,9 @@ import {
   onBrowserPage,
   onBrowserStart,
   onBrowserBlocked,
+  onBrowserInsecure,
   browserAllowSite,
+  browserAllowHttp,
   type BrowserBlocked,
   onMenuBrowser,
   type Rect,
@@ -46,7 +48,7 @@ import { setBrowserActions, setBrowserEntries } from "./store";
 import { basename } from "../shell/panes";
 import { on } from "../lib/events";
 import { NotePicker } from "./NotePicker";
-import { BlockedPage } from "./BlockedPage";
+import { BlockedPage, type Stop } from "./BlockedPage";
 import { NoteBeside } from "./NoteBeside";
 import { NewTabHome } from "./NewTabHome";
 import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
@@ -241,7 +243,8 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Tabs refused a known bad site, by tab id: the block page shows instead of the page.
   // Cleared when the tab's webview opens again, navigates, or goes back to the new tab page; a
   // closed tab's entry stays unseen until its id opens again.
-  const [blocked, setBlocked] = useState<Record<number, BrowserBlocked>>({});
+  type Stopped = Omit<BrowserBlocked, "threat"> & { stop: Stop };
+  const [blocked, setBlocked] = useState<Record<number, Stopped>>({});
   const unblock = (id: number) => setBlocked(({ [id]: _, ...rest }) => rest);
   const blockHere = openIds.has(visible) ? blocked[visible] : undefined;
   const shown =
@@ -726,14 +729,20 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   }, []);
 
   useEffect(() => {
-    const unlisten = onBrowserBlocked((b) => setBlocked((m) => ({ ...m, [b.id]: b })));
-    return () => void unlisten.then((f) => f());
+    const stopped = (s: Stopped) => setBlocked((m) => ({ ...m, [s.id]: s }));
+    const unlisten = onBrowserBlocked(({ threat, ...b }) => stopped({ ...b, stop: threat }));
+    // A failed main-frame load: the tab keeps the page it had, if any.
+    const unlistenInsecure = onBrowserInsecure((b) => stopped({ ...b, stop: "insecure", first: true }));
+    return () => {
+      void unlisten.then((f) => f());
+      void unlistenInsecure.then((f) => f());
+    };
   }, []);
 
   // Block page "Go back": the refused load never started, so the tab still shows its page;
   // refused as the first page of an empty tab, it closes its blank webview and shows the new
   // tab page (a stored tab refused on waking keeps its blank webview and address).
-  const leaveBlocked = (b: BrowserBlocked) =>
+  const leaveBlocked = (b: Stopped) =>
     run(async () => {
       const id = b.id;
       unblock(id);
@@ -746,8 +755,12 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     });
   // "Open anyway": the first page opens; later the refused load may be an iframe, so the page
   // reloads with the site allowed (a refused link then works on the next click).
-  const openAnyway = (b: BrowserBlocked) =>
+  const openAnyway = (b: Stopped) =>
     run(async () => {
+      if (b.stop === "insecure") {
+        unblock(b.id);
+        return browserAllowHttp(b.id, b.url);
+      }
       await browserAllowSite(hostOf(b.url) ?? "");
       if (b.first) go(b.url);
       else nav("reload");
@@ -1048,7 +1061,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
         {blockHere && (
           <BlockedPage
             url={blockHere.url}
-            threat={blockHere.threat}
+            stop={blockHere.stop}
             first={blockHere.first}
             onBack={() => leaveBlocked(blockHere)}
             onOpenAnyway={() => openAnyway(blockHere)}

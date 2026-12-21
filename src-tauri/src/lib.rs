@@ -243,6 +243,7 @@ pub fn run() {
             browser::browser_nav,
             browser::browser_close,
             browser::browser_allow_site,
+            browser::browser_allow_http,
             browser::browser_focus_main,
             browser::browser_visible,
             browser::tabs::browser_data,

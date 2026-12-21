@@ -3,6 +3,9 @@
 //! scripts other than the fixed history calls, and no app events.
 pub mod adblock;
 pub mod db;
+pub mod https;
+#[cfg(target_os = "macos")]
+mod nav_fail;
 pub mod safety;
 pub mod tabs;
 
@@ -65,8 +68,10 @@ fn tab(app: &AppHandle, id: u32) -> Result<Webview, String> {
         .ok_or_else(|| format!("no browser tab {id}"))
 }
 
+/// The address to load, without tracking parameters.
 fn search_or_url(input: &str) -> Result<Url, String> {
-    to_url(input).ok_or_else(|| "empty address".to_string())
+    let url = to_url(input).ok_or_else(|| "empty address".to_string())?;
+    Ok(https::clean_url(&url).unwrap_or(url))
 }
 
 /// Private tabs have ids from here up (same value in the UI). They open incognito and are never stored.
@@ -114,8 +119,13 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
     let loaded_nav = loaded.clone();
     // Opens at about:blank so the ad-block lists are on before the first real load.
     let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    if let Some(main) = app.get_webview("main") {
+        nav_fail::install(&main);
+    }
     let builder = WebviewBuilder::new(label(id), WebviewUrl::External(blank))
         .incognito(is_private(id))
+        .initialization_script(https::link_script())
         // Every frame's navigations: a known bad site is refused and the UI shows the block
         // page. wry does not say which frame, so after the first load the refused one may be
         // an iframe: `first` tells the UI which case it is in.
@@ -194,6 +204,8 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
         )
         .map_err(|e| e.to_string())?;
     allow_swipe_nav(&webview);
+    #[cfg(target_os = "macos")]
+    nav_fail::watch(&app, &webview, id);
     // Both calls go to the main thread in order, so the lists are attached before the load.
     adblock::attach_for(&webview, &adblock::host_of(&url));
     webview.navigate(url).map_err(|e| {
@@ -291,6 +303,21 @@ pub fn browser_nav(app: AppHandle, id: u32, action: Nav) -> Result<(), String> {
 #[tauri::command]
 pub fn browser_allow_site(host: String) {
     safety::allow(&host);
+}
+
+/// Loads the tab's address over http, for this host until quit (the owner clicked "Load
+/// anyway" after https failed). The tab navigates once every tab has the new rules, so the
+/// upgrade rule cannot turn the load back into https.
+#[tauri::command]
+pub fn browser_allow_http(app: AppHandle, id: u32, url: String) -> Result<(), String> {
+    let http = https::allow_http(&url)?;
+    tab(&app, id)?;
+    adblock::refresh_safety(&app, move |app| {
+        if let Ok(w) = tab(app, id) {
+            let _ = w.navigate(http);
+        }
+    });
+    Ok(())
 }
 
 /// Puts a tab to sleep: closes its page; the tab row stays. No page open is fine.
