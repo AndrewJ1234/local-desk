@@ -189,6 +189,10 @@ pub fn run() {
             // About me note: Rust creates/reads it, the UI opens it as a normal note.
             about_me::about_me_open,
             about_me::about_me_status,
+            // Note history: versions kept beside notes/, listed and restored by the UI.
+            history::history_list,
+            history::history_read,
+            history::history_restore,
             daily::capture,
             daily::today_captures,
             daily::today_path,

@@ -2,7 +2,7 @@
 //! `<data>/history/` (a sibling of `notes/`, never inside it). Privacy-critical: data-folder
 //! file I/O, local only.
 use crate::notes::write_atomic;
-use crate::paths::PathError;
+use crate::paths::{PathError, notes_dir};
 use chrono::{Duration, Local, NaiveDateTime};
 use serde::Serialize;
 use std::fs;
@@ -204,6 +204,21 @@ pub fn read_in(notes: &Path, path: &Path, id: &str) -> Result<String, PathError>
 pub fn restore_in(notes: &Path, path: &Path, id: &str) -> Result<(), PathError> {
     let text = read_in(notes, path, id)?;
     save(notes, path, &text, Who::Restore)
+}
+
+#[tauri::command]
+pub fn history_list(path: String) -> Result<Vec<Version>, PathError> {
+    list_in(&notes_dir(), Path::new(&path))
+}
+
+#[tauri::command]
+pub fn history_read(path: String, id: String) -> Result<String, PathError> {
+    read_in(&notes_dir(), Path::new(&path), &id)
+}
+
+#[tauri::command]
+pub fn history_restore(path: String, id: String) -> Result<(), PathError> {
+    restore_in(&notes_dir(), Path::new(&path), &id)
 }
 
 #[cfg(test)]
