@@ -29,3 +29,10 @@ export function lineDiff(current: string, version: string): DiffLine[] {
 
 const LABELS: Record<string, string> = { editor: "You", daily: "Capture", review: "Weekly Review", restore: "Restore" };
 export const whoLabel = (tag: string) => LABELS[tag] ?? tag;
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** "2026-12-20T10:42:33" (local) → "Dec 20, 10:42". */
+export function versionTime(at: string): string {
+  const m = /^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d)/.exec(at);
+  return m ? `${MONTHS[+m[1] - 1]} ${+m[2]}, ${m[3]}` : at;
+}

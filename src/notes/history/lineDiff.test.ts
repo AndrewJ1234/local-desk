@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lineDiff, whoLabel } from "./lineDiff";
+import { lineDiff, versionTime, whoLabel } from "./lineDiff";
 
 describe("lineDiff", () => {
   it("marks identical text as same", () => {
@@ -40,5 +40,15 @@ describe("whoLabel", () => {
     expect(whoLabel("review")).toBe("Weekly Review");
     expect(whoLabel("restore")).toBe("Restore");
     expect(whoLabel("zzz")).toBe("zzz");
+  });
+});
+
+describe("versionTime", () => {
+  it("shows month, day and 24h time", () => {
+    expect(versionTime("2026-12-20T10:42:33")).toBe("Dec 20, 10:42");
+    expect(versionTime("2026-01-05T09:05:00")).toBe("Jan 5, 09:05");
+  });
+  it("falls back to the raw text", () => {
+    expect(versionTime("nope")).toBe("nope");
   });
 });
