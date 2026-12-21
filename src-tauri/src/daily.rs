@@ -1,6 +1,6 @@
 //! Daily-note capture. Privacy-critical: writes only to `notes/daily/YYYY-MM-DD.md`,
 //! a path built here from `notes_dir()` and the clock -- no caller-supplied path.
-use crate::notes::write_atomic;
+use crate::history::{Who, save};
 use crate::paths::{PathError, notes_dir};
 use chrono::{Local, NaiveDate, NaiveDateTime, NaiveTime};
 use serde::Serialize;
@@ -149,7 +149,7 @@ pub fn capture_in(
         return Ok(None);
     };
     fs::create_dir_all(path.parent().unwrap())?;
-    write_atomic(&path, &next)?;
+    save(notes, &path, &next, Who::Daily)?;
     Ok(parse_captures(&next).pop())
 }
 
@@ -302,10 +302,11 @@ mod tests {
     #[test]
     fn capture_in_blank_creates_nothing_and_text_writes_file() {
         let tmp = tempfile::tempdir().unwrap();
+        let notes = tmp.path().join("notes");
         let now = d().and_time(t(9, 12));
-        assert_eq!(capture_in(tmp.path(), now, " \n").unwrap(), None);
-        assert!(!tmp.path().join("daily").exists());
-        let c = capture_in(tmp.path(), now, "idea").unwrap().unwrap();
+        assert_eq!(capture_in(&notes, now, " \n").unwrap(), None);
+        assert!(!notes.join("daily").exists());
+        let c = capture_in(&notes, now, "idea").unwrap().unwrap();
         assert_eq!(
             c,
             Capture {
@@ -314,13 +315,30 @@ mod tests {
                 line: 4
             }
         );
-        let f = daily_path(tmp.path(), d());
+        let f = daily_path(&notes, d());
         assert_eq!(
             fs::read_to_string(&f).unwrap(),
             "# Thursday, November 5, 2026\n\n## Captured\n- 09:12 idea\n"
         );
-        capture_in(tmp.path(), d().and_time(t(9, 20)), "two").unwrap();
-        assert_eq!(captures_in(tmp.path(), d()).unwrap().len(), 2);
+        capture_in(&notes, d().and_time(t(9, 20)), "two").unwrap();
+        assert_eq!(captures_in(&notes, d()).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn capture_keeps_version() {
+        let tmp = tempfile::tempdir().unwrap();
+        let notes = tmp.path().join("notes");
+        capture_in(&notes, d().and_time(t(9, 12)), "one").unwrap();
+        capture_in(&notes, d().and_time(t(9, 20)), "two").unwrap();
+        let f = daily_path(&notes, d());
+        let v = crate::history::list_in(&notes, &f).unwrap();
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].who, "daily");
+        assert!(
+            crate::history::read_in(&notes, &f, &v[0].id)
+                .unwrap()
+                .contains("09:12 one")
+        );
     }
 
     #[test]

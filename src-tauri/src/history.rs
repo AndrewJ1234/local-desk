@@ -309,10 +309,12 @@ mod tests {
         assert!(snapshot_at(&notes, &a, "new", Who::Review, now + Duration::minutes(1)).unwrap());
         // 50 newest (incl. the new one) + 3 old days.
         assert_eq!(ids_in(&dir).unwrap().len(), 53);
-        assert!(ids_in(&dir)
-            .unwrap()
-            .iter()
-            .all(|i| parse_id(i).unwrap() > now - Duration::days(30)));
+        assert!(
+            ids_in(&dir)
+                .unwrap()
+                .iter()
+                .all(|i| parse_id(i).unwrap() > now - Duration::days(30))
+        );
     }
 
     #[test]

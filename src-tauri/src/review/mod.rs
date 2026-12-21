@@ -5,7 +5,7 @@
 pub mod note;
 
 use crate::habits::parse_day;
-use crate::notes::write_atomic;
+use crate::history::{Who, save as save_note};
 use crate::ollama::{self, AskError};
 use crate::paths::notes_dir;
 use chrono::{Duration, NaiveDate};
@@ -105,7 +105,7 @@ fn save(notes: &Path, monday: NaiveDate, note: &ReviewNote) -> Result<(), String
     let path = review_path(notes, monday)?;
     fs::create_dir_all(notes.join("Reviews"))
         .map_err(|e| format!("Could not save the review ({e})."))?;
-    write_atomic(&path, &render(monday, note))
+    save_note(notes, &path, &render(monday, note), Who::Review)
         .map_err(|e| format!("Could not save the review ({e})."))
 }
 
@@ -173,7 +173,8 @@ pub fn rule_in(
         let line = format!("- {} (from {})", r.rule, note.week);
         if !text.lines().any(|l| l == line) {
             text = add_rule_line(&text, &line);
-            write_atomic(&path, &text).map_err(|e| format!("Could not save About me ({e})."))?;
+            save_note(notes, &path, &text, Who::Review)
+                .map_err(|e| format!("Could not save About me ({e})."))?;
         }
         note.added.push(r.rule);
     } else {
@@ -232,6 +233,13 @@ pub fn review_rule(
 mod tests {
     use super::*;
     use tempfile::tempdir;
+
+    // Notes live in a subfolder: history is written beside `notes/`, not into the shared temp dir.
+    fn notes_of(t: &tempfile::TempDir) -> PathBuf {
+        let n = t.path().join("notes");
+        fs::create_dir_all(&n).unwrap();
+        n
+    }
 
     fn mon() -> NaiveDate {
         NaiveDate::from_ymd_opt(2026, 12, 14).unwrap()
@@ -355,9 +363,10 @@ mod tests {
     #[test]
     fn regenerate_keeps_dismissed_and_skips_it() {
         let t = tempdir().unwrap();
-        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
-        rule_in(t.path(), mon(), "Stop at 11", false).unwrap();
-        let n = summary_in(t.path(), mon(), vec![], vec![], true, |_| Ok(ANS.into())).unwrap();
+        let nd = notes_of(&t);
+        summary_in(&nd, mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        rule_in(&nd, mon(), "Stop at 11", false).unwrap();
+        let n = summary_in(&nd, mon(), vec![], vec![], true, |_| Ok(ANS.into())).unwrap();
         assert_eq!(n.dismissed, vec!["Stop at 11"]);
         assert!(n.rules.iter().all(|r| r.rule != "Stop at 11"));
         assert_eq!(n.rules.len(), 1);
@@ -366,26 +375,28 @@ mod tests {
     #[test]
     fn add_rule_writes_about_me() {
         let t = tempdir().unwrap();
-        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
-        let n = rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
+        let nd = notes_of(&t);
+        summary_in(&nd, mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        let n = rule_in(&nd, mon(), "Stop at 11", true).unwrap();
         assert_eq!(n.added, vec!["Stop at 11"]);
         assert_eq!(n.rules.len(), 1);
-        assert!(rules_path(t.path()).ends_with("About me.md"));
-        let rules = fs::read_to_string(rules_path(t.path())).unwrap();
+        assert!(rules_path(&nd).ends_with("About me.md"));
+        let rules = fs::read_to_string(rules_path(&nd)).unwrap();
         assert_eq!(rules, "# About me\n\n## My rules\n\n- Stop at 11 (from 2026-W51)\n");
-        assert!(rule_in(t.path(), mon(), "Nope", true).is_err());
-        assert_eq!(fs::read_to_string(rules_path(t.path())).unwrap(), rules);
+        assert!(rule_in(&nd, mon(), "Nope", true).is_err());
+        assert_eq!(fs::read_to_string(rules_path(&nd)).unwrap(), rules);
     }
 
     #[test]
     fn add_rule_goes_under_my_rules_and_keeps_the_rest() {
         let t = tempdir().unwrap();
-        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        let nd = notes_of(&t);
+        summary_in(&nd, mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
         let before = "# About me\n\nI lift.\n\n## My rules\n\n- Old rule\n\n## How to talk to me\n\nShort.\n";
-        fs::write(rules_path(t.path()), before).unwrap();
-        rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
+        fs::write(rules_path(&nd), before).unwrap();
+        rule_in(&nd, mon(), "Stop at 11", true).unwrap();
         assert_eq!(
-            fs::read_to_string(rules_path(t.path())).unwrap(),
+            fs::read_to_string(rules_path(&nd)).unwrap(),
             "# About me\n\nI lift.\n\n## My rules\n\n- Old rule\n- Stop at 11 (from 2026-W51)\n\n## How to talk to me\n\nShort.\n"
         );
     }
@@ -399,17 +410,34 @@ mod tests {
     }
 
     #[test]
+    fn review_rule_keeps_version() {
+        let t = tempdir().unwrap();
+        let nd = notes_of(&t);
+        summary_in(&nd, mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        fs::write(rules_path(&nd), "# About me\n").unwrap();
+        rule_in(&nd, mon(), "Stop at 11", true).unwrap();
+        let v = crate::history::list_in(&nd, &rules_path(&nd)).unwrap();
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].who, "review");
+        assert_eq!(
+            crate::history::read_in(&nd, &rules_path(&nd), &v[0].id).unwrap(),
+            "# About me\n"
+        );
+    }
+
+    #[test]
     fn add_rule_twice_does_not_duplicate() {
         let t = tempdir().unwrap();
-        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        let nd = notes_of(&t);
+        summary_in(&nd, mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
         // Simulate a failed note save after the rule was written: line already there.
         fs::write(
-            rules_path(t.path()),
+            rules_path(&nd),
             "# About me\n\n## My rules\n\n- Stop at 11 (from 2026-W51)\n",
         )
         .unwrap();
-        rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
-        let rules = fs::read_to_string(rules_path(t.path())).unwrap();
+        rule_in(&nd, mon(), "Stop at 11", true).unwrap();
+        let rules = fs::read_to_string(rules_path(&nd)).unwrap();
         assert_eq!(rules.matches("Stop at 11").count(), 1);
     }
 
@@ -426,10 +454,11 @@ mod tests {
             }
         }
         let t = tempdir().unwrap();
-        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
-        rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
+        let nd = notes_of(&t);
+        summary_in(&nd, mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        rule_in(&nd, mon(), "Stop at 11", true).unwrap();
         let mut files = vec![];
-        walk(t.path(), t.path(), &mut files);
+        walk(&nd, &nd, &mut files);
         files.sort();
         assert_eq!(files, vec!["About me.md", "Reviews/2026-W51.md"]);
     }
