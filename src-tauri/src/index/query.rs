@@ -353,7 +353,7 @@ fn local_midnight_ms(d: NaiveDate) -> i64 {
 }
 
 /// Captures and edited notes per local day, `from..=to`; days with nothing are left out.
-/// Daily pages, `Reviews/` and `My rules.md` never count as notes. Reads the index only.
+/// Daily pages, `Reviews/` and `About me.md` never count as notes. Reads the index only.
 pub fn day_counts(
     ix: &Index,
     from: NaiveDate,
@@ -362,7 +362,7 @@ pub fn day_counts(
     let end = to.succ_opt().unwrap_or(to);
     let mut st = ix.conn.prepare(
         "SELECT kind, date_ms FROM thoughts WHERE date_ms >= ?1 AND date_ms < ?2 AND (kind = 'capture' OR \
-         (kind = 'note' AND rel NOT LIKE 'daily/%' AND rel NOT LIKE 'Reviews/%' AND rel <> 'My rules.md'))",
+         (kind = 'note' AND rel NOT LIKE 'daily/%' AND rel NOT LIKE 'Reviews/%' AND rel <> 'About me.md'))",
     )?;
     let rows = st.query_map([local_midnight_ms(from), local_midnight_ms(end)], |r| {
         Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
@@ -587,7 +587,7 @@ mod tests {
         );
         put("Ideas.md", "# Ideas\nsomething", ms(16, 12));
         put("Reviews/2026-W51.md", "# Review\ntext", ms(16, 12));
-        put("My rules.md", "# Rules\ntext", ms(16, 12));
+        put("About me.md", "# About me\ntext", ms(16, 12));
         put("Old.md", "# Old\ntext", ms(1, 12));
         let d = |day| NaiveDate::from_ymd_opt(2026, 12, day).unwrap();
         let day = |s: &str, captures, notes| DayCounts {

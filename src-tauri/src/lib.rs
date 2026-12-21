@@ -180,7 +180,7 @@ pub fn run() {
             index::commands::notes_with_text,
             // Notes index, read only: captures and edited notes per day (main window only).
             index::commands::review_counts,
-            // Weekly review: local model in, notes/Reviews + My rules out.
+            // Weekly review: local model in, notes/Reviews + About me rules out.
             review::review_load,
             review::review_summary,
             review::review_rule,

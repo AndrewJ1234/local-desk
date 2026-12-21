@@ -1,6 +1,7 @@
 //! Weekly review commands. Privacy-critical: the week's daily pages go to the local model
-//! (loopback Ollama only) and the only writes are `notes/Reviews/<ISO week>.md` and
-//! `notes/My rules.md`, with paths built here from the notes folder and a validated Monday.
+//! (loopback Ollama only) and the only writes are `notes/Reviews/<ISO week>.md` and the
+//! `## My rules` section of `notes/About me.md`, with paths built here from the notes folder
+//! and a validated Monday.
 pub mod note;
 
 use crate::habits::parse_day;
@@ -29,7 +30,25 @@ pub fn review_path(notes: &Path, monday: NaiveDate) -> Result<PathBuf, String> {
 }
 
 pub fn rules_path(notes: &Path) -> PathBuf {
-    notes.join("My rules.md")
+    notes.join("About me.md")
+}
+
+/// Adds `line` at the end of the `## My rules` section, adding the heading if missing.
+/// Every other line is kept as is.
+pub fn add_rule_line(text: &str, line: &str) -> String {
+    let mut lines: Vec<&str> = text.lines().collect();
+    let Some(i) = lines.iter().position(|l| *l == "## My rules") else {
+        return format!("{}\n\n## My rules\n\n{line}\n", text.trim_end());
+    };
+    let end = (i + 1..lines.len())
+        .find(|&j| lines[j].starts_with("## ") || lines[j].starts_with("# "))
+        .unwrap_or(lines.len());
+    let mut at = end;
+    while at > i + 1 && lines[at - 1].trim().is_empty() {
+        at -= 1;
+    }
+    lines.insert(at, line);
+    lines.join("\n") + "\n"
 }
 
 pub fn clamp_inputs(items: Vec<String>) -> Vec<String> {
@@ -138,16 +157,13 @@ pub fn rule_in(
         let path = rules_path(notes);
         let mut text = match fs::read_to_string(&path) {
             Ok(t) => t,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => "# My rules\n\n".to_string(),
-            Err(e) => return Err(format!("Could not read My rules ({e}).")),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => "# About me\n".to_string(),
+            Err(e) => return Err(format!("Could not read About me ({e}).")),
         };
-        if !text.ends_with('\n') {
-            text.push('\n');
-        }
-        let line = format!("- {} (from {})\n", r.rule, note.week);
-        if !text.lines().any(|l| l == line.trim_end()) {
-            text.push_str(&line);
-            write_atomic(&path, &text).map_err(|e| format!("Could not save My rules ({e})."))?;
+        let line = format!("- {} (from {})", r.rule, note.week);
+        if !text.lines().any(|l| l == line) {
+            text = add_rule_line(&text, &line);
+            write_atomic(&path, &text).map_err(|e| format!("Could not save About me ({e})."))?;
         }
         note.added.push(r.rule);
     } else {
@@ -312,26 +328,48 @@ mod tests {
     }
 
     #[test]
-    fn add_rule_writes_my_rules() {
+    fn add_rule_writes_about_me() {
         let t = tempdir().unwrap();
         summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
         let n = rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
         assert_eq!(n.added, vec!["Stop at 11"]);
         assert_eq!(n.rules.len(), 1);
+        assert!(rules_path(t.path()).ends_with("About me.md"));
         let rules = fs::read_to_string(rules_path(t.path())).unwrap();
-        assert_eq!(rules, "# My rules\n\n- Stop at 11 (from 2026-W51)\n");
+        assert_eq!(rules, "# About me\n\n## My rules\n\n- Stop at 11 (from 2026-W51)\n");
         assert!(rule_in(t.path(), mon(), "Nope", true).is_err());
         assert_eq!(fs::read_to_string(rules_path(t.path())).unwrap(), rules);
+    }
+
+    #[test]
+    fn add_rule_goes_under_my_rules_and_keeps_the_rest() {
+        let t = tempdir().unwrap();
+        summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
+        let before = "# About me\n\nI lift.\n\n## My rules\n\n- Old rule\n\n## How to talk to me\n\nShort.\n";
+        fs::write(rules_path(t.path()), before).unwrap();
+        rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
+        assert_eq!(
+            fs::read_to_string(rules_path(t.path())).unwrap(),
+            "# About me\n\nI lift.\n\n## My rules\n\n- Old rule\n- Stop at 11 (from 2026-W51)\n\n## How to talk to me\n\nShort.\n"
+        );
+    }
+
+    #[test]
+    fn add_rule_adds_heading_when_missing() {
+        assert_eq!(
+            add_rule_line("# About me\n\nI lift.", "- R (from W)"),
+            "# About me\n\nI lift.\n\n## My rules\n\n- R (from W)\n"
+        );
     }
 
     #[test]
     fn add_rule_twice_does_not_duplicate() {
         let t = tempdir().unwrap();
         summary_in(t.path(), mon(), vec![], vec![], false, |_| Ok(ANS.into())).unwrap();
-        // Simulate a failed note save after My rules was written: line already there.
+        // Simulate a failed note save after the rule was written: line already there.
         fs::write(
             rules_path(t.path()),
-            "# My rules\n\n- Stop at 11 (from 2026-W51)\n",
+            "# About me\n\n## My rules\n\n- Stop at 11 (from 2026-W51)\n",
         )
         .unwrap();
         rule_in(t.path(), mon(), "Stop at 11", true).unwrap();
@@ -357,6 +395,6 @@ mod tests {
         let mut files = vec![];
         walk(t.path(), t.path(), &mut files);
         files.sort();
-        assert_eq!(files, vec!["My rules.md", "Reviews/2026-W51.md"]);
+        assert_eq!(files, vec!["About me.md", "Reviews/2026-W51.md"]);
     }
 }
