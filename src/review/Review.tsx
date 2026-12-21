@@ -10,6 +10,7 @@ import {
   reviewLoad,
   reviewRule,
   reviewSummary,
+  aboutMeStatus,
   type ReviewNote,
 } from "../lib/api";
 import { LineGraph } from "../habits/LineGraph";
@@ -18,6 +19,7 @@ import { loadPrefs, setPrefs } from "../settings/prefs";
 import { dollars, heatmap, habitRows, isEmpty, ref, sum, topSpending, weekNumbers, type Stat, type WeekData } from "./numbers";
 import { findFacts } from "./patterns";
 import { isoWeek, mondayOf, shiftWeek, weekTitle } from "./week";
+import { UsedLine, type AboutMeStatus } from "./UsedLine";
 import "./review.css";
 
 type View = "compact" | "expanded";
@@ -59,6 +61,7 @@ export function Review({ onClose }: { onClose: () => void }) {
   const [note, setNote] = useState<ReviewNote | null>(null);
   const [aiLine, setAiLine] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [used, setUsed] = useState<AboutMeStatus>(null);
   const current = useRef("");
   const root = useRef<HTMLDivElement>(null);
   const [ruling, setRuling] = useState(false);
@@ -108,6 +111,18 @@ export function Review({ onClose }: { onClose: () => void }) {
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monday]);
+
+  // Re-read after each new summary (a regenerate swaps `note`), so the line matches the note the model saw.
+  const hasSummary = !!note?.summary;
+  useEffect(() => {
+    setUsed(null);
+    if (!hasSummary) return;
+    let live = true;
+    aboutMeStatus().then((s) => live && setUsed(s)).catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [note, hasSummary]);
 
   const go = (n: number) => {
     const next = shiftWeek(monday, n, new Date());
@@ -184,7 +199,7 @@ export function Review({ onClose }: { onClose: () => void }) {
         ) : (
           <>
             {data && <Body d={data} monday={monday} today={today} view={view} />}
-            <Summary note={note} aiLine={aiLine} busy={busy} view={view} onMore={() => view === "compact" && toggleView()} />
+            <Summary used={used} note={note} aiLine={aiLine} busy={busy} view={view} onMore={() => view === "compact" && toggleView()} />
             {note && note.rules.length > 0 && (
               <section className="review-sec">
                 <h2 className="today-label">Patterns → rules</h2>
@@ -332,22 +347,25 @@ function Habits({ d, monday, today }: { d: WeekData; monday: Date; today: Date }
   );
 }
 
-function Summary(props: { note: ReviewNote | null; aiLine: string | null; busy: boolean; view: View; onMore: () => void }) {
+function Summary(props: { used: AboutMeStatus; note: ReviewNote | null; aiLine: string | null; busy: boolean; view: View; onMore: () => void }) {
   const { note, aiLine, busy, view } = props;
   const body = busy ? (
     <p className="review-muted">Writing summary…</p>
   ) : aiLine ? (
     <p className="review-muted">{aiLine}</p>
   ) : note?.summary ? (
-    <p className="review-summary">
-      {view === "compact" ? firstLine(note.summary) : note.summary}
-      <span className="review-tag">local AI</span>
-      {view === "compact" && (
-        <button className="review-link" onClick={props.onMore}>
-          More
-        </button>
-      )}
-    </p>
+    <>
+      <p className="review-summary">
+        {view === "compact" ? firstLine(note.summary) : note.summary}
+        <span className="review-tag">local AI</span>
+        {view === "compact" && (
+          <button className="review-link" onClick={props.onMore}>
+            More
+          </button>
+        )}
+      </p>
+      <UsedLine status={props.used} />
+    </>
   ) : null;
   if (!body) return null;
   return (

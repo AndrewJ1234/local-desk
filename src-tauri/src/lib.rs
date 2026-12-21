@@ -1,3 +1,4 @@
+pub mod about_me;
 pub mod app_actions;
 pub mod app_menu;
 pub mod attachments;
@@ -186,6 +187,9 @@ pub fn run() {
             review::review_load,
             review::review_summary,
             review::review_rule,
+            // About me note: Rust creates/reads it, the UI opens it as a normal note.
+            about_me::about_me_open,
+            about_me::about_me_status,
             daily::capture,
             daily::today_captures,
             daily::today_path,

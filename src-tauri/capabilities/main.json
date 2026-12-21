@@ -39,6 +39,8 @@
     "allow-review-load",
     "allow-review-summary",
     "allow-review-rule",
+    "allow-about-me-open",
+    "allow-about-me-status",
     "allow-capture",
     "allow-today-captures",
     "allow-today-path",

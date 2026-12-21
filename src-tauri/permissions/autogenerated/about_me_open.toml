@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-about-me-open"
+description = "Enables the about_me_open command without any pre-configured scope."
+commands.allow = ["about_me_open"]
+
+[[permission]]
+identifier = "deny-about-me-open"
+description = "Denies the about_me_open command without any pre-configured scope."
+commands.deny = ["about_me_open"]

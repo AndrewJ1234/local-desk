@@ -74,3 +74,7 @@
 /* Today header entry: quiet text link to the Weekly Review. */
 .today-week-link { color: var(--faint); font-size: 13px; }
 .today-week-link:hover { color: var(--text); background: none; }
+
+/* "Used About me" line: faint, opens the note. */
+.review-used { display: block; margin-top: 6px; padding: 0; background: none; color: var(--faint); font-size: 11px; }
+.review-used:hover { background: none; color: var(--muted); text-decoration: underline; }
