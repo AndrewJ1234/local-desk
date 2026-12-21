@@ -13,7 +13,7 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
-use tauri::webview::{NewWindowResponse, PageLoadEvent};
+use tauri::webview::{NewWindowResponse, PageLoadEvent, PermissionResponse};
 use tauri::{
     AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Url, Webview,
     WebviewBuilder, WebviewUrl,
@@ -126,6 +126,8 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
     let builder = WebviewBuilder::new(label(id), WebviewUrl::External(blank))
         .incognito(is_private(id))
         .initialization_script(https::link_script())
+        // Sites get no camera, microphone or other permission, and no macOS prompt asks.
+        .on_permission_request(|_, _| PermissionResponse::Deny)
         // Every frame's navigations: a known bad site is refused and the UI shows the block
         // page. wry does not say which frame, so after the first load the refused one may be
         // an iframe: `first` tells the UI which case it is in.
