@@ -58,9 +58,19 @@ fn rel_in(notes: &Path, path: &Path) -> Result<PathBuf, PathError> {
         .ok_or(PathError::OutsideAllowed)?
         .canonicalize()?;
     let notes = notes.canonicalize()?;
-    parent
-        .join(name)
-        .strip_prefix(&notes)
+    let full = parent.join(name);
+    // A symlinked note must not pull in text from outside notes.
+    let real = match full.canonicalize() {
+        Ok(r) => r,
+        Err(e) if e.kind() == io::ErrorKind::NotFound && full.symlink_metadata().is_err() => {
+            full.clone()
+        }
+        Err(e) => return Err(e.into()),
+    };
+    if !real.starts_with(&notes) {
+        return Err(PathError::OutsideAllowed);
+    }
+    full.strip_prefix(&notes)
         .map(Path::to_path_buf)
         .map_err(|_| PathError::OutsideAllowed)
 }
@@ -78,7 +88,7 @@ fn valid_id(id: &str) -> bool {
         && b[..8].iter().all(u8::is_ascii_digit)
         && b[8] == b'T'
         && b[9..18].iter().all(u8::is_ascii_digit)
-        && &id[18..20] == "__"
+        && &b[18..20] == b"__"
         && b[20..].iter().all(u8::is_ascii_lowercase)
 }
 
@@ -153,6 +163,8 @@ pub fn snapshot_at(
         return Ok(false);
     }
     let dir = versions_dir(notes, &rel).map_err(|e| io::Error::other(e.to_string()))?;
+    // ponytail: ids sort by wall-clock time. If the clock goes backwards the throttle holds
+    // back (newest id looks recent) and retention may misorder; a monotonic counter would fix it.
     if matches!(who, Who::Editor) {
         let recent = ids_in(&dir)?
             .first()
@@ -334,17 +346,62 @@ mod tests {
 
     #[test]
     fn bad_id_refused() {
-        let (_t, notes) = setup();
+        let (t, notes) = setup();
         let a = notes.join("a.md");
-        for id in ["../x", "20261220T104233120__Edit", ""] {
+        let dir = t.path().join("history/a.md");
+        fs::create_dir_all(&dir).unwrap();
+        // Real files exist for these ids, so only the id check can refuse them.
+        for id in ["20261220T104233120__Edit", "20261220T104233120__edit2"] {
+            fs::write(dir.join(format!("{id}.md")), "x").unwrap();
+        }
+        for id in [
+            "../x",
+            "20261220T104233120__Edit",
+            "20261220T104233120__edit2",
+            "20261220T104233120\u{20ac}x",
+            "20261220T10423312\u{20ac}__x",
+            "",
+        ] {
             assert!(read_in(&notes, &a, id).is_err(), "{id}");
         }
     }
 
     #[test]
     fn dotdot_path_refused() {
-        let (_t, notes) = setup();
-        assert!(list_in(&notes, &notes.join("../secret.md")).is_err());
+        let (t, notes) = setup();
+        let secret = t.path().join("secret.md");
+        fs::write(&secret, "secret").unwrap();
+        let p = notes.join("../secret.md");
+        assert!(list_in(&notes, &p).is_err());
+        assert!(read_in(&notes, &p, "20261220T104233120__review").is_err());
+        assert!(snapshot_at(&notes, &p, "new", Who::Review, at(20, 10, 0)).is_ok_and(|made| !made));
+        assert!(!t.path().join("history").exists());
+        save(&notes, &p, "new", Who::Review).unwrap();
+        assert!(!t.path().join("history").exists());
+    }
+
+    #[test]
+    fn failed_snapshot_still_saves() {
+        let (t, notes) = setup();
+        let a = notes.join("a.md");
+        fs::write(&a, "one").unwrap();
+        fs::write(t.path().join("history"), "not a folder").unwrap();
+        assert!(snapshot_at(&notes, &a, "two", Who::Review, at(20, 10, 0)).is_err());
+        save(&notes, &a, "two", Who::Review).unwrap();
+        assert_eq!(fs::read_to_string(&a).unwrap(), "two");
+    }
+
+    #[test]
+    fn symlink_out_of_notes_gets_no_history() {
+        let (t, notes) = setup();
+        let outside = t.path().join("outside.md");
+        fs::write(&outside, "private").unwrap();
+        let link = notes.join("x.md");
+        std::os::unix::fs::symlink(&outside, &link).unwrap();
+        assert!(!snapshot_at(&notes, &link, "new", Who::Review, at(20, 10, 0)).unwrap());
+        assert!(!t.path().join("history").exists());
+        assert!(list_in(&notes, &link).is_err());
+        assert!(read_in(&notes, &link, "20261220T104233120__review").is_err());
     }
 
     #[test]
