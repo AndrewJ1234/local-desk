@@ -121,6 +121,7 @@ mod tests {
         assert!(p.contains("- A\n- B\n"));
         assert!(p.contains(NO_REASON));
         assert!(prompt("X", None, &["A"]).contains("an unknown amount"));
+        assert!(!prompt("AAPL", Some(1.0), &["t"]).contains("About the person"));
     }
 
     #[test]

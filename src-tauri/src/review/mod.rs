@@ -71,13 +71,17 @@ pub fn journal(notes: &Path, monday: NaiveDate) -> String {
     out.chars().take(6000).collect()
 }
 
-pub fn prompt(numbers: &[String], facts: &[String], journal: &str) -> String {
+pub fn prompt(numbers: &[String], facts: &[String], journal: &str, about: Option<&str>) -> String {
+    let about = about.map_or(String::new(), |a| {
+        format!("\n\nAbout the person, in their own words:\n{a}")
+    });
     format!(
         "You review one week of a person's notes. Use only the text below; never invent numbers.\n\
 Answer with JSON only: {{\"summary\": \"...\", \"rules\": [{{\"rule\": \"...\", \"why\": \"...\", \"source\": \"...\"}}]}}\n\
 - summary: at most 90 words, plain text.\n\
-- rules: at most 3, each rule at most 10 words. Base them on the facts, or on complaints repeated in the daily pages (then source is \"daily pages\").\n\n\
+- rules: at most 3, each rule at most 10 words. Base them on the facts, or on complaints repeated in the daily pages (then source is \"daily pages\").{}\n\n\
 Numbers:\n{}\n\nFacts:\n{}\n\nDaily pages:\n{}\n",
+        about,
         numbers.join("\n"),
         facts.join("\n"),
         journal
@@ -117,7 +121,13 @@ pub fn summary_in(
     if let (Some(n), false) = (&old, regenerate) {
         return Ok(n.clone());
     }
-    let raw = ask(&prompt(&numbers, &facts, &journal(notes, monday))).map_err(|e| match e {
+    let raw = ask(&prompt(
+        &numbers,
+        &facts,
+        &journal(notes, monday),
+        crate::about_me::for_prompt(notes).as_deref(),
+    ))
+    .map_err(|e| match e {
         AskError::NotRunning => START_OLLAMA.to_string(),
         AskError::NoModel => PULL_MODEL.to_string(),
         AskError::Failed(s) => format!("Summary failed ({s})."),
@@ -274,7 +284,9 @@ mod tests {
             &["Focus time 15h 24m (+38%)".to_string()],
             &["Reading: kept 1 of 5 this week.".to_string()],
             "## 2026-12-15\ntired",
+            None,
         );
+        assert!(!p.contains("About the person"));
         for s in [
             "Focus time 15h 24m (+38%)",
             "Reading: kept 1 of 5 this week.",
@@ -283,6 +295,30 @@ mod tests {
         ] {
             assert!(p.contains(s), "{s}");
         }
+    }
+
+    #[test]
+    fn prompt_includes_about_me_when_given() {
+        let p = prompt(&[], &[], "j", Some("I am Gang."));
+        assert!(p.contains("About the person, in their own words:\nI am Gang."));
+        assert!(p.find("About the person").unwrap() < p.find("Numbers:").unwrap());
+    }
+
+    #[test]
+    fn summary_sends_about_me_to_the_model() {
+        let t = tempdir().unwrap();
+        fs::write(rules_path(t.path()), "# About me\nI am Gang.\n").unwrap();
+        summary_in(t.path(), mon(), vec![], vec![], false, |p| {
+            assert!(p.contains("About the person, in their own words:\n# About me\nI am Gang."));
+            Ok(ANS.into())
+        })
+        .unwrap();
+        let t = tempdir().unwrap();
+        summary_in(t.path(), mon(), vec![], vec![], false, |p| {
+            assert!(!p.contains("About the person"));
+            Ok(ANS.into())
+        })
+        .unwrap();
     }
 
     #[test]
@@ -336,7 +372,10 @@ mod tests {
         assert_eq!(n.rules.len(), 1);
         assert!(rules_path(t.path()).ends_with("About me.md"));
         let rules = fs::read_to_string(rules_path(t.path())).unwrap();
-        assert_eq!(rules, "# About me\n\n## My rules\n\n- Stop at 11 (from 2026-W51)\n");
+        assert_eq!(
+            rules,
+            "# About me\n\n## My rules\n\n- Stop at 11 (from 2026-W51)\n"
+        );
         assert!(rule_in(t.path(), mon(), "Nope", true).is_err());
         assert_eq!(fs::read_to_string(rules_path(t.path())).unwrap(), rules);
     }
