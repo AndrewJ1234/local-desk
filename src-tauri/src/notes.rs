@@ -56,6 +56,27 @@ pub fn list_dir_in(guard: &PathGuard, path: &Path) -> Result<Vec<Entry>, PathErr
     Ok(out)
 }
 
+/// Names of the real folders directly under `notes`, sorted; hidden folders, the attachments
+/// folder and symlinks are left out (so empty folders still show in the Notes home).
+pub fn list_notes_folders_in(notes: &Path) -> Result<Vec<String>, PathError> {
+    let mut out = Vec::new();
+    for e in fs::read_dir(notes)? {
+        let e = e?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        if e.file_type()?.is_dir() && !name.starts_with('.') && name != crate::attachments::DIR {
+            out.push(name);
+        }
+    }
+    out.sort_by_key(|n| n.to_lowercase());
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn list_notes_folders(state: State<AppState>) -> Result<Vec<String>, PathError> {
+    let notes = state.guard()?.check(&notes_dir())?;
+    list_notes_folders_in(&notes)
+}
+
 pub fn list_notes_in(notes: &Path) -> Result<Vec<NoteMeta>, PathError> {
     fn walk(root: &Path, dir: &Path, out: &mut Vec<NoteMeta>) -> Result<(), PathError> {
         for e in fs::read_dir(dir)? {
@@ -576,6 +597,17 @@ mod tests {
         // A file is not a folder.
         fs::write(n.join("file.md"), "x").unwrap();
         assert!(create_note_in_folder(&g, &n, "file.md", "x").is_err());
+    }
+
+    #[test]
+    fn list_notes_folders_lists_real_visible_folders_only() {
+        let (t, n, _g) = setup();
+        for d in ["Symptoms", "daily", ".git", "attachments"] {
+            fs::create_dir(n.join(d)).unwrap();
+        }
+        fs::write(n.join("top.md"), "x").unwrap();
+        std::os::unix::fs::symlink(t.path(), n.join("link")).unwrap();
+        assert_eq!(list_notes_folders_in(&n).unwrap(), ["daily", "Symptoms"]);
     }
 
     #[test]

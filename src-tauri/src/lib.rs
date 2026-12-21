@@ -161,6 +161,7 @@ pub fn run() {
             notes::create_note,
             notes::create_note_in_notes_folder,
             notes::create_notes_folder,
+            notes::list_notes_folders,
             notes::create_project_file,
             notes::trash_note,
             attachments::attach_bytes,
