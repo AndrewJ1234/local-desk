@@ -99,6 +99,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               publish();
             }}
             onOpenNote={(p) => openPane(ws(), { kind: "editor", path: p })}
+            onToggleHistory={() => setHistory((h) => !h)}
             onOpenTag={(tag) => openPane(ws(), { kind: "timeline", subject: `#${tag}` })}
           />
           <Connections
