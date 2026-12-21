@@ -2,8 +2,9 @@
 use crate::index::db::{Index, IndexError};
 use crate::index::parse;
 use crate::index::thoughts::Kind;
+use chrono::{Local, NaiveDate, NaiveTime, TimeZone};
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 #[derive(Debug, PartialEq, Default)]
@@ -337,6 +338,62 @@ pub fn notes_containing(ix: &Index, notes: &Path, text: &str) -> Result<Vec<Stri
     Ok(out)
 }
 
+#[derive(Serialize, Debug, PartialEq)]
+pub struct DayCounts {
+    pub day: String,
+    pub captures: u32,
+    pub notes: u32,
+}
+
+fn local_midnight_ms(d: NaiveDate) -> i64 {
+    Local
+        .from_local_datetime(&d.and_time(NaiveTime::MIN))
+        .earliest()
+        .map_or(0, |t| t.timestamp_millis())
+}
+
+/// Captures and edited notes per local day, `from..=to`; days with nothing are left out.
+/// Daily pages, `Reviews/` and `About me.md` never count as notes. Reads the index only.
+pub fn day_counts(
+    ix: &Index,
+    from: NaiveDate,
+    to: NaiveDate,
+) -> Result<Vec<DayCounts>, IndexError> {
+    let end = to.succ_opt().unwrap_or(to);
+    let mut st = ix.conn.prepare(
+        "SELECT kind, date_ms FROM thoughts WHERE date_ms >= ?1 AND date_ms < ?2 AND (kind = 'capture' OR \
+         (kind = 'note' AND rel NOT LIKE 'daily/%' AND rel NOT LIKE 'Reviews/%' AND rel <> 'About me.md'))",
+    )?;
+    let rows = st.query_map([local_midnight_ms(from), local_midnight_ms(end)], |r| {
+        Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?))
+    })?;
+    let mut days: BTreeMap<NaiveDate, (u32, u32)> = BTreeMap::new();
+    for row in rows {
+        let (kind, ms) = row?;
+        let Some(day) = Local
+            .timestamp_millis_opt(ms)
+            .earliest()
+            .map(|t| t.date_naive())
+        else {
+            continue;
+        };
+        let e = days.entry(day).or_default();
+        if kind == "capture" {
+            e.0 += 1;
+        } else {
+            e.1 += 1;
+        }
+    }
+    Ok(days
+        .into_iter()
+        .map(|(d, (captures, notes))| DayCounts {
+            day: d.format("%Y-%m-%d").to_string(),
+            captures,
+            notes,
+        })
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -505,6 +562,43 @@ mod tests {
         assert_eq!(h.iter().map(|x| x.date_ms).collect::<Vec<_>>(), [300, 100]);
         let h = timeline(&ix, Path::new("/n"), &parse_query("[[Sam]]")).unwrap();
         assert_eq!(h.len(), 1);
+    }
+
+    #[test]
+    fn day_counts_buckets_captures_and_notes_by_local_day() {
+        use crate::index::thoughts::split;
+        use chrono::{Local, NaiveDate, TimeZone};
+        let ms = |d: u32, h: u32| {
+            Local
+                .with_ymd_and_hms(2026, 12, d, h, 0, 0)
+                .earliest()
+                .unwrap()
+                .timestamp_millis()
+        };
+        let mut ix = Index::open_in_memory().unwrap();
+        let mut put = |rel: &str, content: &str, mtime: i64| {
+            ix.replace_file(rel, mtime, &split(rel, content, mtime))
+                .unwrap()
+        };
+        put(
+            "daily/2026-12-15.md",
+            "# Tuesday\n\n## Captured\n- 09:12 one\n- 11:40 two\n\n## Plans\nWalk more\n",
+            ms(15, 12),
+        );
+        put("Ideas.md", "# Ideas\nsomething", ms(16, 12));
+        put("Reviews/2026-W51.md", "# Review\ntext", ms(16, 12));
+        put("About me.md", "# About me\ntext", ms(16, 12));
+        put("Old.md", "# Old\ntext", ms(1, 12));
+        let d = |day| NaiveDate::from_ymd_opt(2026, 12, day).unwrap();
+        let day = |s: &str, captures, notes| DayCounts {
+            day: s.into(),
+            captures,
+            notes,
+        };
+        assert_eq!(
+            day_counts(&ix, d(14), d(20)).unwrap(),
+            [day("2026-12-15", 2, 0), day("2026-12-16", 0, 1)]
+        );
     }
 
     #[test]

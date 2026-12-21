@@ -26,6 +26,8 @@ import {
 import { CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/menu";
 import { basename, confirmClose, isPanelDirty, openPane, registerExtraApi, registerWorkspaceApi, terminalTitle, toggleBottomTerminal, unregisterExtraApi, unregisterWorkspaceApi, workspaceApi, type PaneParams } from "./panes";
 import { appActionHandlers } from "./appActionHandlers";
+import { ZoomHint } from "./ZoomHint";
+import { restoreZoom } from "./zoom";
 import { keyFor, registerAppActions, runAppAction } from "./appActions";
 import { emit } from "../lib/events";
 import { addProject, loadProjects, projectName, removeProject, saveProjects, setColor, type Project } from "../code/projects";
@@ -575,6 +577,8 @@ export function Shell() {
     }).catch(console.error);
   }, []);
 
+  useEffect(restoreZoom, []);
+
   // File and View menu actions (src/actions.json), sent by the native menu so they work while a web page has focus.
   useEffect(() => {
     registerAppActions(
@@ -620,6 +624,7 @@ export function Shell() {
 
   return (
     <div className="shell">
+      <ZoomHint />
       <WorkspaceTabs active={active} onSelect={switchTo} />
       <div className="shell-main">
         <div className="workspace-stack">

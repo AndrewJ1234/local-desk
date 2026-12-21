@@ -1,0 +1,80 @@
+/* Weekly Review (mockups H / G). Sits on Today's page tokens; flat sections, no tiles. */
+.review-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 18px; }
+.review-head h1 { margin: 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.review-nav { display: flex; align-items: baseline; gap: 4px; color: var(--faint); font-size: 12px; font-variant-numeric: tabular-nums; }
+.review-tools { display: flex; align-items: center; gap: 12px; margin-left: auto; font-size: 12px; }
+.review-toggle { display: flex; align-items: center; gap: 8px; }
+
+/* Text-only controls: no fill at rest, neutral grey on hover. */
+.review-quiet { padding: 1px 4px; background: none; color: var(--faint); font-size: 12px; }
+.review-quiet:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.review-quiet:disabled, .review-quiet:disabled:hover { background: none; }
+.review-quiet[aria-pressed="true"] { color: var(--text); }
+.review-quiet kbd { cursor: inherit; }
+
+.review-sec { margin-top: 22px; }
+.review-sec .today-label { margin-bottom: 6px; }
+.review-empty { margin: 28px 0; color: var(--muted); }
+.review-num { font-variant-numeric: tabular-nums; }
+.review-muted { color: var(--muted); }
+.review-faint { color: var(--faint); }
+.review-grow { flex: 1; min-width: 0; }
+
+/* Numbers row: four columns, wraps to two when narrow. */
+.review-stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); gap: 4px 28px; }
+.review-stat { min-width: 0; }
+.review-stat-label { color: var(--faint); font-size: 11px; }
+.review-stat-value { margin-top: 2px; font-size: 22px; font-weight: 500; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.review-change { margin-left: 8px; color: var(--muted); font-size: 12px; font-weight: 400; }
+.review-sentence { min-height: 34px; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 17px; }
+.review-stat .line-graph { padding: 4px 0 0; }
+
+.review-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 0 36px; align-items: start; }
+@media (max-width: 760px) { .review-cols { grid-template-columns: minmax(0, 1fr); } }
+
+/* Heatmap: 5 neutral steps; rows on a limit/less habit use the caution color. */
+.review-heat { border-spacing: 3px; margin-left: -3px; }
+.review-heat th { font-weight: 400; text-align: left; }
+.review-heat-name { max-width: 110px; padding-right: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); font-size: 12px; }
+.review-cell { width: 28px; height: 16px; padding: 0; border-radius: 2px; }
+.review-cell.l0 { background: rgba(var(--tint), 0.04); }
+.review-cell.l1 { background: rgba(var(--tint), 0.14); }
+.review-cell.l2 { background: rgba(var(--tint), 0.3); }
+.review-cell.l3 { background: rgba(var(--tint), 0.5); }
+.review-cell.l4 { background: rgba(var(--tint), 0.78); }
+.caution .review-cell.l1 { background: color-mix(in srgb, var(--caution) 22%, transparent); }
+.caution .review-cell.l2 { background: color-mix(in srgb, var(--caution) 42%, transparent); }
+.caution .review-cell.l3 { background: color-mix(in srgb, var(--caution) 64%, transparent); }
+.caution .review-cell.l4 { background: color-mix(in srgb, var(--caution) 88%, transparent); }
+.caution .review-heat-name { color: var(--caution); }
+.review-heat-total { padding-left: 10px; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.review-heat-day { color: var(--faint); font-size: 10px; text-align: center; }
+
+/* Habit and spending rows. */
+.review-row { display: flex; align-items: center; gap: 10px; min-height: 26px; font-size: 13px; }
+.review-dots { display: flex; gap: 4px; }
+.review-dots i { width: 7px; height: 7px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--border-strong); }
+.review-dots i.on { background: var(--muted); box-shadow: none; }
+.review-count { width: 34px; color: var(--faint); font-size: 12px; text-align: right; }
+
+/* Summary: model text, always tagged. */
+.review-summary { max-width: 720px; margin: 0; color: var(--muted); line-height: 1.55; -webkit-user-select: text; user-select: text; }
+.review-tag { margin-left: 6px; padding: 0 4px; border: 1px solid var(--border); border-radius: 3px; color: var(--faint); font-size: 10px; vertical-align: 1px; }
+.review-link { margin-left: 8px; padding: 0; background: none; color: var(--link); font-size: 12px; }
+.review-link:hover { background: none; text-decoration: underline; }
+
+/* Rule rows: hairline between, small bordered buttons. */
+.review-rule { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.review-why { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; }
+.review-btn { flex: none; padding: 2px 8px; border: 1px solid var(--border); background: none; color: var(--muted); font-size: 12px; }
+.review-btn:hover { background: var(--hover); color: var(--text); }
+.review-btn:disabled, .review-btn:disabled:hover { background: none; color: var(--muted); }
+.review-foot { margin: 10px 0 0; color: var(--faint); font-size: 11px; }
+
+/* Today header entry: quiet text link to the Weekly Review. */
+.today-week-link { color: var(--faint); font-size: 13px; }
+.today-week-link:hover { color: var(--text); background: none; }
+
+/* "Used About me" line: faint, opens the note. */
+.review-used { display: block; margin-top: 6px; padding: 0; background: none; color: var(--faint); font-size: 11px; }
+.review-used:hover { background: none; color: var(--muted); text-decoration: underline; }

@@ -1,5 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { BrowserData, SpaceColor } from "../browser/tabs";
+import type { DayCounts } from "../review/numbers";
+
+export type { DayCounts } from "../review/numbers";
 
 export interface Settings {
   project_dir: string | null;
@@ -54,6 +57,7 @@ export const searchCode = (projects: string[], query: string) =>
 export const readText = (path: string) => invoke<string>("read_text", { path });
 export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
+export const setZoom = (factor: number) => invoke<void>("set_zoom", { factor });
 export const createNote = (name: string) => invoke<string>("create_note", { name });
 export const createNoteInFolder = (folder: string, name: string) => invoke<string>("create_note_in_notes_folder", { folder, name });
 export const createNotesFolder = (name: string) => invoke<void>("create_notes_folder", { name });
@@ -417,6 +421,23 @@ export const browserFocusMain = () => invoke<void>("browser_focus_main");
 export const browserVisible = (id: number | null) => invoke<void>("browser_visible", { id });
 export const onBrowserPage = (cb: (p: BrowserPage) => void): Promise<UnlistenFn> =>
   listen<BrowserPage>("browser://page", (e) => cb(e.payload));
+export type Threat = "malware" | "phishing";
+/** A tab was refused a known malware or scam site; `first`: as its first page (else maybe an iframe). */
+export interface BrowserBlocked {
+  id: number;
+  url: string;
+  threat: Threat;
+  first: boolean;
+}
+export const onBrowserBlocked = (cb: (b: BrowserBlocked) => void): Promise<UnlistenFn> =>
+  listen<BrowserBlocked>("browser://blocked", (e) => cb(e.payload));
+/** A tab's https load found no secure connection (TLS failure or nothing on https). */
+export const onBrowserInsecure = (cb: (b: { id: number; url: string }) => void): Promise<UnlistenFn> =>
+  listen<{ id: number; url: string }>("browser://insecure", (e) => cb(e.payload));
+/** Loads the tab's address over http; its host stays allowed until the app quits. */
+export const browserAllowHttp = (id: number, url: string) => invoke<void>("browser_allow_http", { id, url });
+/** Opens a blocked host anyway until the app quits. */
+export const browserAllowSite = (host: string) => invoke<void>("browser_allow_site", { host });
 /** A tab went Back past its first page: Rust cleared its stored address. */
 export const onBrowserStart = (cb: (id: number) => void): Promise<UnlistenFn> =>
   listen<number>("browser://start", (e) => cb(e.payload));
@@ -499,3 +520,26 @@ export const reminderDelete = (id: string) => invoke<void>("reminder_delete", { 
 export const remindersDone = (ids: string[]) => invoke<string[]>("reminders_done", { ids });
 /** Opens or creates `meetings/<date> <title>.md` in the notes folder; returns its path. */
 export const meetingNote = (date: string, title: string) => invoke<string>("meeting_note", { date, title });
+
+// Weekly Review. Local AI only (Ollama, loopback, Rust side); week starts are Monday ISO dates.
+export interface ReviewRule {
+  rule: string;
+  why: string;
+  source: string;
+}
+export interface ReviewNote {
+  week: string;
+  summary: string;
+  numbers: string[];
+  rules: ReviewRule[];
+  added: string[];
+  dismissed: string[];
+}
+export const reviewCounts = (from: string, to: string) => invoke<DayCounts[]>("review_counts", { from, to });
+export const reviewLoad = (weekStart: string) => invoke<ReviewNote | null>("review_load", { weekStart });
+export const reviewSummary = (weekStart: string, numbers: string[], facts: string[], regenerate: boolean) =>
+  invoke<ReviewNote>("review_summary", { weekStart, numbers, facts, regenerate });
+export const reviewRule = (weekStart: string, rule: string, add: boolean) =>
+  invoke<ReviewNote>("review_rule", { weekStart, rule, add });
+export const aboutMeOpen = () => invoke<string>("about_me_open");
+export const aboutMeStatus = () => invoke<{ rules: number; cut: boolean } | null>("about_me_status");

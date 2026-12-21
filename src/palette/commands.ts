@@ -13,6 +13,8 @@ import { signInToGitHub } from "../github/signIn";
 import { openWelcomePane } from "../onboarding/welcome";
 import { startTour } from "../onboarding/tour";
 import { checkFromPalette } from "../settings/updates";
+import { openReview } from "../review/open";
+import { openAboutMe } from "../aboutMe/open";
 
 async function newNote(name: string): Promise<void> {
   try {
@@ -133,6 +135,8 @@ export const COMMANDS: Command[] = [
     run: openWelcomePane,
   },
   { id: "help-tour", label: "Help: Start Tour", run: startTour },
+  { id: "review-week", label: "Review: This week", run: openReview },
+  { id: "about-me-open", label: "About me: Open", run: openAboutMe },
   { id: "check-updates", label: "Check for Updates", run: () => checkFromPalette() },
   {
     id: "new-terminal",

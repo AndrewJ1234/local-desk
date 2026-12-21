@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as api from "../lib/api";
+import { openAboutMe } from "../aboutMe/open";
 import type { Settings } from "../lib/api";
 import { emit, on } from "../lib/events";
 import { shell } from "../shell/actions";
@@ -158,6 +159,9 @@ export function SettingsPane() {
                 <input className="note-filter settings-input" value={ai} aria-label="AI command" placeholder="claude"
                   onChange={(e) => { setAi(e.target.value); setAiErr(null); }}
                   onBlur={() => void saveAi()} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+              </Row>
+              <Row label="About me" hint="A note the weekly review reads, on this Mac only">
+                <button className="browser-pill" onClick={() => void openAboutMe()}>Open</button>
               </Row>
             </Group>
           </>

@@ -110,7 +110,7 @@ const HTTP_MODULES: &[(&str, Option<&[&str]>)] = &[
         ]),
     ),
     // Local AI (vision §6.4): loopback Ollama only; never another host.
-    ("src/markets/summary.rs", Some(&["http://127.0.0.1:11434/"])),
+    ("src/ollama.rs", Some(&["http://127.0.0.1:11434/"])),
 ];
 
 /// Cargo.lock lists crates for every platform (tauri pulls reqwest only for Windows/Android),
@@ -381,6 +381,13 @@ fn browser_module_scripts_and_events_are_fixed() {
                 "{f}: browser eval with a non-fixed script"
             );
         }
+        // The one page script is the fixed link cleaner (no IPC; see https.rs tests).
+        for (i, _) in src.match_indices(".initialization_script") {
+            assert!(
+                src[i..].starts_with(".initialization_script(https::link_script())"),
+                "{f}: browser page script other than the link cleaner"
+            );
+        }
         assert!(
             !src.contains(".emit("),
             "{f}: browser events must use emit_to the main webview"
@@ -392,6 +399,12 @@ fn browser_module_scripts_and_events_are_fixed() {
     }
     let src = read("src/browser/mod.rs");
     assert!(src.contains("EventTarget::webview(\"main\")"));
+    // Browser tabs are refused every site permission (camera, microphone, ...).
+    // On its own line of a builder chain, so a commented-out call fails.
+    assert!(
+        src.lines()
+            .any(|l| l.trim() == ".on_permission_request(|_, _| PermissionResponse::Deny)")
+    );
 }
 
 /// The ad-block lists are bundled files, never fetched: no HTTP client or URL loading in the
@@ -413,6 +426,24 @@ fn adblock_lists_are_bundled_never_fetched() {
     for list in ["easylist.txt", "easyprivacy.txt"] {
         assert!(
             convert.contains(&format!("include_str!(\"../../../adblock/{list}\")")),
+            "{list} must be bundled with include_str!"
+        );
+    }
+}
+
+/// The malware and scam lists are bundled files, checked on this Mac, never fetched.
+#[test]
+fn safety_lists_are_bundled_never_fetched() {
+    let src = read("src/browser/safety.rs");
+    for word in HTTP_CRATES
+        .iter()
+        .chain(&["http::", "NSURLSession", "NSURLConnection"])
+    {
+        assert!(!src.contains(word), "safety.rs uses {word}");
+    }
+    for list in ["urlhaus-filter-domains.txt", "phishing-filter-domains.txt"] {
+        assert!(
+            src.contains(&format!("include_str!(\"../../safety/{list}\")")),
             "{list} must be bundled with include_str!"
         );
     }

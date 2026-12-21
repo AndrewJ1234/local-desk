@@ -22,6 +22,11 @@ import {
   onIndexChanged,
   onBrowserPage,
   onBrowserStart,
+  onBrowserBlocked,
+  onBrowserInsecure,
+  browserAllowSite,
+  browserAllowHttp,
+  type BrowserBlocked,
   onMenuBrowser,
   type Rect,
 } from "../lib/api";
@@ -43,10 +48,12 @@ import { setBrowserActions, setBrowserEntries } from "./store";
 import { basename } from "../shell/panes";
 import { on } from "../lib/events";
 import { NotePicker } from "./NotePicker";
+import { BlockedPage, type Stop } from "./BlockedPage";
 import { NoteBeside } from "./NoteBeside";
 import { NewTabHome } from "./NewTabHome";
 import { NOTE_DEFAULT, clampNoteWidth } from "./noteWidth";
 import { flushThen } from "./flush";
+import { toPoints } from "../shell/zoom";
 import type { NoteEditorHandle } from "../notes/NoteEditor";
 
 function stored(key: string): string | null {
@@ -66,7 +73,7 @@ function store(key: string, value: string) {
 
 function rectOf(el: HTMLElement): Rect {
   const r = el.getBoundingClientRect();
-  return { x: r.left, y: r.top, w: r.width, h: r.height };
+  return { x: toPoints(r.left), y: toPoints(r.top), w: toPoints(r.width), h: toPoints(r.height) };
 }
 
 function typing(el: Element | null): boolean {
@@ -233,7 +240,15 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   // Folders pop-up: from the toolbar button (this space's folders) or the badge (folders holding this page).
   const [foldersAt, setFoldersAt] = useState<{ at: DOMRect; badge: boolean } | null>(null);
   // The page draws above the DOM, so it hides while the space or folders menu is open.
-  const shown = active && !covered && box === null && !saving && !picking && spaceAt === null && foldersAt === null;
+  // Tabs refused a known bad site, by tab id: the block page shows instead of the page.
+  // Cleared when the tab's webview opens again, navigates, or goes back to the new tab page; a
+  // closed tab's entry stays unseen until its id opens again.
+  type Stopped = Omit<BrowserBlocked, "threat"> & { stop: Stop };
+  const [blocked, setBlocked] = useState<Record<number, Stopped>>({});
+  const unblock = (id: number) => setBlocked(({ [id]: _, ...rest }) => rest);
+  const blockHere = openIds.has(visible) ? blocked[visible] : undefined;
+  const shown =
+    active && !covered && box === null && !saving && !picking && spaceAt === null && foldersAt === null && !blockHere;
   const shownRef = useRef(shown);
   shownRef.current = shown;
   const activeRef = useRef(active);
@@ -265,6 +280,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       open.current.delete(id);
     }
     if (plan.open !== null) {
+      unblock(plan.open);
       await browserOpen(plan.open, t.url, rectOf(page.current!));
       open.current.add(plan.open);
       if (!shownRef.current) await browserPlace(plan.open, null);
@@ -642,6 +658,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const nav = (action: "back" | "forward" | "reload") =>
     run(async () => {
       const id = visibleRef.current;
+      unblock(id);
       if (open.current.has(id)) await browserNav(id, action);
     });
 
@@ -649,6 +666,7 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
   const go = (input: string) =>
     run(async () => {
       const id = visibleRef.current;
+      unblock(id);
       if (open.current.has(id)) {
         await browserGo(id, input);
       } else {
@@ -710,11 +728,50 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
     return () => void unlisten.then((f) => f());
   }, []);
 
+  useEffect(() => {
+    const stopped = (s: Stopped) => setBlocked((m) => ({ ...m, [s.id]: s }));
+    const unlisten = onBrowserBlocked(({ threat, ...b }) => stopped({ ...b, stop: threat }));
+    // A failed main-frame load: the tab keeps the page it had, if any.
+    const unlistenInsecure = onBrowserInsecure((b) => stopped({ ...b, stop: "insecure", first: true }));
+    return () => {
+      void unlisten.then((f) => f());
+      void unlistenInsecure.then((f) => f());
+    };
+  }, []);
+
+  // Block page "Go back": the refused load never started, so the tab still shows its page;
+  // refused as the first page of an empty tab, it closes its blank webview and shows the new
+  // tab page (a stored tab refused on waking keeps its blank webview and address).
+  const leaveBlocked = (b: Stopped) =>
+    run(async () => {
+      const id = b.id;
+      unblock(id);
+      if (b.first && url === "" && open.current.has(id)) {
+        await browserClose(id);
+        open.current.delete(id);
+        setOpenIds(new Set(open.current));
+        await browserVisible(id);
+      }
+    });
+  // "Open anyway": the first page opens; later the refused load may be an iframe, so the page
+  // reloads with the site allowed (a refused link then works on the next click).
+  const openAnyway = (b: Stopped) =>
+    run(async () => {
+      if (b.stop === "insecure") {
+        unblock(b.id);
+        return browserAllowHttp(b.id, b.url);
+      }
+      await browserAllowSite(hostOf(b.url) ?? "");
+      if (b.first) go(b.url);
+      else nav("reload");
+    });
+
   // Back went past a tab's first page: close its webview so the new tab page shows, with an
   // undo for a stray swipe.
   useEffect(() => {
     const unlisten = onBrowserStart((id) =>
       run(async () => {
+        unblock(id);
         const was = [...(dataRef.current?.tabs ?? []), ...privRef.current].find((t) => t.id === id)?.url ?? "";
         if (open.current.has(id)) await browserClose(id);
         open.current.delete(id);
@@ -1001,8 +1058,17 @@ export function BrowserView({ active, covered }: { active: boolean; covered: boo
       )}
       <div className="browser-row" ref={rowRef}>
       <div className={`browser-page${data && tab && !live ? " has-cards" : ""}`} ref={page}>
-        {data && tab && !live && <NewTabHome key={tab.id} onGo={go} onOpenNew={addTab} />}
-        {data && tab && !live && (
+        {blockHere && (
+          <BlockedPage
+            url={blockHere.url}
+            stop={blockHere.stop}
+            first={blockHere.first}
+            onBack={() => leaveBlocked(blockHere)}
+            onOpenAnyway={() => openAnyway(blockHere)}
+          />
+        )}
+        {data && tab && !live && !blockHere && <NewTabHome key={tab.id} onGo={go} onOpenNew={addTab} />}
+        {data && tab && !live && !blockHere && (
           <FolderCards
             space={currentSpace?.name ?? ""}
             folders={spaceFolders(data, visibleSpace)}

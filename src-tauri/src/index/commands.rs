@@ -1,7 +1,7 @@
 //! Read-only index commands for the main window. Paths from the UI pass the notes guard.
 use crate::index::IndexState;
 use crate::index::db::{Index, IndexError};
-use crate::index::query::{self, Connections, Graph, Hit};
+use crate::index::query::{self, Connections, DayCounts, Graph, Hit};
 use crate::paths::{PathError, PathGuard, notes_dir};
 use std::path::Path;
 use tauri::{AppHandle, Manager};
@@ -86,4 +86,16 @@ mod tests {
         ));
         assert!(rel_in(&notes, &notes.join("../secret.md")).is_err());
     }
+}
+
+/// Captures and edited notes per local day, `from..=to` (YYYY-MM-DD). Reads the index only.
+#[tauri::command]
+pub fn review_counts(
+    app: AppHandle,
+    from: String,
+    to: String,
+) -> Result<Vec<DayCounts>, IndexError> {
+    let day = |s: &str| crate::habits::parse_day(s).map_err(IndexError::Db);
+    let (from, to) = (day(&from)?, day(&to)?);
+    with_index(&app, |ix| query::day_counts(ix, from, to))
 }
