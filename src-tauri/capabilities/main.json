@@ -19,6 +19,7 @@
     "allow-read-text",
     "allow-write-text",
     "allow-create-note",
+    "allow-set-zoom",
     "allow-create-project-file",
     "allow-trash-note",
     "allow-share-note",
