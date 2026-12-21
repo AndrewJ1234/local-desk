@@ -418,6 +418,24 @@ fn adblock_lists_are_bundled_never_fetched() {
     }
 }
 
+/// The malware and scam lists are bundled files, checked on this Mac, never fetched.
+#[test]
+fn safety_lists_are_bundled_never_fetched() {
+    let src = read("src/browser/safety.rs");
+    for word in HTTP_CRATES
+        .iter()
+        .chain(&["http::", "NSURLSession", "NSURLConnection"])
+    {
+        assert!(!src.contains(word), "safety.rs uses {word}");
+    }
+    for list in ["urlhaus-filter-domains.txt", "phishing-filter-domains.txt"] {
+        assert!(
+            src.contains(&format!("include_str!(\"../../safety/{list}\")")),
+            "{list} must be bundled with include_str!"
+        );
+    }
+}
+
 #[test]
 fn capture_window_capability_is_minimal() {
     let cap = capability("capture.json");

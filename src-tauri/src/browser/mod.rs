@@ -3,10 +3,13 @@
 //! scripts other than the fixed history calls, and no app events.
 pub mod adblock;
 pub mod db;
+pub mod safety;
 pub mod tabs;
 
 use serde::{Deserialize, Serialize};
+use std::sync::Arc;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::{
     AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, Url, Webview,
@@ -37,6 +40,16 @@ struct Page {
     id: u32,
     url: String,
     title: Option<String>,
+}
+
+/// `browser://blocked`: a tab tried to open a known malware or scam site; it was refused.
+#[derive(Serialize, Clone)]
+struct Blocked {
+    id: u32,
+    url: String,
+    threat: safety::Threat,
+    /// Nothing has loaded in the tab yet, so this was the main page.
+    first: bool,
 }
 
 fn send_page(app: &AppHandle, id: u32, url: String, title: Option<String>) {
@@ -94,11 +107,37 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
     let url = search_or_url(&input)?;
     let window = app.get_window("main").ok_or("no main window")?;
     let (load_app, title_app, popup_app) = (app.clone(), app.clone(), app.clone());
+    let nav_app = app.clone();
+    // Whether a page has started in this webview (main frame, at commit): until then a
+    // refused load is the tab's first page (an iframe needs a page around it).
+    let loaded = Arc::new(AtomicBool::new(false));
+    let loaded_nav = loaded.clone();
     // Opens at about:blank so the ad-block lists are on before the first real load.
     let blank = Url::parse("about:blank").map_err(|e| e.to_string())?;
     let builder = WebviewBuilder::new(label(id), WebviewUrl::External(blank))
         .incognito(is_private(id))
-        .on_navigation(allowed_nav)
+        // Every frame's navigations: a known bad site is refused and the UI shows the block
+        // page. wry does not say which frame, so after the first load the refused one may be
+        // an iframe: `first` tells the UI which case it is in.
+        .on_navigation(move |url| {
+            if !allowed_nav(url) {
+                return false;
+            }
+            let Some(threat) = safety::threat(&adblock::host_of(url)) else {
+                return true;
+            };
+            let _ = nav_app.emit_to(
+                EventTarget::webview("main"),
+                "browser://blocked",
+                Blocked {
+                    id,
+                    url: url.to_string(),
+                    threat,
+                    first: !loaded_nav.load(Ordering::Relaxed),
+                },
+            );
+            false
+        })
         .on_download(|_, _| false)
         // Links that ask for a new window open in the same tab.
         .on_new_window(move |url, _| {
@@ -120,6 +159,7 @@ pub fn browser_open(app: AppHandle, id: u32, input: String, rect: Rect) -> Resul
             // the real address.
             let host = adblock::host_of(load.url());
             if load.event() == PageLoadEvent::Started && !host.is_empty() {
+                loaded.store(true, Ordering::Relaxed);
                 adblock::attach_for(&w, &host);
             }
             if load.event() != PageLoadEvent::Finished {
@@ -245,6 +285,12 @@ pub fn browser_nav(app: AppHandle, id: u32, action: Nav) -> Result<(), String> {
         Nav::Reload => w.reload(),
     }
     .map_err(|e| e.to_string())
+}
+
+/// Opens a blocked site anyway, for this session only (the owner clicked "Open anyway").
+#[tauri::command]
+pub fn browser_allow_site(host: String) {
+    safety::allow(&host);
 }
 
 /// Puts a tab to sleep: closes its page; the tab row stays. No page open is fine.
