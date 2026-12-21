@@ -1,5 +1,6 @@
 //! The owner's `notes/About me.md`: read-only for the Weekly Review prompt (local model only).
 
+use crate::paths::notes_dir;
 use crate::review::rules_path;
 use serde::Serialize;
 use std::fs::OpenOptions;
@@ -74,6 +75,16 @@ pub fn open_in(notes: &Path) -> Result<PathBuf, String> {
         Err(e) => return Err(format!("Could not create About me ({e}).")),
     }
     Ok(path)
+}
+
+#[tauri::command]
+pub fn about_me_open() -> Result<String, String> {
+    open_in(&notes_dir()).map(|p| p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn about_me_status() -> Option<Used> {
+    read_in(&notes_dir()).map(|(_, u)| u)
 }
 
 #[cfg(test)]
