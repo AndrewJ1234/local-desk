@@ -48,3 +48,6 @@ export const restoreZoom = () => {
 };
 export const zoomBy = (dir: 1 | -1) => apply(stepZoom(level, dir), true);
 export const zoomReset = () => apply(1, true);
+
+/** CSS pixels (what the page measures) to window points (what native views use): page zoom scales them. */
+export const toPoints = (css: number, zoom = level): number => css * zoom;

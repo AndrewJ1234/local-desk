@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ZOOM_STEPS, parseZoom, stepZoom } from "./zoom";
+import { ZOOM_STEPS, parseZoom, stepZoom, toPoints } from "./zoom";
 
 describe("zoom", () => {
   it("parseZoom keeps only known steps", () => {
@@ -22,5 +22,9 @@ describe("zoom", () => {
     for (let i = 1; i < ZOOM_STEPS.length - 1; i++) {
       expect(stepZoom(stepZoom(ZOOM_STEPS[i], 1), -1)).toBe(ZOOM_STEPS[i]);
     }
+  });
+  it("toPoints scales CSS pixels by the zoom", () => {
+    expect(toPoints(100, 1.5)).toBe(150);
+    expect(toPoints(100, 0.75)).toBe(75);
   });
 });
