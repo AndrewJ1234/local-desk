@@ -9,7 +9,9 @@ import { setNoteStats } from "../shell/noteStats";
 import { languageName, setEditorStatus, type EditorStatus } from "../code/editorStatus";
 import { lspTarget } from "../code/lsp";
 import { Connections } from "../notes/Connections";
+import { HistoryPanel } from "../notes/history/HistoryPanel";
 import { adjacentDaily, isDailyPath } from "../notes/daily";
+import { isMarkdownPath } from "../notes/links";
 
 type EditorParams = Extract<PaneParams, { kind: "editor" }>;
 
@@ -45,6 +47,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
   const path = props.params.path;
   const root = useContext(TabRoot);
   const [dirty, setDirty] = useState(false);
+  const [history, setHistory] = useState(false);
   const ws = () => workspaceOf(props.api.id) ?? "notes";
 
   useEffect(() => {
@@ -76,31 +79,36 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
   return (
     <div className="editor-pane">
       {isDailyPath(path) && <DailyNav path={path} open={(p) => openPane(ws(), { kind: "editor", path: p })} />}
-      <NoteEditor
-        path={path}
-        root={root}
-        line={props.params.line}
-        onDirty={setDirty}
-        onText={(text) => {
-          stats.current = wordStats(text);
-          publish();
-        }}
-        onStatus={(s) => {
-          const target = root ? lspTarget(path) : null;
-          codeStatus.current = {
-            ...s,
-            lang: root && target ? { language: target.language, name: languageName(target.language, path), root } : null,
-          };
-          publish();
-        }}
-        onOpenNote={(p) => openPane(ws(), { kind: "editor", path: p })}
-        onOpenTag={(tag) => openPane(ws(), { kind: "timeline", subject: `#${tag}` })}
-      />
-      <Connections
-        path={path}
-        onOpen={(h) => openPane(ws(), { kind: "editor", path: h.path, line: h.line })}
-        onShowMap={() => openPane(ws(), { kind: "graph", focus: path }, "right")}
-      />
+      <div className="editor-row">
+        <div className="editor-main">
+          <NoteEditor
+            path={path}
+            root={root}
+            line={props.params.line}
+            onDirty={setDirty}
+            onText={(text) => {
+              stats.current = wordStats(text);
+              publish();
+            }}
+            onStatus={(s) => {
+              const target = root ? lspTarget(path) : null;
+              codeStatus.current = {
+                ...s,
+                lang: root && target ? { language: target.language, name: languageName(target.language, path), root } : null,
+              };
+              publish();
+            }}
+            onOpenNote={(p) => openPane(ws(), { kind: "editor", path: p })}
+            onOpenTag={(tag) => openPane(ws(), { kind: "timeline", subject: `#${tag}` })}
+          />
+          <Connections
+            path={path}
+            onOpen={(h) => openPane(ws(), { kind: "editor", path: h.path, line: h.line })}
+            onShowMap={() => openPane(ws(), { kind: "graph", focus: path }, "right")}
+          />
+        </div>
+        {history && isMarkdownPath(path) && <HistoryPanel path={path} onClose={() => setHistory(false)} />}
+      </div>
     </div>
   );
 }

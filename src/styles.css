@@ -1996,3 +1996,52 @@ html.capture-root, html.capture-root body { background: transparent; }
   color: var(--muted);
 }
 .note-pick-empty { color: var(--faint); }
+
+/* Note history: quiet panel to the right of the editor. */
+.editor-row { flex: 1; display: flex; min-height: 0; }
+.editor-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.history {
+  flex: none;
+  width: 280px;
+  display: flex;
+  flex-direction: column;
+  background: var(--sidebar);
+  border-left: 1px solid var(--border);
+  outline: none;
+  font-size: 12px;
+}
+.history-head { padding: 10px 12px 6px; }
+.history-title { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.history-sub, .history-empty { color: var(--faint); font-size: 11.5px; }
+.history-empty { padding: 8px 12px; }
+.history-error { padding: 4px 12px; color: var(--danger-text); font-size: 11.5px; }
+.history-list { list-style: none; margin: 0; padding: 0 6px 6px; max-height: 40%; overflow: auto; flex: none; }
+.history-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  cursor: default;
+}
+.history-list li:hover { background: var(--hover); }
+.history-list li.sel { background: var(--pressed); color: var(--text); }
+.history-who { color: var(--faint); }
+.history-preview {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 12px;
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.history-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.history-line.back { background: color-mix(in srgb, var(--git-new) 14%, transparent); color: var(--text); }
+.history-line.gone { text-decoration: line-through; color: var(--faint); }
+.history-foot { padding: 8px 12px; border-top: 1px solid var(--border); }
+.history-foot button { color: var(--muted); border: 1px solid var(--border); border-radius: var(--radius); padding: 2px 8px; font-size: 12px; background: none; }
+.history-foot button:hover { background: var(--hover); color: var(--text); }
