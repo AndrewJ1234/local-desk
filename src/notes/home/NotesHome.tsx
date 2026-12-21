@@ -31,15 +31,19 @@ export function NotesHome() {
   const editor = useRef<NoteEditorHandle | null>(null);
   const filterRef = useRef<HTMLInputElement>(null);
 
-  const reload = () =>
-    Promise.all([api.notesTable(), api.listNotesFolders()]).then(
+  const latest = useRef(0); // only the newest reload may write: a slow older one must not undo a fresh note
+  const reload = () => {
+    const mine = ++latest.current;
+    return Promise.all([api.notesTable(), api.listNotesFolders()]).then(
       ([r, f]) => {
+        if (mine !== latest.current) return;
         setRows(r);
         setOnDisk(f);
         setError(null);
       },
-      (e) => setError(api.errorText(e)),
+      (e) => mine === latest.current && setError(api.errorText(e)),
     );
+  };
 
   useEffect(() => {
     let disposed = false;
