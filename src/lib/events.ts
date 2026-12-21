@@ -17,7 +17,8 @@ export type AppEvent =
   | "browser-new-tab" // ⌘T in the Browser
   | "browser-close-tab" // ⌘W in the Browser
   | "send-task-to-reminders" // palette: send the task line under the cursor to Reminders
-  | "share-note"; // palette: open the macOS Share menu for the focused note
+  | "share-note" // palette: open the macOS Share menu for the focused note
+  | "note-history"; // palette: toggle the History panel of the focused note
 
 const name = (e: AppEvent) => `big-app://${e}`;
 

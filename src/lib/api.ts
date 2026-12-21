@@ -541,5 +541,15 @@ export const reviewSummary = (weekStart: string, numbers: string[], facts: strin
   invoke<ReviewNote>("review_summary", { weekStart, numbers, facts, regenerate });
 export const reviewRule = (weekStart: string, rule: string, add: boolean) =>
   invoke<ReviewNote>("review_rule", { weekStart, rule, add });
+/** One kept earlier version of a note; `at` is local "YYYY-MM-DDTHH:MM:SS", `who` the change that replaced it. */
+export interface NoteVersion {
+  id: string;
+  who: string;
+  at: string;
+}
+/** Versions of a note, newest first. */
+export const historyList = (path: string) => invoke<NoteVersion[]>("history_list", { path });
+export const historyRead = (path: string, id: string) => invoke<string>("history_read", { path, id });
+export const historyRestore = (path: string, id: string) => invoke<void>("history_restore", { path, id });
 export const aboutMeOpen = () => invoke<string>("about_me_open");
 export const aboutMeStatus = () => invoke<{ rules: number; cut: boolean } | null>("about_me_status");

@@ -320,9 +320,25 @@ pub fn read_text(state: State<AppState>, path: String) -> Result<String, PathErr
     read_text_in(&state.guard()?, Path::new(&path))
 }
 
+/// The editor's save: files in the notes folder keep a version first; code-project files do not.
+pub fn write_note_or_file(
+    notes: &Path,
+    guard: &PathGuard,
+    path: &Path,
+    content: &str,
+) -> Result<(), PathError> {
+    let p = guard.check(path)?;
+    match notes.canonicalize() {
+        Ok(n) if p.starts_with(&n) => {
+            crate::history::save(notes, &p, content, crate::history::Who::Editor)
+        }
+        _ => write_atomic(&p, content),
+    }
+}
+
 #[tauri::command]
 pub fn write_text(state: State<AppState>, path: String, content: String) -> Result<(), PathError> {
-    write_text_in(&state.guard()?, Path::new(&path), &content)
+    write_note_or_file(&notes_dir(), &state.guard()?, Path::new(&path), &content)
 }
 
 #[tauri::command]
@@ -373,6 +389,24 @@ mod tests {
         let notes = notes.canonicalize().unwrap();
         let g = PathGuard::new(vec![notes.clone()]);
         (t, notes, g)
+    }
+
+    #[test]
+    fn editor_write_outside_notes_no_history() {
+        let (t, n, _g) = setup();
+        let code = t.path().join("code");
+        fs::create_dir_all(&code).unwrap();
+        let code = code.canonicalize().unwrap();
+        let g = PathGuard::new(vec![n.clone(), code.clone()]);
+        let f = code.join("README.md");
+        fs::write(&f, "one").unwrap();
+        write_note_or_file(&n, &g, &f, "two").unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "two");
+        assert!(!t.path().join("history").exists());
+        let note = n.join("a.md");
+        fs::write(&note, "one").unwrap();
+        write_note_or_file(&n, &g, &note, "two").unwrap();
+        assert_eq!(crate::history::list_in(&n, &note).unwrap().len(), 1);
     }
 
     #[test]

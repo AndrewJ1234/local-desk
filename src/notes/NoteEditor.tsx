@@ -18,6 +18,7 @@ import { slashExtension } from "./slashCommands";
 import { livePreview } from "./livePreview";
 import { noteTask } from "../calendar/noteTask";
 import { shareNote } from "./shareNote";
+import { noteHistory } from "./history/noteHistory";
 import { notesMarkdown } from "./listEditing";
 import { attachments } from "./attachments";
 import { isMarkdownPath } from "./links";
@@ -187,6 +188,8 @@ export interface NoteEditorProps {
   onText?(text: string): void;
   onOpenNote(path: string): void;
   onOpenTag(tag: string): void;
+  /** Show or hide this note's History panel (⌥⌘Y, palette). */
+  onToggleHistory?(): void;
   onReady?(h: NoteEditorHandle | null): void;
   /** Code files only: cursor and problem counts, after every update. */
   onStatus?(s: Omit<EditorStatus, "lang">): void;
@@ -246,6 +249,10 @@ export function NoteEditor(props: NoteEditorProps) {
     // Notes save themselves when typing pauses; code files wait for ⌘S. A reload from disk
     // clears `dirty`, so it does not save. The "Changed on disk" banner blocks every save.
     const auto = isMarkdownPath(path) ? autosave(() => dirtyRef.current && void save()) : null;
+    const flushPending = async () => {
+      auto?.cancel();
+      if (dirtyRef.current) await save();
+    };
 
     void (async () => {
       try {
@@ -270,7 +277,7 @@ export function NoteEditor(props: NoteEditorProps) {
               language.of([]),
               lsp.of([]),
               prefs.of(prefExtensions(loadPrefs(), isMarkdownPath(path))),
-              isMarkdownPath(path) ? [EditorView.lineWrapping, notesMarkdown(), slashExtension(), livePreview(), noteTask(), attachments(path), shareNote(path, async () => { auto?.cancel(); if (dirtyRef.current) await save(); }, setError)] : [],
+              isMarkdownPath(path) ? [EditorView.lineWrapping, notesMarkdown(), slashExtension(), livePreview(), noteTask(), attachments(path), shareNote(path, flushPending, setError), noteHistory(flushPending, () => cb.current.onToggleHistory?.())] : [],
               isMarkdownPath(path)
                 ? linkExtensions({
                     openNote: (p) => cb.current.onOpenNote(p),

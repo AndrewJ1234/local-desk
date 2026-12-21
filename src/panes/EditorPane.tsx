@@ -2,14 +2,16 @@ import { useContext, useEffect, useRef, useState } from "react";
 import type { IDockviewPanelProps } from "dockview-react";
 import * as api from "../lib/api";
 import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
-import { NoteEditor } from "../notes/NoteEditor";
+import { NoteEditor, type NoteEditorHandle } from "../notes/NoteEditor";
 import { TabRoot } from "../shell/tabRoot";
 import { wordStats } from "../notes/wordCount";
 import { setNoteStats } from "../shell/noteStats";
 import { languageName, setEditorStatus, type EditorStatus } from "../code/editorStatus";
 import { lspTarget } from "../code/lsp";
 import { Connections } from "../notes/Connections";
+import { HistoryPanel } from "../notes/history/HistoryPanel";
 import { adjacentDaily, isDailyPath } from "../notes/daily";
+import { isMarkdownPath } from "../notes/links";
 
 type EditorParams = Extract<PaneParams, { kind: "editor" }>;
 
@@ -45,6 +47,14 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
   const path = props.params.path;
   const root = useContext(TabRoot);
   const [dirty, setDirty] = useState(false);
+  const [history, setHistory] = useState(false);
+  const editor = useRef<NoteEditorHandle | null>(null);
+  const main = useRef<HTMLDivElement>(null);
+  useEffect(() => setHistory(false), [path]); // history closes whenever the pane shows another file
+  const closeHistory = () => {
+    setHistory(false);
+    main.current?.querySelector<HTMLElement>(".cm-content")?.focus();
+  };
   const ws = () => workspaceOf(props.api.id) ?? "notes";
 
   useEffect(() => {
@@ -76,31 +86,38 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
   return (
     <div className="editor-pane">
       {isDailyPath(path) && <DailyNav path={path} open={(p) => openPane(ws(), { kind: "editor", path: p })} />}
-      <NoteEditor
-        path={path}
-        root={root}
-        line={props.params.line}
-        onDirty={setDirty}
-        onText={(text) => {
-          stats.current = wordStats(text);
-          publish();
-        }}
-        onStatus={(s) => {
-          const target = root ? lspTarget(path) : null;
-          codeStatus.current = {
-            ...s,
-            lang: root && target ? { language: target.language, name: languageName(target.language, path), root } : null,
-          };
-          publish();
-        }}
-        onOpenNote={(p) => openPane(ws(), { kind: "editor", path: p })}
-        onOpenTag={(tag) => openPane(ws(), { kind: "timeline", subject: `#${tag}` })}
-      />
-      <Connections
-        path={path}
-        onOpen={(h) => openPane(ws(), { kind: "editor", path: h.path, line: h.line })}
-        onShowMap={() => openPane(ws(), { kind: "graph", focus: path }, "right")}
-      />
+      <div className="editor-row">
+        <div className="editor-main" ref={main}>
+          <NoteEditor
+            path={path}
+            root={root}
+            line={props.params.line}
+            onDirty={setDirty}
+            onText={(text) => {
+              stats.current = wordStats(text);
+              publish();
+            }}
+            onStatus={(s) => {
+              const target = root ? lspTarget(path) : null;
+              codeStatus.current = {
+                ...s,
+                lang: root && target ? { language: target.language, name: languageName(target.language, path), root } : null,
+              };
+              publish();
+            }}
+            onOpenNote={(p) => openPane(ws(), { kind: "editor", path: p })}
+            onReady={(h) => (editor.current = h)}
+            onToggleHistory={() => setHistory((h) => !h)}
+            onOpenTag={(tag) => openPane(ws(), { kind: "timeline", subject: `#${tag}` })}
+          />
+          <Connections
+            path={path}
+            onOpen={(h) => openPane(ws(), { kind: "editor", path: h.path, line: h.line })}
+            onShowMap={() => openPane(ws(), { kind: "graph", focus: path }, "right")}
+          />
+        </div>
+        {history && isMarkdownPath(path) && <HistoryPanel key={path} path={path} onClose={closeHistory} flush={async () => (await editor.current?.flush()) ?? true} />}
+      </div>
     </div>
   );
 }
