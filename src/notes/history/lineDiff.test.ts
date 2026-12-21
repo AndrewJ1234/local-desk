@@ -33,6 +33,23 @@ describe("lineDiff", () => {
   });
 });
 
+describe("lineDiff edge cases", () => {
+  it("handles duplicate lines", () => {
+    expect(lineDiff("a\na\nb", "a\nb\na")).toEqual([
+      { text: "a", kind: "same" },
+      { text: "a", kind: "gone" },
+      { text: "b", kind: "same" },
+      { text: "a", kind: "back" },
+    ]);
+  });
+  it("a trailing newline is an empty last line", () => {
+    expect(lineDiff("a\n", "a")).toEqual([
+      { text: "a", kind: "same" },
+      { text: "", kind: "gone" },
+    ]);
+  });
+});
+
 describe("whoLabel", () => {
   it("maps tags to labels, unknown stays as is", () => {
     expect(whoLabel("editor")).toBe("You");
