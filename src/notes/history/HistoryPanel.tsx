@@ -3,31 +3,39 @@ import * as api from "../../lib/api";
 import { lineDiff, versionTime, whoLabel, type DiffLine } from "./lineDiff";
 
 /** Quiet right-side list of a note's earlier versions, with the selected one previewed against the current text. */
-export function HistoryPanel(props: { path: string; onClose(): void }) {
-  const { path, onClose } = props;
+export function HistoryPanel(props: { path: string; onClose(): void; flush(): Promise<boolean> }) {
+  const { path, onClose, flush } = props;
   const [versions, setVersions] = useState<api.NoteVersion[] | null>(null);
   const [sel, setSel] = useState<string | null>(null);
   const [diff, setDiff] = useState<DiffLine[]>([]);
   const [error, setError] = useState<string | null>(null);
   const root = useRef<HTMLElement>(null);
 
-  const refresh = () =>
-    api
+  const alive = useRef(true);
+  useEffect(() => () => void (alive.current = false), []);
+
+  const refresh = () => {
+    setError(null);
+    return api
       .historyList(path)
       .then((v) => {
+        if (!alive.current) return;
         setVersions(v);
         setSel((s) => (s && v.some((x) => x.id === s) ? s : (v[0]?.id ?? null)));
       })
-      .catch((e) => setError(`Could not load history: ${api.errorText(e)}`));
+      .catch((e) => alive.current && setError(`Could not load history: ${api.errorText(e)}`));
+  };
 
+  // The panel is keyed by path, so a new note gets a fresh panel.
   useEffect(() => {
     void refresh();
     root.current?.focus();
-  }, [path]);
+  }, []);
 
   useEffect(() => {
     if (!sel) return setDiff([]);
     let live = true;
+    setError(null);
     Promise.all([api.readText(path), api.historyRead(path, sel)])
       .then(([cur, old]) => live && setDiff(lineDiff(cur, old)))
       .catch((e) => live && setError(`Could not read version: ${api.errorText(e)}`));
@@ -39,8 +47,9 @@ export function HistoryPanel(props: { path: string; onClose(): void }) {
   const restore = async () => {
     if (!sel) return;
     try {
+      // Save pending edits first so autosave cannot overwrite the restore; the clean editor then reloads from disk.
+      if (!(await flush())) return setError("Could not restore: save your edits first.");
       await api.historyRestore(path, sel);
-      setError(null);
       await refresh();
     } catch (e) {
       setError(`Could not restore: ${api.errorText(e)}`);

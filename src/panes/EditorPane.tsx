@@ -2,7 +2,7 @@ import { useContext, useEffect, useRef, useState } from "react";
 import type { IDockviewPanelProps } from "dockview-react";
 import * as api from "../lib/api";
 import { basename, openPane, setPanelDirty, workspaceOf, type PaneParams } from "../shell/panes";
-import { NoteEditor } from "../notes/NoteEditor";
+import { NoteEditor, type NoteEditorHandle } from "../notes/NoteEditor";
 import { TabRoot } from "../shell/tabRoot";
 import { wordStats } from "../notes/wordCount";
 import { setNoteStats } from "../shell/noteStats";
@@ -48,6 +48,13 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
   const root = useContext(TabRoot);
   const [dirty, setDirty] = useState(false);
   const [history, setHistory] = useState(false);
+  const editor = useRef<NoteEditorHandle | null>(null);
+  const main = useRef<HTMLDivElement>(null);
+  useEffect(() => setHistory(false), [path]); // history closes whenever the pane shows another file
+  const closeHistory = () => {
+    setHistory(false);
+    main.current?.querySelector<HTMLElement>(".cm-content")?.focus();
+  };
   const ws = () => workspaceOf(props.api.id) ?? "notes";
 
   useEffect(() => {
@@ -80,7 +87,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
     <div className="editor-pane">
       {isDailyPath(path) && <DailyNav path={path} open={(p) => openPane(ws(), { kind: "editor", path: p })} />}
       <div className="editor-row">
-        <div className="editor-main">
+        <div className="editor-main" ref={main}>
           <NoteEditor
             path={path}
             root={root}
@@ -99,6 +106,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
               publish();
             }}
             onOpenNote={(p) => openPane(ws(), { kind: "editor", path: p })}
+            onReady={(h) => (editor.current = h)}
             onToggleHistory={() => setHistory((h) => !h)}
             onOpenTag={(tag) => openPane(ws(), { kind: "timeline", subject: `#${tag}` })}
           />
@@ -108,7 +116,7 @@ export function EditorPane(props: IDockviewPanelProps<EditorParams>) {
             onShowMap={() => openPane(ws(), { kind: "graph", focus: path }, "right")}
           />
         </div>
-        {history && isMarkdownPath(path) && <HistoryPanel path={path} onClose={() => setHistory(false)} />}
+        {history && isMarkdownPath(path) && <HistoryPanel key={path} path={path} onClose={closeHistory} flush={async () => (await editor.current?.flush()) ?? true} />}
       </div>
     </div>
   );
