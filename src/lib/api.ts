@@ -59,6 +59,9 @@ export const writeText = (path: string, content: string) =>
   invoke<void>("write_text", { path, content });
 export const setZoom = (factor: number) => invoke<void>("set_zoom", { factor });
 export const createNote = (name: string) => invoke<string>("create_note", { name });
+export const createNoteInFolder = (folder: string, name: string) => invoke<string>("create_note_in_notes_folder", { folder, name });
+export const createNotesFolder = (name: string) => invoke<void>("create_notes_folder", { name });
+export const listNotesFolders = () => invoke<string[]>("list_notes_folders");
 /** Creates an empty file at `rel` (e.g. "src/a.ts") in the open project; returns its path. */
 export const createProjectFile = (rel: string) => invoke<string>("create_project_file", { rel });
 /** A Rust command error as text: `{ Forbidden: "…" }` → "…"; strings and Errors as they are. */

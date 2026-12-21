@@ -101,6 +101,10 @@ describe("tags, words", () => {
     expect(s("words", true)).toEqual(["m/c.md", "z/a.md", "b.md"]);
     expect(s("tags")).toEqual(["b.md", "z/a.md", "m/c.md"]);
   });
+  it("nextUntitled looks only inside the given folder", () => {
+    expect(nextUntitled([row("Untitled.md", 1)], 0, "S")).toBe("Untitled");
+    expect(nextUntitled([row("S/Untitled.md", 1)], 0, "S")).toBe("Untitled 2");
+  });
   it("nextUntitled picks the first free top-level name", () => {
     expect(nextUntitled([])).toBe("Untitled");
     expect(nextUntitled([row("Untitled.md", 1), row("Untitled 2.md", 1), row("x/Untitled 3.md", 1)])).toBe("Untitled 3");

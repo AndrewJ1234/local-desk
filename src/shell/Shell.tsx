@@ -45,6 +45,7 @@ import { GraphPane } from "../graph/GraphPane";
 import { TimelinePane } from "../timeline/TimelinePane";
 import { NewTabPane } from "../notes/NewTabPane";
 import { SettingsPane } from "../settings/SettingsPane";
+import { NotesHome } from "../notes/home/NotesHome";
 import { TablePane } from "../notes/table/TablePane";
 import { CodeSidebar } from "../sidebars/CodeSidebar";
 import { NotesSidebar } from "../sidebars/NotesSidebar";
@@ -83,6 +84,7 @@ const COMPONENTS = {
   newtab: NewTabPane,
   settings: SettingsPane,
   table: TablePane,
+  home: NotesHome,
 };
 
 /** Closes a pane; an editor with unsaved changes asks first. Used by the tab's × and by ⌘W. */
@@ -302,7 +304,7 @@ function WorkspaceDock({ ws, layoutKey, color, hidden, defaultCwd, onApi }: Dock
           rightHeaderActionsComponent={TerminalActions}
           leftHeaderActionsComponent={ws === "notes" ? NotesPlus : ws === "code" ? CodePlus : undefined}
           onReady={onReady}
-          watermarkComponent={ws === "code" ? CodeStartPane : ws === "notes" ? TablePane : undefined}
+          watermarkComponent={ws === "code" ? CodeStartPane : ws === "notes" ? NotesHome : undefined}
           className="dockview-theme-dark"
         />
       </TabRoot.Provider>

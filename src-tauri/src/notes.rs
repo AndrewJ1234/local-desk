@@ -56,6 +56,27 @@ pub fn list_dir_in(guard: &PathGuard, path: &Path) -> Result<Vec<Entry>, PathErr
     Ok(out)
 }
 
+/// Names of the real folders directly under `notes`, sorted; hidden folders, the attachments
+/// folder and symlinks are left out (so empty folders still show in the Notes home).
+pub fn list_notes_folders_in(notes: &Path) -> Result<Vec<String>, PathError> {
+    let mut out = Vec::new();
+    for e in fs::read_dir(notes)? {
+        let e = e?;
+        let name = e.file_name().to_string_lossy().into_owned();
+        if e.file_type()?.is_dir() && !name.starts_with('.') && name != crate::attachments::DIR {
+            out.push(name);
+        }
+    }
+    out.sort_by_key(|n| n.to_lowercase());
+    Ok(out)
+}
+
+#[tauri::command]
+pub fn list_notes_folders(state: State<AppState>) -> Result<Vec<String>, PathError> {
+    let notes = state.guard()?.check(&notes_dir())?;
+    list_notes_folders_in(&notes)
+}
+
 pub fn list_notes_in(notes: &Path) -> Result<Vec<NoteMeta>, PathError> {
     fn walk(root: &Path, dir: &Path, out: &mut Vec<NoteMeta>) -> Result<(), PathError> {
         for e in fs::read_dir(dir)? {
@@ -129,10 +150,47 @@ pub fn write_text_in(guard: &PathGuard, path: &Path, content: &str) -> Result<()
 }
 
 pub fn create_note_in(guard: &PathGuard, notes: &Path, name: &str) -> Result<PathBuf, PathError> {
+    create_note_at(guard, notes, name)
+}
+
+/// A folder name is one plain part: not empty, no `/` or `..`, and not hidden (no leading `.`).
+fn plain_folder(name: &str) -> Result<(), PathError> {
+    if name.is_empty() || name.contains('/') || name.contains("..") || name.starts_with('.') {
+        return Err(PathError::Forbidden("A folder name cannot be empty, hidden, or contain / or ..".into()));
+    }
+    Ok(())
+}
+
+/// New empty note inside one existing folder directly under `notes`. The guard resolves the
+/// folder first, so a symlink that leaves the notes folder is refused.
+pub fn create_note_in_folder(guard: &PathGuard, notes: &Path, folder: &str, name: &str) -> Result<PathBuf, PathError> {
+    plain_folder(folder)?;
+    let dir = guard.check(&notes.join(folder))?;
+    if !dir.is_dir() {
+        return Err(PathError::Forbidden("That folder does not exist.".into()));
+    }
+    create_note_at(guard, &dir, name)
+}
+
+/// New empty folder directly under `notes`; refuses an existing one.
+pub fn create_notes_folder_in(guard: &PathGuard, notes: &Path, name: &str) -> Result<PathBuf, PathError> {
+    plain_folder(name)?;
+    let p = guard.check(&notes.join(name))?;
+    fs::create_dir(&p).map_err(|e| {
+        if e.kind() == std::io::ErrorKind::AlreadyExists {
+            PathError::Forbidden("A folder with this name already exists.".into())
+        } else {
+            e.into()
+        }
+    })?;
+    Ok(p)
+}
+
+fn create_note_at(guard: &PathGuard, dir: &Path, name: &str) -> Result<PathBuf, PathError> {
     if name.is_empty() || name.contains('/') || name.contains("..") {
         return Err(PathError::Forbidden("A note name cannot be empty or contain / or ..".into()));
     }
-    let p = guard.check(&notes.join(format!("{name}.md")))?;
+    let p = guard.check(&dir.join(format!("{name}.md")))?;
     fs::OpenOptions::new()
         .write(true)
         .create_new(true)
@@ -271,6 +329,17 @@ pub fn write_text(state: State<AppState>, path: String, content: String) -> Resu
 pub fn create_note(state: State<AppState>, name: String) -> Result<String, PathError> {
     let p = create_note_in(&state.guard()?, &notes_dir(), &name)?;
     Ok(p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn create_note_in_notes_folder(state: State<AppState>, folder: String, name: String) -> Result<String, PathError> {
+    let p = create_note_in_folder(&state.guard()?, &notes_dir(), &folder, &name)?;
+    Ok(p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+pub fn create_notes_folder(state: State<AppState>, name: String) -> Result<(), PathError> {
+    create_notes_folder_in(&state.guard()?, &notes_dir(), &name).map(drop)
 }
 
 /// New file in the open code project (settings' project folder); never the notes or data folder.
@@ -492,6 +561,66 @@ mod tests {
         for bad in ["../x", "a/b", "..", "", "a..b"] {
             assert!(create_note_in(&g, &n, bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn create_note_in_folder_makes_note_inside_that_folder_only() {
+        let (_t, n, g) = setup();
+        fs::create_dir(n.join("Symptoms")).unwrap();
+        let p = create_note_in_folder(&g, &n, "Symptoms", "Dec 19").unwrap();
+        assert_eq!(p, n.join("Symptoms/Dec 19.md"));
+        assert!(p.is_file());
+        // Never overwrites.
+        fs::write(&p, "keep").unwrap();
+        assert!(create_note_in_folder(&g, &n, "Symptoms", "Dec 19").is_err());
+        assert_eq!(fs::read_to_string(&p).unwrap(), "keep");
+    }
+
+    #[test]
+    fn create_note_in_folder_rejects_bad_folder_or_name() {
+        let (t, n, g) = setup();
+        fs::create_dir(n.join("ok")).unwrap();
+        fs::create_dir(n.join(".hidden")).unwrap();
+        // A folder that is not a plain existing name directly under notes.
+        for folder in ["", "..", "../x", "ok/sub", "/etc", ".hidden", "missing"] {
+            assert!(create_note_in_folder(&g, &n, folder, "x").is_err(), "{folder:?}");
+        }
+        for name in ["../x", "a/b", "..", "", "a..b"] {
+            assert!(create_note_in_folder(&g, &n, "ok", name).is_err(), "{name:?}");
+        }
+        // A symlinked folder that leads outside notes is refused; nothing is written there.
+        let outside = t.path().join("outside");
+        fs::create_dir(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, n.join("escape")).unwrap();
+        assert!(create_note_in_folder(&g, &n, "escape", "x").is_err());
+        assert!(fs::read_dir(&outside).unwrap().next().is_none());
+        // A file is not a folder.
+        fs::write(n.join("file.md"), "x").unwrap();
+        assert!(create_note_in_folder(&g, &n, "file.md", "x").is_err());
+    }
+
+    #[test]
+    fn list_notes_folders_lists_real_visible_folders_only() {
+        let (t, n, _g) = setup();
+        for d in ["Symptoms", "daily", ".git", "attachments"] {
+            fs::create_dir(n.join(d)).unwrap();
+        }
+        fs::write(n.join("top.md"), "x").unwrap();
+        std::os::unix::fs::symlink(t.path(), n.join("link")).unwrap();
+        assert_eq!(list_notes_folders_in(&n).unwrap(), ["daily", "Symptoms"]);
+    }
+
+    #[test]
+    fn create_notes_folder_makes_one_plain_folder() {
+        let (t, n, g) = setup();
+        let p = create_notes_folder_in(&g, &n, "Symptoms").unwrap();
+        assert_eq!(p, n.join("Symptoms"));
+        assert!(p.is_dir());
+        assert!(create_notes_folder_in(&g, &n, "Symptoms").is_err(), "existing folder");
+        for bad in ["", "..", "../x", "a/b", "/abs", ".hidden", "a..b"] {
+            assert!(create_notes_folder_in(&g, &n, bad).is_err(), "{bad:?}");
+        }
+        assert!(!t.path().join("x").exists());
     }
 
     #[test]
